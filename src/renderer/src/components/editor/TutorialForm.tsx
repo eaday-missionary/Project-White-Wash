@@ -1,7 +1,7 @@
 import { useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import TextField from '../ui/TextField'
-import VideoFields from './VideoFields'
+import MediaFields from './MediaFields'
 import LinkFields from './LinkFields'
 import type { Tutorial, TutorialStep } from '../../types/resources'
 
@@ -10,15 +10,23 @@ type TutorialFormProps = {
   setTutorialDraft: (draft: Tutorial | null) => void
   saveTutorial: () => Promise<void>
   saving: boolean
+  allowImages?: boolean
+  onBusyChange?: (busy: boolean) => void
 }
 
 export default function TutorialForm({
   tutorialDraft,
   setTutorialDraft,
   saveTutorial,
-  saving
+  saving,
+  allowImages,
+  onBusyChange
 }: TutorialFormProps): JSX.Element {
   const [importing, setImporting] = useState(false)
+  function updateImporting(busy: boolean): void {
+    setImporting(busy)
+    onBusyChange?.(busy)
+  }
   function updateStep(index: number, patch: Partial<TutorialStep>): void {
     setTutorialDraft({
       ...tutorialDraft,
@@ -85,12 +93,22 @@ export default function TutorialForm({
           }
         />
 
-        <VideoFields
-          onBusyChange={setImporting}
+        <MediaFields
+          kind="video"
+          onBusyChange={updateImporting}
           max={1}
           files={tutorialDraft.videoFile ? [tutorialDraft.videoFile] : []}
           onChange={(files) => setTutorialDraft({ ...tutorialDraft, videoFile: files[0] })}
         />
+        {allowImages && (
+          <MediaFields
+            kind="image"
+            onBusyChange={updateImporting}
+            max={10}
+            files={tutorialDraft.imageFiles ?? []}
+            onChange={(imageFiles) => setTutorialDraft({ ...tutorialDraft, imageFiles })}
+          />
+        )}
 
         <h3>Instruction Steps</h3>
 
@@ -117,12 +135,22 @@ export default function TutorialForm({
               links={step.links ?? []}
               onChange={(links) => updateStep(index, { links })}
             />
-            <VideoFields
-              onBusyChange={setImporting}
+            <MediaFields
+              kind="video"
+              onBusyChange={updateImporting}
               max={10}
               files={step.videoFiles ?? []}
               onChange={(videoFiles) => updateStep(index, { videoFiles })}
             />
+            {allowImages && (
+              <MediaFields
+                kind="image"
+                onBusyChange={updateImporting}
+                max={10}
+                files={step.imageFiles ?? []}
+                onChange={(imageFiles) => updateStep(index, { imageFiles })}
+              />
+            )}
 
             <Button
               variant="danger"

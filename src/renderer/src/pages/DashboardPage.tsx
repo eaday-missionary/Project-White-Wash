@@ -3,7 +3,7 @@ import { RadialMenu } from '../components/RadialMenu'
 import type { RadialMenuItem } from '../components/RadialMenu'
 import type { PageId } from '../components/Sidebar'
 import { additionalPages } from '../data/placeholderPages'
-import './DashboardPage.css'
+import '../assets/DashboardPage.css'
 
 const DevelopmentPlayground = import.meta.env.DEV
   ? lazy(() => import('../components/RadialMenu/RadialMenuPlayground'))
@@ -35,22 +35,6 @@ const features: {
           <rect x="4" y="5" width="16" height="15" rx="2" />
           <path d="M8 3v4m8-4v4M4 10h16m-12 4h3m2 3h3" />
         </>
-      </svg>
-    )
-  },
-  {
-    id: 'tutorials',
-    title: 'Tutorials & Training',
-    description: 'Learn Tech Office procedures.',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        aria-hidden="true"
-      >
-        <path d="M12 5v15M3 4c4-1 6 0 9 2 3-2 5-3 9-2v14c-4-1-6 0-9 2-3-2-5-3-9-2Z" />
       </svg>
     )
   },

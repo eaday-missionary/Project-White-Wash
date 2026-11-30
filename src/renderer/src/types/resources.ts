@@ -2,6 +2,7 @@ export type TutorialStep = {
   title: string
   body: string
   videoFiles?: string[]
+  imageFiles?: string[]
   links?: string[]
 }
 
@@ -13,6 +14,7 @@ export type Tutorial = {
   estimatedMinutes: number
   steps: TutorialStep[]
   videoFile?: string
+  imageFiles?: string[]
 }
 
 export type SoftwareResource = {
