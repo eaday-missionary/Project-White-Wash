@@ -29,6 +29,9 @@ if (!process.versions.electron) {
   const mod = new Module(filename, module)
   mod.filename = filename
   mod.paths = module.paths
+  const load = mod.require.bind(mod)
+  mod.require = (id) =>
+    id === '../shared/imageFiles' ? load(path.join(root, 'src/shared/imageFiles.ts')) : load(id)
   mod._compile(
     ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -42,18 +45,20 @@ if (!process.versions.electron) {
     .then(async () => {
       const videoDirectory = path.join(temp, 'src/renderer/public/videos')
       const source = path.join(temp, 'test-video.mp4')
+      let selectedFile = source
       const destination = path.join(videoDirectory, 'test-video.mp4')
       await fs.mkdir(videoDirectory, { recursive: true })
       await fs.copyFile(
-        path.join(root, 'src/renderer/public/videos/How to Send Mass Text.mp4'),
+        process.env.WHITE_WASH_VIDEO_FIXTURE ??
+          path.join(root, 'src/renderer/public/videos/How to Send Mass Text.mp4'),
         source
       )
-      await fs.writeFile(destination, 'old video')
+      await fs.copyFile(source, destination)
       mod.exports.registerContentHandlers()
       ipcMain.handle('window:is-maximized', () => false)
       dialog.showOpenDialog = async () => ({
         canceled: false,
-        filePaths: [source]
+        filePaths: [selectedFile]
       })
       win = new BrowserWindow({
         show: false,
@@ -92,14 +97,67 @@ if (!process.versions.electron) {
       }
       try {
         await win.loadFile(path.join(root, 'out/renderer/index.html'))
-        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 9`)
-        await evaluate(
-          `document.querySelector('[data-item-id="tutorials"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
+        const imageDirectory = path.join(temp, 'src/renderer/public/images')
+        selectedFile = path.join(root, 'src/renderer/program_media/brush1.png')
+        const importImage = () =>
+          win.webContents.executeJavaScript('window.api.content.importImage()')
+        assert.equal(await importImage(), 'brush1.png')
+        assert.equal(await importImage(), 'brush1.png')
+        selectedFile = path.join(temp, 'renamed.png')
+        await fs.copyFile(path.join(imageDirectory, 'brush1.png'), selectedFile)
+        assert.equal(await importImage(), 'brush1.png')
+        assert.deepEqual(await fs.readdir(imageDirectory), ['brush1.png'])
+        assert.deepEqual(
+          Buffer.from(await (await net.fetch('app-image://local/brush1.png')).arrayBuffer()),
+          await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         )
-        await waitFor(`!!document.querySelector('.resource-add')`)
-        await click('Add tutorial')
+        assert.ok(
+          await evaluate(`(async () => {
+            const image = new Image()
+            image.src = 'app-image://local/brush1.png'
+            await image.decode()
+            return image.naturalWidth
+          })()`)
+        )
+        const originalImage = await fs.readFile(path.join(imageDirectory, 'brush1.png'))
+        selectedFile = path.join(temp, 'brush1.png')
+        await fs.writeFile(selectedFile, 'different contents')
+        assert.equal(await importImage(), 'brush1.png')
+        assert.deepEqual(await fs.readFile(path.join(imageDirectory, 'brush1.png')), originalImage)
+        selectedFile = path.join(temp, 'renamed-video.mp4')
+        await fs.copyFile(source, selectedFile)
+        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
+        assert.deepEqual(await fs.readdir(videoDirectory), ['test-video.mp4'])
+        await fs.mkdir(path.join(temp, 'other-video'))
+        selectedFile = path.join(temp, 'other-video/test-video.mp4')
+        await fs.writeFile(selectedFile, 'different video contents')
+        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
+        assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
+        selectedFile = source
+        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
+        await evaluate(
+          `document.querySelector('[data-item-id="tree-of-wisdom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
+        )
+        await waitFor(`!!document.querySelector('[role=tablist]')`)
+        await click('All Tree Items')
+        await click('Add Node')
+        await win.webContents.insertText('Test category')
+        await click('Save', '.skill-tree-menu__form')
+        await waitFor(
+          `[...document.querySelectorAll('.tree-items__category > summary')].some(s => s.textContent === 'Test category')`
+        )
+        await evaluate(
+          `[...document.querySelectorAll('.tree-items__category')].find(c => c.querySelector('summary').textContent === 'Test category').querySelector('button').click()`
+        )
+        await waitFor(`!!document.querySelector('.skill-tree-menu__form input')`)
+        await win.webContents.insertText('Test tutorial')
+        await click('Save', '.skill-tree-menu__form')
+        await click('Add content', '.tree-items__detail')
+        await waitFor(`!!document.querySelector('.editor-step')`)
         assert.equal(
-          await evaluate(`document.activeElement === document.querySelector('.editor-form input')`),
+          await evaluate(
+            `document.activeElement === document.querySelector('.editor-form select') || document.activeElement === document.querySelector('.editor-form input')`
+          ),
           true
         )
         assert.equal(
@@ -126,12 +184,13 @@ if (!process.versions.electron) {
           bytes: Array.from(new Uint8Array(await response.arrayBuffer()))
         }
         assert.equal(range.status, 206)
-        assert.equal(range.range, 'bytes 100-199/2524543')
+        const videoSize = (await fs.stat(source)).size
+        assert.equal(range.range, `bytes 100-199/${videoSize}`)
         assert.deepEqual(range.bytes, Array.from((await fs.readFile(source)).subarray(100, 200)))
         assert.equal(
           (
             await net.fetch('app-video://local/test-video.mp4', {
-              headers: { Range: 'bytes=9999999-' }
+              headers: { Range: `bytes=${videoSize}-` }
             })
           ).status,
           416
@@ -146,8 +205,10 @@ if (!process.versions.electron) {
         await field('Website URL 1', 'https://example.com/step')
         await click('Save Tutorial')
         await waitFor(`!document.querySelector('.editor-form')`)
-        let saved = await evaluate(`window.api.content.load()`)
-        let tutorial = saved.tutorials.find((t) => t.title === 'Test tutorial')
+        let tree = await evaluate(`JSON.parse(localStorage.getItem('tree-of-wisdom:nodes'))`)
+        let tutorial = tree.find((n) => n.label === 'Test category').children[0].information
+          .tutorial
+        let saved = { tutorials: [tutorial], software: [] }
         assert.equal(tutorial.steps[0].links.length, 1)
         assert.equal(tutorial.steps[0].videoFiles.length, 1)
         assert.equal(tutorial.videoFile, 'test-video.mp4')
@@ -158,7 +219,9 @@ if (!process.versions.electron) {
         // Seed maximum attachments through the real persistence boundary, then check UI limits.
         tutorial.steps[0].links = Array(10).fill('https://example.com/step')
         tutorial.steps[0].videoFiles = Array(10).fill(tutorial.steps[0].videoFiles[0])
-        await evaluate(`window.api.content.save(${JSON.stringify(saved)})`)
+        await evaluate(
+          `localStorage.setItem('tree-of-wisdom:nodes', ${JSON.stringify(JSON.stringify(tree))})`
+        )
         const invalid = structuredClone(saved)
         invalid.tutorials
           .find((t) => t.id === tutorial.id)
@@ -170,15 +233,20 @@ if (!process.versions.electron) {
           true
         )
         win.webContents.reload()
-        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 9`)
+        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
         await evaluate(
-          `document.querySelector('[data-item-id="tutorials"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
+          `document.querySelector('[data-item-id="tree-of-wisdom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
         )
         await waitFor(`!!document.querySelector('[role="tablist"]')`)
-        await click('Test category')
-        await click('Edit')
+        await click('All Tree Items')
+        await evaluate(
+          `[...document.querySelectorAll('.tutorial-option')].find(b => b.textContent.includes('Test tutorial')).click()`
+        )
+        await click('Edit content')
         assert.equal(
-          await evaluate(`document.activeElement === document.querySelector('.editor-form input')`),
+          await evaluate(
+            `document.activeElement === document.querySelector('.editor-form select') || document.activeElement === document.querySelector('.editor-form input')`
+          ),
           true
         )
         assert.equal(await evaluate(`document.querySelectorAll('.editor-step video').length`), 10)

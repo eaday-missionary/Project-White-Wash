@@ -1,6 +1,6 @@
 export const brushUrls = Array.from(
   { length: 10 },
-  (_, index) => `${import.meta.env.BASE_URL}images/brush${index + 1}.png`
+  (_, index) => new URL(`../../../program_media/brush${index + 1}.png`, import.meta.url).href
 )
 
 let brushes: Promise<HTMLImageElement[]> | undefined

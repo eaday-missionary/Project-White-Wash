@@ -1,10 +1,30 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainInvokeEvent } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  protocol,
+  type IpcMainInvokeEvent
+} from 'electron'
 
-import { access, copyFile, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
-import { createReadStream } from 'node:fs'
+import {
+  access,
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  stat,
+  writeFile
+} from 'node:fs/promises'
+import { constants, createReadStream } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
+import { pathToFileURL } from 'node:url'
 
-import { basename, dirname, extname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
+import { imageExtensions, isImageFilename } from '../shared/imageFiles'
 const isVideoFilename = (value: string): boolean =>
   // eslint-disable-next-line no-control-regex -- Reject control characters in imported filenames.
   /^[^<>:"/\\|?*\x00-\x1f]+\.(mp4|webm|mov|m4v|ogv)$/i.test(value)
@@ -20,8 +40,49 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: 'app-video',
     privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
+  },
+  {
+    scheme: 'app-image',
+    privileges: { standard: true, secure: true, supportFetchAPI: true }
   }
 ])
+
+function getImageDirectory(): string {
+  return app.isPackaged
+    ? join(app.getPath('userData'), 'images')
+    : join(app.getAppPath(), 'src/renderer/public/images')
+}
+
+async function mediaHash(path: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(path)) hash.update(chunk)
+  return hash.digest('hex')
+}
+
+async function importMediaFile(
+  source: string,
+  directory: string,
+  validate: (filename: string) => boolean
+): Promise<string> {
+  const filename = basename(source)
+  await mkdir(directory, { recursive: true })
+  const files = await readdir(directory, { withFileTypes: true })
+  const sameName = files.find(
+    (file) => file.isFile() && file.name.toLowerCase() === filename.toLowerCase()
+  )
+  if (sameName) return sameName.name
+  const sourceSize = (await stat(source)).size
+  let sourceHash: string | undefined
+  for (const file of files) {
+    if (!file.isFile() || !validate(file.name)) continue
+    const existing = join(directory, file.name)
+    if ((await stat(existing)).size !== sourceSize) continue
+    sourceHash ??= await mediaHash(source)
+    if ((await mediaHash(existing)) === sourceHash) return file.name
+  }
+  await copyFile(source, join(directory, filename), constants.COPYFILE_EXCL)
+  return filename
+}
 
 function getVideoDirectory(): string {
   return app.isPackaged
@@ -63,8 +124,10 @@ function isTutorial(value: unknown): boolean {
         typeof step.title === 'string' &&
         typeof step.body === 'string' &&
         isList(step.videoFiles, isVideoFilename) &&
+        isList(step.imageFiles, isImageFilename) &&
         isList(step.links, isWebsite)
     ) &&
+    isList(value.imageFiles, isImageFilename) &&
     (value.videoFile === undefined ||
       (typeof value.videoFile === 'string' && isVideoFilename(value.videoFile)))
   )
@@ -104,6 +167,31 @@ function checkSender(event: IpcMainInvokeEvent): void {
 }
 
 export function registerContentHandlers(): void {
+  let mediaImportQueue = Promise.resolve()
+  function importMedia(
+    source: string,
+    directory: string,
+    validate: (filename: string) => boolean
+  ): Promise<string> {
+    const result = mediaImportQueue.then(() => importMediaFile(source, directory, validate))
+    mediaImportQueue = result.then(
+      () => {},
+      () => {}
+    )
+    return result
+  }
+  protocol.handle('app-image', async (request) => {
+    const url = new URL(request.url)
+    try {
+      const filename = decodeURIComponent(url.pathname.slice(1))
+      if (url.host !== 'local' || !isImageFilename(filename))
+        return new Response(null, { status: 400 })
+      return await net.fetch(pathToFileURL(join(getImageDirectory(), filename)).href)
+    } catch {
+      return new Response(null, { status: 404 })
+    }
+  })
+
   protocol.handle('app-video', async (request) => {
     const filename = decodeURIComponent(new URL(request.url).pathname.slice(1))
     if (basename(filename) !== filename || !isVideoFilename(filename))
@@ -162,12 +250,20 @@ export function registerContentHandlers(): void {
     const source = result.filePaths[0]
     const filename = basename(source)
     if (!isVideoFilename(filename)) throw new Error('Choose a supported video file.')
-    await mkdir(getVideoDirectory(), { recursive: true })
-    const destination = join(getVideoDirectory(), filename)
-    if (resolve(source).toLowerCase() !== resolve(destination).toLowerCase()) {
-      await copyFile(source, destination)
-    }
-    return filename
+    return importMedia(source, getVideoDirectory(), isVideoFilename)
+  })
+
+  ipcMain.handle('content:import-image', async (event) => {
+    checkSender(event)
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender)!, {
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: imageExtensions }]
+    })
+    const source = result.filePaths[0]
+    if (result.canceled || !source) return null
+    const filename = basename(source)
+    if (!isImageFilename(filename)) throw new Error('Choose a supported image file.')
+    return importMedia(source, getImageDirectory(), isImageFilename)
   })
 
   ipcMain.handle('content:load', async (event) => {

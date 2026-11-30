@@ -36,6 +36,7 @@ const api = {
   },
   content: {
     importVideo: (): Promise<string | null> => ipcRenderer.invoke('content:import-video'),
+    importImage: (): Promise<string | null> => ipcRenderer.invoke('content:import-image'),
     load: (): Promise<unknown> => {
       return ipcRenderer.invoke('content:load')
     },

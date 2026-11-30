@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { lazy, Suspense, useEffect, useState, type JSX } from 'react'
 
 import Sidebar, { type PageId } from './components/Sidebar'
 
@@ -7,17 +7,17 @@ import TitleBar from './components/TitleBar'
 import DashboardPage from './pages/DashboardPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import UIPlaygroundPage from './pages/UIPlaygroundPage'
-import TutorialsPage from './pages/TutorialsPage'
 import SoftwarePage from './pages/SoftwarePage'
 
-import defaultTutorials from './data/tutorials.json'
 import defaultSoftware from './data/software.json'
 import { additionalPages } from './data/placeholderPages'
 
 import type { AppContent } from './types/resources'
 
+const TreeOfWisdomPage = lazy(() => import('./pages/TreeOfWisdomPage'))
+
 const initialContent: AppContent = {
-  tutorials: defaultTutorials,
+  tutorials: [],
   software: defaultSoftware
 }
 
@@ -86,9 +86,6 @@ function App(): JSX.Element {
       case 'dashboard':
         return <DashboardPage onNavigate={setCurrentPage} />
 
-      case 'tutorials':
-        return <TutorialsPage content={content} onSave={saveContent} />
-
       case 'software':
         return <SoftwarePage content={content} onSave={saveContent} />
 
@@ -104,6 +101,11 @@ function App(): JSX.Element {
           />
         )
       case 'tree-of-wisdom':
+        return (
+          <Suspense fallback={<p>Loading Tree of Wisdom...</p>}>
+            <TreeOfWisdomPage />
+          </Suspense>
+        )
       case 'vault':
       case 'tech-support':
       case 'media-repository':
@@ -125,7 +127,7 @@ function App(): JSX.Element {
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />
 
         <main
-          className={`main-content${currentPage === 'dashboard' ? ' main-content--dashboard' : ''}`}
+          className={`main-content${currentPage === 'dashboard' ? ' main-content--dashboard' : ''}${currentPage === 'tree-of-wisdom' ? ' main-content--tree' : ''}`}
         >
           {renderPage()}
         </main>

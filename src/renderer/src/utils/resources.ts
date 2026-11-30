@@ -28,3 +28,20 @@ export function videoSource(filename: string): string | undefined {
   if (!isVideoFilename(filename)) return undefined
   return `app-video://local/${encodeURIComponent(filename)}`
 }
+export function imageSource(filename: string): string | undefined {
+  if (!isImageFilename(filename)) return undefined
+  return `app-image://local/${encodeURIComponent(filename)}`
+}
+
+export function hasRequiredTutorialFields(tutorial: Tutorial): boolean {
+  return (
+    !!tutorial.title.trim() &&
+    !!tutorial.category.trim() &&
+    Number.isFinite(tutorial.estimatedMinutes) &&
+    tutorial.estimatedMinutes >= 1 &&
+    tutorial.steps.length > 0 &&
+    tutorial.steps.every((step) => step.title.trim() && step.body.trim())
+  )
+}
+import { isImageFilename } from '../../../shared/imageFiles'
+import type { Tutorial } from '../types/resources'

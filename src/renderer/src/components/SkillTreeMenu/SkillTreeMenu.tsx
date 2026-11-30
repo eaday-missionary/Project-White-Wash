@@ -1,0 +1,369 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
+import {
+  BUBBLE_WORLD_RADIUS,
+  defaultTheme as expertreeTheme,
+  type ThemeInput
+} from '@expertrees/core'
+import Button from '../ui/Button'
+import SkillNodeContent from './SkillNodeContent'
+import TreeSearchField from './TreeSearchField'
+import SkillTreeNodeForm, { type NodeFields, type TreeDraft } from './SkillTreeNodeForm'
+import {
+  createSkillGraph,
+  getNodeKind,
+  indexSkillNodes,
+  skillNodeId,
+  updateSkillLevel,
+  type SkillTreeDefinition,
+  type SkillNodeInformation,
+  type SkillTreeNode
+} from './skillTreeGraph'
+import { useSkillTreeEngine } from './useSkillTreeEngine'
+import './SkillTreeMenu.css'
+
+const defaultTheme: ThemeInput = {
+  background: '#0b1423',
+  node: { color: '#969696', glowColor: '#969696', labelColor: '#f2f5fc' },
+  edge: { color: '#ffffff', width: 2, opacity: 1 },
+  selectedColor: '#b0b0b0'
+}
+
+interface SkillTreeMenuProps {
+  definition: SkillTreeDefinition
+  theme?: ThemeInput
+  onChange?: (roots: readonly SkillTreeNode[]) => void
+}
+
+function InformationIcon({ edit = false }: { edit?: boolean }): JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    >
+      {edit ? (
+        <path d="M10 21H4V3h8l4 4v3 M12 3v5h4 M12 21l1-4 6-6 3 3-6 6z M17 13l3 3" />
+      ) : (
+        <path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6" />
+      )}
+    </svg>
+  )
+}
+
+export default function SkillTreeMenu({
+  definition,
+  theme = defaultTheme,
+  onChange
+}: SkillTreeMenuProps): JSX.Element {
+  const [draft, setDraft] = useState<TreeDraft | null>(null)
+  const [informationId, setInformationId] = useState<string | null>(null)
+  const [editingContent, setEditingContent] = useState(false)
+  const [search, setSearch] = useState('')
+  const nodesById = useMemo(() => indexSkillNodes(definition.roots), [definition.roots])
+  const query = search.trim().toLowerCase()
+  const match = query
+    ? ([...nodesById.entries()].find(([, node]) => node.label.toLowerCase() === query) ??
+      [...nodesById.entries()].find(([, node]) => node.label.toLowerCase().includes(query)))
+    : undefined
+  const matchId = match?.[0]
+  const openInformation = useCallback(
+    (id: string, toggle = false): boolean => {
+      if (!nodesById.has(id)) return false
+      setInformationId((current) => (toggle && current === id ? null : id))
+      return true
+    },
+    [nodesById]
+  )
+  const informationNode = informationId ? nodesById.get(informationId) : undefined
+  const branchColor = theme.edge?.color ?? expertreeTheme.edge.color
+  const graph = useMemo(() => createSkillGraph(definition, branchColor), [definition, branchColor])
+  // The graph gives solid branches their own color. Hide the automatic dotted parent lines.
+  const canvasTheme = useMemo(
+    () => ({ ...theme, edge: { ...theme.edge, color: 'transparent' } }),
+    [theme]
+  )
+  const {
+    canvasRef,
+    navigationStack,
+    hoveredNode,
+    clearHover,
+    keepHover,
+    getNodePosition,
+    enterContext,
+    jumpToNavDepth,
+    restoreContext,
+    clearSelection
+  } = useSkillTreeEngine(graph, canvasTheme, openInformation, matchId)
+  const activeIndex = navigationStack.length - 1
+  const { nodeId: activeId, label: activeLabel } = navigationStack[activeIndex]
+  const availableNodes = graph.nodes.filter(
+    (node) => (node.parentId ?? null) === activeId && nodesById.has(node.id)
+  )
+  const stage = useRef<HTMLDivElement>(null)
+  const hoveredItem = hoveredNode ? nodesById.get(hoveredNode.id) : undefined
+  const hoverId = hoveredItem ? hoveredNode?.id : hoveredNode?.parentId
+  const canAddBranch = !!(onChange && hoverId)
+  const canAddInformation = !!(onChange && hoveredItem && !hoveredItem.information)
+  const hoverTarget =
+    !draft && !editingContent && (canAddBranch || canAddInformation) ? hoveredNode : null
+  const ancestors: SkillTreeNode[] = []
+  let ancestorId = matchId
+  while (ancestorId) {
+    const node = nodesById.get(ancestorId)
+    if (node) ancestors.unshift(node)
+    ancestorId = graph.nodes.find((node) => node.id === ancestorId)?.parentId
+  }
+
+  useLayoutEffect(() => {
+    const container = stage.current
+    if (!container) return
+    const overlays = Array.from(container.querySelectorAll<HTMLElement>('[data-overlay-node]')).map(
+      (element) => {
+        const node = graph.nodes.find(({ id }) => id === element.dataset.overlayNode)!
+        return {
+          element,
+          id: node.id,
+          radius: node.childIds?.length ? BUBBLE_WORLD_RADIUS : (node.style?.size ?? 10),
+          badge: element.classList.contains('skill-tree-menu__info')
+        }
+      }
+    )
+    if (!overlays.length) return
+    let frame = 0
+    const positionOverlays = (): void => {
+      const width = container.clientWidth
+      const height = container.clientHeight
+      for (const { element, id, radius, badge } of overlays) {
+        const position = getNodePosition(id)
+        if (
+          !position ||
+          position.x < 0 ||
+          position.x > width ||
+          position.y < 0 ||
+          position.y > height
+        ) {
+          element.style.visibility = 'hidden'
+          continue
+        }
+        const scaledRadius = radius * position.zoom
+        const halfWidth = element.offsetWidth / 2
+        const x = position.x + (badge ? Math.max(36, scaledRadius * 0.72) : 0)
+        const y = position.y - (badge ? Math.max(20, scaledRadius * 0.72) : scaledRadius - 3)
+        element.style.left = `${Math.max(halfWidth, Math.min(width - halfWidth, x))}px`
+        element.style.top = `${Math.max(badge ? 43 : 58, y)}px`
+        element.style.visibility = 'visible'
+      }
+      frame = requestAnimationFrame(positionOverlays)
+    }
+    positionOverlays()
+    return () => cancelAnimationFrame(frame)
+  }, [activeId, draft, getNodePosition, graph, hoverTarget, canAddBranch, canAddInformation])
+
+  function saveDraft(rows: NodeFields[]): void {
+    if (!draft || !onChange) return
+    const fields = new Map(rows.map((node) => [node.id, node]))
+    const added =
+      draft.kind === 'add' ? { id: crypto.randomUUID(), label: rows[0].label } : undefined
+    const roots = updateSkillLevel(definition.roots, draft.parentId, (nodes) => {
+      if (added) return [...nodes, added]
+      return nodes.flatMap((node) => {
+        const field = fields.get(skillNodeId(node.id))
+        return field ? [{ ...node, label: field.label }] : []
+      })
+    })
+    if (informationId && !indexSkillNodes(roots).has(informationId)) setInformationId(null)
+    onChange(roots)
+    restoreContext(draft.parentId)
+    setDraft(null)
+  }
+
+  function saveInformation(information: SkillNodeInformation): void {
+    if (!onChange || !informationId) return
+    const parentId = graph.nodes.find((node) => node.id === informationId)?.parentId ?? null
+    onChange(
+      updateSkillLevel(definition.roots, parentId, (nodes) =>
+        nodes.map((node) =>
+          skillNodeId(node.id) === informationId ? { ...node, information } : node
+        )
+      )
+    )
+    setEditingContent(false)
+  }
+
+  return (
+    <section className="skill-tree-menu" aria-label={definition.label}>
+      <div className="skill-tree-menu__topbar">
+        {!activeId && <h1>Tree of Wisdom</h1>}
+        <TreeSearchField
+          className="skill-tree-menu__search"
+          label="Search nodes"
+          placeholder="Search by node name..."
+          value={search}
+          disabled={!!draft || editingContent}
+          onChange={(value) => {
+            setSearch(value)
+            setInformationId(null)
+          }}
+          match={match?.[1]}
+          ancestors={ancestors}
+        />
+      </div>
+      <div className="skill-tree-menu__layout">
+        <div className="skill-tree-menu__diagram" inert={editingContent}>
+          <nav className="skill-tree-menu__path" aria-label="Skill tree path">
+            {navigationStack.map(({ nodeId, label }, index) =>
+              index === activeIndex ? (
+                <span key={nodeId ?? 'root'} aria-current="location">
+                  {label}
+                </span>
+              ) : (
+                <Button
+                  key={nodeId ?? 'root'}
+                  variant="secondary"
+                  disabled={!!draft}
+                  onClick={() => jumpToNavDepth(index + 1)}
+                >
+                  {label}
+                </Button>
+              )
+            )}
+          </nav>
+          <div ref={stage} className="skill-tree-menu__stage" onPointerLeave={clearHover}>
+            <canvas
+              ref={canvasRef}
+              className="skill-tree-menu__canvas"
+              inert={!!draft}
+              aria-label="Skill tree diagram. Open Current nodes below to navigate by keyboard."
+              role="img"
+            />
+            {hoverTarget && (
+              <div
+                data-overlay-node={hoverTarget.id}
+                className="skill-tree-menu__add"
+                onPointerEnter={keepHover}
+                onPointerLeave={clearHover}
+              >
+                {canAddBranch && (
+                  <Button
+                    data-tooltip="add new"
+                    aria-label={`Add branch to ${hoverTarget.label}`}
+                    onClick={() =>
+                      setDraft({
+                        kind: 'add',
+                        parentId: hoverId || null,
+                        parentLabel: hoverTarget.label
+                      })
+                    }
+                  >
+                    +
+                  </Button>
+                )}
+                {canAddInformation && hoverId && (
+                  <Button
+                    data-tooltip="add info"
+                    aria-label={`Add info to ${hoverTarget.label}`}
+                    onClick={() => openInformation(hoverId)}
+                  >
+                    <InformationIcon edit />
+                  </Button>
+                )}
+              </div>
+            )}
+            {availableNodes.map(({ id, label }) =>
+              nodesById.get(id)?.information ? (
+                <Button
+                  key={id}
+                  className="skill-tree-menu__info"
+                  variant="secondary"
+                  data-overlay-node={id}
+                  data-tooltip="view info"
+                  aria-label={`View info for ${label}`}
+                  disabled={!!draft}
+                  onClick={() => openInformation(id, true)}
+                >
+                  <InformationIcon />
+                </Button>
+              ) : null
+            )}
+          </div>
+          {draft ? (
+            <SkillTreeNodeForm draft={draft} onSave={saveDraft} onDiscard={() => setDraft(null)} />
+          ) : (
+            <div className="skill-tree-menu__footer">
+              <details className="skill-tree-menu__current-nodes">
+                <summary>Current nodes</summary>
+                <div className="skill-tree-menu__nodes" role="group" aria-label="Available nodes">
+                  {availableNodes.length > 0 ? (
+                    availableNodes.map(({ id, label }) => {
+                      const item = nodesById.get(id)!
+                      const kind = getNodeKind(item)
+                      return (
+                        <Button
+                          key={id}
+                          data-tree-node
+                          variant="secondary"
+                          onClick={() =>
+                            kind === 'information' ? openInformation(id) : enterContext(id)
+                          }
+                        >
+                          {label}
+                        </Button>
+                      )
+                    })
+                  ) : (
+                    <p>{activeId ? 'No further branches.' : 'No starting nodes.'}</p>
+                  )}
+                </div>
+              </details>
+              {onChange && (
+                <div className="skill-tree-menu__actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      setDraft({ kind: 'add', parentId: activeId, parentLabel: activeLabel })
+                    }
+                  >
+                    {activeId ? 'Add branch' : 'Add starting node'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={!availableNodes.length}
+                    onClick={() =>
+                      setDraft({
+                        kind: 'edit',
+                        parentId: activeId,
+                        nodes: availableNodes
+                      })
+                    }
+                  >
+                    Edit
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        {informationNode && (
+          <SkillNodeContent
+            key={informationId}
+            node={informationNode}
+            editing={editingContent}
+            onEdit={onChange && !draft ? () => setEditingContent(true) : undefined}
+            onSave={saveInformation}
+            onCancel={() => setEditingContent(false)}
+            onClose={() => {
+              clearSelection()
+              setInformationId(null)
+              setEditingContent(false)
+            }}
+          />
+        )}
+      </div>
+    </section>
+  )
+}

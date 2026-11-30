@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { AppContent, Tutorial, SoftwareResource } from '../../types/resources'
-import { isWebsite } from '../../utils/resources'
+import { hasRequiredTutorialFields, isWebsite } from '../../utils/resources'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import TutorialForm from './TutorialForm'
@@ -61,12 +61,7 @@ export default function ResourceEditor({
     if (!remove) {
       if (
         !draft.category.trim() ||
-        (tutorial &&
-          (!tutorial.title.trim() ||
-            !Number.isFinite(tutorial.estimatedMinutes) ||
-            tutorial.estimatedMinutes < 1 ||
-            !tutorial.steps.length ||
-            tutorial.steps.some((step) => !step.title.trim() || !step.body.trim()))) ||
+        (tutorial && !hasRequiredTutorialFields(tutorial)) ||
         (software && !software.name.trim())
       ) {
         setNotice('Fill in the name or title, category, duration, and every step.')

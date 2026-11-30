@@ -128,12 +128,13 @@
   min-width: 0;
   scroll-margin-top: 76px;
 }
-.video-fields {
+.media-fields {
   border: 0;
   padding: 0;
   min-width: 0;
 }
-.editor-new-video {
+.editor-new-video,
+.editor-new-image {
   border: 0;
   align-self: flex-start;
 }

@@ -36,6 +36,9 @@ if (!process.versions.electron) {
     .whenReady()
     .then(async () => {
       ipcMain.handle('content:load', () => null)
+      ipcMain.handle('content:import-video', () => 'tree-test.mp4')
+      let imageNumber = 0
+      ipcMain.handle('content:import-image', () => `tree-image-${++imageNumber}.png`)
       ipcMain.handle('window:is-maximized', () => false)
       const win = new BrowserWindow({
         show: false,
@@ -49,6 +52,10 @@ if (!process.versions.electron) {
         }
       })
       const evaluate = (script) => win.webContents.executeJavaScript(script)
+      const clickNamed = (scope, label) =>
+        evaluate(
+          `[...document.querySelectorAll(${JSON.stringify(`${scope} button`)})].find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`
+        )
       const waitFor = async (script) => {
         for (let i = 0; i < 100; i++) {
           if (await evaluate(script)) return
@@ -75,7 +82,12 @@ if (!process.versions.electron) {
       }
       try {
         await win.loadURL(process.argv[2])
-        await waitFor(`${paths}.length === 9`)
+        // The hidden window needs focus emulation for native input focus/blur events.
+        win.webContents.debugger.attach('1.3')
+        await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', {
+          enabled: true
+        })
+        await waitFor(`${paths}.length === 8`)
         assert.equal(await evaluate(`document.querySelector('.sidebar').hidden`), true)
         await click('.sidebar-toggle')
         await waitFor(`!document.querySelector('.sidebar').hidden`)
@@ -93,7 +105,7 @@ if (!process.versions.electron) {
           true
         )
         await click('.sidebar-home')
-        await waitFor(`${paths}.length === 9`)
+        await waitFor(`${paths}.length === 8`)
         assert.equal(await evaluate(`document.querySelector('.sidebar').hidden`), false)
         await click('.sidebar-toggle')
         await waitFor(`document.querySelector('.sidebar').hidden`)
@@ -121,7 +133,6 @@ if (!process.versions.electron) {
         assert.equal(dimensions.menu.height, dimensions.main.height)
         for (const [id, title] of [
           ['planner', 'Transfer Planner'],
-          ['tutorials', 'Tutorial Library'],
           ['software', 'Useful Software'],
           ['playground', 'UI Playground'],
           ['tree-of-wisdom', 'Tree of Wisdom'],
@@ -135,6 +146,420 @@ if (!process.versions.electron) {
             `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
           )
           await waitFor(`!!document.querySelector('.sidebar-home')`)
+          if (id === 'tree-of-wisdom') {
+            assert.ok(
+              await evaluate(`(() => {
+              const tab = document.querySelector('[role=tab]');
+              const home = document.querySelector('.sidebar-home');
+              const a = tab.getBoundingClientRect(), b = home.getBoundingClientRect();
+              return a.left >= b.right || a.top >= b.bottom;
+            })()`)
+            )
+            const canvas = '.skill-tree-menu__canvas'
+            const current = '.skill-tree-menu__path [aria-current]'
+            const nodes = '.skill-tree-menu__nodes button[data-tree-node]'
+            const dropdown = '.skill-tree-menu__current-nodes'
+            const clickListedNode = async (position) => {
+              await evaluate(
+                `if (!document.querySelector('${dropdown}').open) document.querySelector('${dropdown} summary').click()`
+              )
+              await evaluate(
+                `[...document.querySelectorAll('${nodes}')].at(${position === 'first' ? 0 : -1}).click()`
+              )
+            }
+            const waitForBranch = (label) =>
+              waitFor(
+                `document.querySelector('${current}')?.textContent === ${JSON.stringify(label)}`
+              )
+
+            // Use the rendered label to aim a real pointer click at the moving canvas node.
+            const canvasNode = (label) =>
+              evaluate(`new Promise((resolve, reject) => {
+                const canvas = document.querySelector('${canvas}');
+                const ctx = canvas.getContext('2d');
+                const fillText = ctx.fillText;
+                const arc = ctx.arc;
+                const stroke = ctx.stroke;
+                let whiteRadius;
+                let hasWhiteBranch = false;
+                const label = ${JSON.stringify(label)};
+                const restore = () => {
+                  ctx.fillText = fillText;
+                  ctx.arc = arc;
+                  ctx.stroke = stroke;
+                };
+                const timeout = setTimeout(() => {
+                  restore();
+                  reject(new Error(label + ' canvas label did not render'));
+                }, 3000);
+                ctx.arc = function(x, y, radius, ...rest) {
+                  if (this.fillStyle === '#ffffff') whiteRadius = radius;
+                  arc.call(this, x, y, radius, ...rest);
+                };
+                ctx.stroke = function(...args) {
+                  if (this.strokeStyle === '#ffffff' && this.getLineDash().length === 0) hasWhiteBranch = true;
+                  stroke.apply(this, args);
+                };
+                ctx.fillText = function(text, x, y, ...rest) {
+                  fillText.call(this, text, x, y, ...rest);
+                  if (text !== label) return;
+                  clearTimeout(timeout);
+                  restore();
+                  const r = canvas.getBoundingClientRect();
+                  const transform = this.getTransform();
+                  const p = transform.transformPoint({x, y});
+                  const starRadius = label === 'Setup order' ? 24 : 20;
+                  const offset = this.textBaseline === 'top'
+                    ? starRadius * transform.d * r.height / canvas.height + 4
+                    : 0;
+                  resolve({x: Math.round(r.x + p.x * r.width / canvas.width),
+                           y: Math.round(r.y + p.y * r.height / canvas.height - offset),
+                           panX: transform.e * r.width / canvas.width,
+                           zoom: transform.a * r.width / canvas.width,
+                           strokeColor: this.strokeStyle,
+                           whiteRadius, hasWhiteBranch});
+                };
+              })`)
+            const clickPoint = ({ x, y }) => {
+              for (const type of ['mouseDown', 'mouseUp']) {
+                win.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, x, y })
+              }
+            }
+            const clickCanvasNode = async (label) => clickPoint(await canvasNode(label))
+            assert.equal(await evaluate(`document.querySelector('${dropdown}').open`), false)
+            await click(`${dropdown} summary`)
+            await waitFor(`document.querySelector('${dropdown}').open`)
+            await click(`${dropdown} summary`)
+            await waitFor(`!document.querySelector('${dropdown}').open`)
+            const rootNode = await canvasNode('Foundations')
+            const searchNode = async (value) => {
+              await evaluate(`(() => {
+                const input = document.querySelector('.skill-tree-menu__search input');
+                input.focus();
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+                input.dispatchEvent(new Event('input', {bubbles: true}));
+              })()`)
+              if (value)
+                await waitFor(`!!document.querySelector('.skill-tree-menu__search-preview')`)
+            }
+            await searchNode('Name lookup')
+            await waitForBranch('DNS')
+            await waitFor(`!document.querySelector('.skill-tree-menu__topbar h1')`)
+            assert.ok(
+              await evaluate(
+                `document.querySelector('.skill-tree-menu__search-preview').textContent.includes('Level 4')`
+              )
+            )
+            assert.ok(
+              await evaluate(
+                `document.querySelector('.skill-tree-menu__mini-tree').textContent.includes('Foundations')`
+              )
+            )
+            await searchNode('Foundations')
+            await waitForBranch('Starting nodes')
+            await waitFor(`!!document.querySelector('.skill-tree-menu__topbar h1')`)
+            assert.ok(
+              await evaluate(
+                `document.querySelector('.skill-tree-menu__topbar').getBoundingClientRect().height <= 50`
+              )
+            )
+            assert.ok(
+              await evaluate(
+                `document.querySelector('.skill-tree-menu__mini-tree').textContent.includes('Networking')`
+              )
+            )
+            assert.ok(
+              await evaluate(
+                `!document.querySelector('.skill-tree-menu__mini-tree').textContent.includes('DNS')`
+              )
+            )
+            await evaluate(`document.querySelector('.skill-tree-menu__stage').dispatchEvent(
+              new PointerEvent('pointerdown', {bubbles: true})
+            )`)
+            await waitFor(`!document.querySelector('.skill-tree-menu__search-preview') &&
+              document.activeElement !== document.querySelector('.skill-tree-menu__search input')`)
+            await evaluate(`document.querySelector('.skill-tree-menu__search input').focus()`)
+            await waitFor(`!!document.querySelector('.skill-tree-menu__search-preview')`)
+            await key('Escape')
+            await waitFor(`!document.querySelector('.skill-tree-menu__search-preview') &&
+              document.activeElement !== document.querySelector('.skill-tree-menu__search input')`)
+            await searchNode('no matching node')
+            await waitFor(
+              `document.querySelector('.skill-tree-menu__search-preview').textContent.includes('No nodes match')`
+            )
+            await searchNode('')
+            await evaluate(`(() => {
+              const canvas = document.querySelector('.skill-tree-menu__canvas');
+              const rect = canvas.getBoundingClientRect();
+              for (let i = 0; i < 60; i++) canvas.dispatchEvent(new WheelEvent('wheel', {
+                deltaY: 100, clientX: rect.x + rect.width / 2,
+                clientY: rect.y + rect.height / 2, bubbles: true, cancelable: true
+              }));
+            })()`)
+            await new Promise((resolve) => setTimeout(resolve, 400))
+            assert.ok((await canvasNode('Foundations')).zoom >= 0.449)
+            await searchNode('Foundations')
+            await searchNode('')
+            assert.ok(rootNode.whiteRadius > 1 && rootNode.whiteRadius < 4)
+            await clickCanvasNode('Foundations')
+            await waitForBranch('Foundations')
+            assert.equal((await canvasNode('Workstation')).hasWhiteBranch, true)
+            assert.equal((await canvasNode('Foundations')).whiteRadius, 20)
+            assert.deepEqual(
+              await evaluate(
+                `[...document.querySelectorAll('${nodes}')].map(node => node.textContent)`
+              ),
+              ['Workstation', 'Networking']
+            )
+            await clickCanvasNode('Foundations')
+            await waitForBranch('Starting nodes')
+            await clickListedNode('first')
+            await waitForBranch('Foundations')
+            await clickListedNode('last')
+            await waitForBranch('Networking')
+            await clickListedNode('last')
+            await waitForBranch('DNS')
+            await clickListedNode('first')
+            await waitForBranch('Name lookup')
+            assert.equal(await evaluate(`document.querySelectorAll('${nodes}').length`), 0)
+            await clickCanvasNode('Name lookup')
+            await waitForBranch('DNS')
+            const { x, y } = await canvasNode('Name lookup')
+            win.webContents.sendInputEvent({ type: 'mouseMove', x, y })
+            const plus = '.skill-tree-menu__add button'
+            await waitFor(
+              `document.querySelector('${plus}')?.ariaLabel === 'Add branch to Name lookup'`
+            )
+            const addPoint = await evaluate(`(() => {
+              const rect = document.querySelector('${plus}').getBoundingClientRect();
+              return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
+            })()`)
+            win.webContents.sendInputEvent({ type: 'mouseMove', ...addPoint })
+            await waitFor(
+              `getComputedStyle(document.querySelector('${plus}'), '::after').opacity === '1' &&
+               getComputedStyle(document.querySelector('${plus}'), '::after').content === '"add new"'`
+            )
+            await click(plus)
+            const form = '.skill-tree-menu__form'
+            await waitFor(`document.activeElement === document.querySelector('${form} input')`)
+            await win.webContents.insertText('Resolver settings')
+            await waitFor(`document.querySelector('${form} input')?.value === 'Resolver settings'`)
+            await waitFor(`!document.querySelector('${form} button[type=submit]').disabled`)
+            await key('Enter')
+            await waitForBranch('Name lookup')
+            await waitFor(`document.querySelector('${nodes}')?.textContent === 'Resolver settings'`)
+            assert.equal(
+              await evaluate(`document.querySelectorAll('.skill-tree-menu__path button').length`),
+              4
+            )
+            await clickListedNode('first')
+            await waitForBranch('Resolver settings')
+            await click('.skill-tree-menu__actions button:first-child')
+            await win.webContents.insertText('Test branch')
+            await click(`${form} button[type=submit]`)
+            await waitFor(`document.querySelector('${nodes}')?.textContent === 'Test branch'`)
+            await click('.skill-tree-menu__actions button:last-child')
+            await click(`${form} button[aria-label='Delete Test branch']`)
+            await click(`${form} .skill-tree-menu__actions button:last-child`)
+            await waitFor(`document.querySelector('${nodes}')?.textContent === 'Test branch'`)
+            await click('.skill-tree-menu__actions button:last-child')
+            await evaluate(`document.querySelector('${form} input').select()`)
+            await win.webContents.insertText('Renamed branch')
+            await click(`${form} button[type=submit]`)
+            await waitFor(`document.querySelector('${nodes}')?.textContent === 'Renamed branch'`)
+            assert.ok(
+              await evaluate(
+                `localStorage.getItem('tree-of-wisdom:nodes').includes('Renamed branch')`
+              )
+            )
+            await click('.skill-tree-menu__actions button:last-child')
+            await click(`${form} button[aria-label='Delete Renamed branch']`)
+            await click(`${form} button[type=submit]`)
+            await waitFor(
+              `document.querySelector('.skill-tree-menu__nodes p')?.textContent === 'No further branches.'`
+            )
+            await click('.skill-tree-menu__path button:first-child')
+            await waitForBranch('Starting nodes')
+
+            const rect = await evaluate(
+              `document.querySelector('${canvas}').getBoundingClientRect().toJSON()`
+            )
+            const from = { x: Math.round(rect.x + 24), y: Math.round(rect.y + 24) }
+            const to = { x: from.x + Math.round(rect.width * 0.65), y: from.y }
+            win.webContents.sendInputEvent({
+              type: 'mouseDown',
+              button: 'left',
+              clickCount: 1,
+              ...from
+            })
+            win.webContents.sendInputEvent({
+              type: 'mouseMove',
+              modifiers: ['leftButtonDown'],
+              ...to
+            })
+            const duringDrag = await canvasNode('Foundations')
+            assert.ok(duringDrag.panX > rect.width * 0.7 && duringDrag.panX < rect.width * 0.86)
+            win.webContents.sendInputEvent({
+              type: 'mouseUp',
+              button: 'left',
+              clickCount: 1,
+              ...to
+            })
+            for (let attempts = 0; attempts < 30; attempts++) {
+              const { panX } = await canvasNode('Foundations')
+              if (Math.abs(panX - rect.width / 2) <= 1) break
+              assert.ok(attempts < 29, 'Camera did not return to the center')
+            }
+
+            const pane = '.skill-tree-menu__content'
+            const setField = (selector, value) =>
+              evaluate(`(() => {
+              const field = document.querySelector(${JSON.stringify(selector)});
+              Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, ${JSON.stringify(value)});
+              field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
+            })()`)
+            const addNode = async (
+              name,
+              trigger = '.skill-tree-menu__actions button:first-child'
+            ) => {
+              await click(trigger)
+              await setField(`${form} input`, name)
+              await click(`${form} button[type=submit]`)
+            }
+            const hoverAction = async (label, action) => {
+              const selector = `.skill-tree-menu__add button[aria-label="${action} ${label}"]`
+              for (
+                let i = 0;
+                i < 20 && !(await evaluate(`!!document.querySelector('${selector}')`));
+                i++
+              ) {
+                const { x, y } = await canvasNode(label)
+                win.webContents.sendInputEvent({ type: 'mouseMove', x, y: y + (i % 2) })
+              }
+              await waitFor(`!!document.querySelector('${selector}')`)
+              return selector
+            }
+            await clickListedNode('first')
+            await waitForBranch('Foundations')
+            await addNode('Setup order')
+            const addInfo = await hoverAction('Setup order', 'Add info to')
+            assert.equal(
+              await evaluate(`document.querySelector('${addInfo}').dataset.tooltip`),
+              'add info'
+            )
+            const editPath = await evaluate(
+              `document.querySelector('${addInfo} path').getAttribute('d')`
+            )
+            await click(addInfo)
+            await waitFor(`document.querySelector('${pane} h2')?.textContent === 'Setup order'`)
+            await clickNamed(pane, 'Add content')
+            await setField(`${pane} select`, 'timeline')
+            await setField(`${pane} textarea`, 'Connect the workstation')
+            await clickNamed(pane, '+ Add Step')
+            await setField(`${pane} .editor-step:nth-child(2) textarea`, 'Verify the connection')
+            await clickNamed(`${pane} .editor-step:first-child`, 'Add link')
+            await setField(`${pane} input[type=url]`, 'https://example.com/timeline')
+            await clickNamed(`${pane} .editor-step:first-child`, 'New video')
+            await waitFor(`!!document.querySelector('${pane} video')`)
+            await clickNamed(`${pane} .editor-step:first-child`, 'New image')
+            await waitFor(`!!document.querySelector('${pane} img')`)
+            await clickNamed(pane, 'Save Timeline')
+            await waitFor(`document.querySelectorAll('${pane} ol li').length === 2`)
+            await waitFor(
+              `!!document.querySelector('${pane} ol img') && !!document.querySelector('${pane} ol video') && document.querySelector('${pane} ol a')?.href === 'https://example.com/timeline'`
+            )
+            imageNumber = 0
+            await clickNamed(pane, 'Full screen')
+            await waitFor(
+              `document.querySelector('${pane}').classList.contains('skill-tree-menu__content--fullscreen')`
+            )
+            await clickNamed(pane, 'Exit full screen')
+            await waitFor(
+              `!document.querySelector('${pane}').classList.contains('skill-tree-menu__content--fullscreen')`
+            )
+            await clickNamed(pane, 'Full screen')
+            await clickNamed(pane, 'Close')
+            const setupDoc = '.skill-tree-menu__info[aria-label="View info for Setup order"]'
+            await waitFor(
+              `getComputedStyle(document.querySelector('${setupDoc}')).visibility === 'visible'`
+            )
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            await clickCanvasNode('Setup order')
+            await waitFor(
+              `document.querySelector('${pane} ol')?.textContent.includes('Verify the connection')`
+            )
+            await waitForBranch('Foundations')
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            assert.equal((await canvasNode('Setup order')).strokeColor, '#b0b0b0')
+            await clickNamed(pane, 'Close')
+            await waitFor(`!document.querySelector('${pane}')`)
+            assert.notEqual((await canvasNode('Setup order')).strokeColor, '#b0b0b0')
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            await clickCanvasNode('Setup order')
+            await waitFor(`!!document.querySelector('${pane}')`)
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            await clickCanvasNode('Setup order')
+            await waitFor(`!document.querySelector('${pane}')`)
+            await addNode('More setup steps', await hoverAction('Setup order', 'Add branch to'))
+            await waitForBranch('Setup order')
+            await click('.skill-tree-menu__path button:nth-child(2)')
+            await waitForBranch('Foundations')
+
+            await addNode('Reference guide')
+            await addNode('More resources', await hoverAction('Reference guide', 'Add branch to'))
+            await waitForBranch('Reference guide')
+            await click('.skill-tree-menu__path button:nth-child(2)')
+            await click(await hoverAction('Reference guide', 'Add info to'))
+            await waitFor(`document.querySelector('${pane} h2')?.textContent === 'Reference guide'`)
+            await clickNamed(pane, 'Add content')
+            await setField(`${pane} textarea`, 'A reference for workstation setup')
+            await setField(`${pane} .editor-step input`, 'Check the network')
+            await setField(`${pane} .editor-step textarea`, 'Review the network settings.')
+            await clickNamed(`${pane} .editor-step`, 'Add link')
+            await setField(`${pane} .editor-step input[type=url]`, 'https://example.com/network')
+            await clickNamed(`${pane} .editor-step`, 'New video')
+            await waitFor(`!!document.querySelector('${pane} .editor-step video')`)
+            await clickNamed(`${pane} .media-fields:has(.editor-new-image)`, 'New image')
+            await waitFor(`!!document.querySelector('${pane} img[alt="tree-image-1.png"]')`)
+            await clickNamed(`${pane} .editor-step`, 'New image')
+            await waitFor(
+              `!!document.querySelector('${pane} .editor-step img[alt="tree-image-2.png"]')`
+            )
+            await clickNamed(pane, 'Save Tutorial')
+            await waitFor(
+              `document.querySelector('${pane} .tutorial-step[open]')?.textContent.includes('Review the network settings.')`
+            )
+            assert.equal(
+              await evaluate(`document.querySelector('${pane} .tutorial-step a').href`),
+              'https://example.com/network'
+            )
+            assert.equal(
+              await evaluate(`document.querySelector('${pane} .tutorial-step video').src`),
+              'app-video://local/tree-test.mp4'
+            )
+            await clickNamed(pane, 'Close')
+            const doc = '.skill-tree-menu__info[aria-label="View info for Reference guide"]'
+            await waitFor(
+              `getComputedStyle(document.querySelector('${doc}')).visibility === 'visible'`
+            )
+            assert.notEqual(
+              await evaluate(`document.querySelector('${doc} path').getAttribute('d')`),
+              editPath
+            )
+            await evaluate(`document.querySelector('${doc}').focus()`)
+            await waitFor(
+              `getComputedStyle(document.querySelector('${doc}'), '::after').content === '"view info"'`
+            )
+            await click(doc)
+            await waitFor(
+              `document.querySelector('${pane} .tutorial-step')?.textContent.includes('Check the network')`
+            )
+            await clickNamed(pane, 'Close')
+            await new Promise((resolve) => setTimeout(resolve, 300))
+            await clickCanvasNode('Reference guide')
+            await waitForBranch('Reference guide')
+            await waitFor(`document.querySelector('${nodes}')?.textContent === 'More resources'`)
+          }
           if (
             [
               'tree-of-wisdom',
@@ -144,12 +569,16 @@ if (!process.versions.electron) {
               'secret-scrolls'
             ].includes(id)
           ) {
-            assert.equal(
-              await evaluate(`document.querySelector('.placeholder-card h2')?.textContent`),
-              'Coming Soon'
-            )
-            await click('.placeholder-card button')
-            await waitFor(`${paths}.length === 9`)
+            if (id === 'tree-of-wisdom') {
+              await click('.sidebar-home')
+            } else {
+              assert.equal(
+                await evaluate(`document.querySelector('.placeholder-card h2')?.textContent`),
+                'Coming Soon'
+              )
+              await click('.placeholder-card button')
+            }
+            await waitFor(`${paths}.length === 8`)
             await click('.sidebar-toggle')
             await evaluate(
               `[...document.querySelectorAll('.nav-button')].find(button => button.textContent.endsWith(${JSON.stringify(title)})).click()`
@@ -157,18 +586,415 @@ if (!process.versions.electron) {
             await waitFor(
               `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
             )
+            if (id === 'tree-of-wisdom') {
+              await click('.skill-tree-menu__current-nodes summary')
+              for (const label of ['Foundations', 'Networking', 'DNS', 'Name lookup']) {
+                const button = `[...document.querySelectorAll('.skill-tree-menu__nodes button')].find(button => button.textContent === ${JSON.stringify(label)})`
+                await waitFor(`!!(${button})`)
+                await evaluate(`(${button}).click()`)
+              }
+              await waitFor(
+                `document.querySelector('.skill-tree-menu__nodes button')?.textContent === 'Resolver settings'`
+              )
+              await click('.skill-tree-menu__path button:nth-child(2)')
+              await waitFor(
+                `document.querySelectorAll('.skill-tree-menu__nodes button:not([data-tree-node])').length === 0`
+              )
+              await click('.skill-tree-menu__info[aria-label="View info for Setup order"]')
+              await waitFor(
+                `document.querySelector('.skill-tree-menu__timeline')?.textContent.includes('Verify the connection')`
+              )
+              await click('.skill-tree-menu__info[aria-label="View info for Reference guide"]')
+              await waitFor(
+                `document.querySelector('.skill-tree-menu__content .tutorial-step')?.textContent.includes('Check the network')`
+              )
+              await waitFor(
+                `document.querySelector('.tutorial-content > img')?.src === 'app-image://local/tree-image-1.png' &&
+                 document.querySelector('.tutorial-step img')?.src === 'app-image://local/tree-image-2.png'`
+              )
+              await evaluate(
+                `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === 'All Tree Items').click()`
+              )
+              await waitFor(`!!document.querySelector('.tree-items__category')`)
+              assert.ok(
+                await evaluate(`(() => {
+                  const nodes = [...document.querySelectorAll('.tree-items label')].find(label => label.textContent === 'Nodes');
+                  return nodes && document.getElementById(nodes.htmlFor).selectedOptions[0].textContent === 'All Nodes' &&
+                    document.querySelector('.tree-items__toolbar button').textContent.trim() === 'Add Node' &&
+                    !document.querySelector('.tree-items__sticky-filters').textContent.includes('Sort');
+                })()`)
+              )
+              assert.ok(
+                await evaluate(`(() => {
+                  const categories = [...document.querySelectorAll('.tree-items__category')];
+                  return categories.every(category => !category.open);
+                })()`)
+              )
+              assert.ok(
+                await evaluate(`(() => {
+                const layout = document.querySelector('.tree-items__layout').getBoundingClientRect();
+                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
+                return Math.abs(layout.width - list.width) < 2;
+              })()`)
+              )
+              const pickNode = async (label) => {
+                await evaluate(`(() => {
+                  const select = document.querySelector('.tree-items__node-picker select');
+                  select.value = [...select.options].find(option => option.textContent.endsWith(${JSON.stringify(label)})).value;
+                  select.dispatchEvent(new Event('change', {bubbles: true}));
+                })()`)
+              }
+              assert.ok(
+                await evaluate(`(() => {
+                  const options = [...document.querySelector('.tree-items__node-picker select').options];
+                  return options.some(option => option.textContent.includes('Name lookup')) &&
+                    options.some(option => option.textContent.includes(String.fromCharCode(0x251c))) &&
+                    !options.some(option => option.textContent.includes(String.fromCharCode(0x21b3))) &&
+                    options.every(option => !option.textContent.includes(' / '));
+                })()`)
+              )
+              await pickNode('DNS')
+              await waitFor(
+                `document.querySelector('.tree-items__categories > .tree-items__category > summary')?.textContent.trim() === 'DNS'`
+              )
+              assert.ok(
+                await evaluate(`![...document.querySelectorAll('.tree-items__categories summary')]
+                  .some(summary => ['Foundations', 'Networking'].includes(summary.textContent.trim()))`)
+              )
+              await pickNode('More resources')
+              await waitFor(
+                `document.querySelector('.tree-items__categories > .tree-items__category > summary')?.textContent.trim() === 'More resources'`
+              )
+              await pickNode('All Nodes')
+              await evaluate(`[...document.querySelectorAll('.tree-items__category > summary')]
+                .find(summary => summary.textContent.trim() === 'Foundations').click()`)
+              await evaluate(`[...document.querySelectorAll('.tree-items__category > summary')]
+                .find(summary => summary.textContent.trim() === 'Reference guide').click()`)
+              await evaluate(
+                `[...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Reference guide')).click()`
+              )
+              await waitFor(
+                `document.querySelector('.tree-items__detail .tutorial-step')?.textContent.includes('Check the network')`
+              )
+              await waitFor(`(() => {
+                const target = [...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Reference guide')).getBoundingClientRect();
+                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
+                return target.height > 0 && Math.abs((target.top + target.bottom) / 2 - (list.top + list.bottom) / 2) < 8;
+              })()`)
+              assert.ok(
+                await evaluate(`(() => {
+                  const labels = [...document.querySelectorAll('.tree-items button')].map(button => button.textContent.trim());
+                  return !['Add item', 'Edit category', 'Rename item', 'Add subcategory', 'Delete item'].some(label => labels.includes(label)) &&
+                    labels.includes('Edit Node');
+                })()`)
+              )
+              assert.ok(
+                await evaluate(`(() => {
+                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
+                const detail = document.querySelector('.tree-items__detail').getBoundingClientRect();
+                return Math.abs(list.width - detail.width) < 2 &&
+                  getComputedStyle(document.querySelector('.tree-items__categories'), '::-webkit-scrollbar-thumb').backgroundColor === 'rgb(255, 255, 255)';
+              })()`)
+              )
+              assert.ok(
+                await evaluate(
+                  `[...document.querySelectorAll('.tree-items__category')].some(category => category.querySelector('summary')?.textContent === 'Reference guide' && category.textContent.includes('More resources'))`
+                )
+              )
+              // Each pane consumes wheel scrolling independently, including at its boundary.
+              const outerScroll = await evaluate(
+                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop`
+              )
+              await evaluate(`(() => {
+                for (const selector of ['.tree-items__categories', '.tree-items__detail']) {
+                  const pane = document.querySelector(selector);
+                  const spacer = document.createElement('div');
+                  spacer.dataset.scrollTest = '';
+                  spacer.style.height = '2000px';
+                  pane.append(spacer);
+                  pane.scrollTop = 0;
+                }
+              })()`)
+              const wheelPane = async (selector) => {
+                await new Promise((resolve) => setTimeout(resolve, 600))
+                const point = await evaluate(`(() => {
+                  const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+                  return {x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2)};
+                })()`)
+                win.webContents.sendInputEvent({ type: 'mouseMove', ...point })
+                win.webContents.sendInputEvent({
+                  type: 'mouseWheel',
+                  ...point,
+                  deltaX: 0,
+                  deltaY: -180
+                })
+                await new Promise((resolve) => setTimeout(resolve, 600))
+              }
+              await wheelPane('.tree-items__detail')
+              await waitFor(`document.querySelector('.tree-items__detail').scrollTop > 0`)
+              assert.ok(
+                await evaluate(`document.querySelector('.tree-items__categories').scrollTop === 0`)
+              )
+              const detailScroll = await evaluate(
+                `document.querySelector('.tree-items__detail').scrollTop`
+              )
+              await wheelPane('.tree-items__categories')
+              await waitFor(`document.querySelector('.tree-items__categories').scrollTop > 0`)
+              assert.equal(
+                await evaluate(`document.querySelector('.tree-items__detail').scrollTop`),
+                detailScroll
+              )
+              await evaluate(
+                `document.querySelector('.tree-items__detail').scrollTop = document.querySelector('.tree-items__detail').scrollHeight`
+              )
+              const listScroll = await evaluate(
+                `document.querySelector('.tree-items__categories').scrollTop`
+              )
+              await wheelPane('.tree-items__detail')
+              await new Promise((resolve) => setTimeout(resolve, 150))
+              assert.equal(
+                await evaluate(`document.querySelector('.tree-items__categories').scrollTop`),
+                listScroll
+              )
+              assert.equal(
+                await evaluate(
+                  `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop`
+                ),
+                outerScroll
+              )
+              // The gutter belongs to the page, so wheel scrolling there moves the whole page.
+              await evaluate(
+                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop = 0`
+              )
+              const paneScrolls = await evaluate(`[
+                document.querySelector('.tree-items__categories').scrollTop,
+                document.querySelector('.tree-items__detail').scrollTop
+              ]`)
+              await new Promise((resolve) => setTimeout(resolve, 600))
+              const gutterPoint = await evaluate(`(() => {
+                const left = document.querySelector('.tree-items__categories').getBoundingClientRect();
+                const right = document.querySelector('.tree-items__detail').getBoundingClientRect();
+                return {x: Math.round((left.right + right.left) / 2), y: Math.round(Math.min(innerHeight - 40, left.top + 60))};
+              })()`)
+              win.webContents.sendInputEvent({ type: 'mouseMove', ...gutterPoint })
+              win.webContents.sendInputEvent({
+                type: 'mouseWheel',
+                ...gutterPoint,
+                deltaX: 0,
+                deltaY: -180
+              })
+              await new Promise((resolve) => setTimeout(resolve, 600))
+              await waitFor(
+                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop > 0`
+              )
+              assert.deepEqual(
+                await evaluate(`[
+                document.querySelector('.tree-items__categories').scrollTop,
+                document.querySelector('.tree-items__detail').scrollTop
+              ]`),
+                paneScrolls
+              )
+              await evaluate(
+                `document.querySelectorAll('[data-scroll-test]').forEach(element => element.remove())`
+              )
+              await clickNamed('.tree-items__detail', 'Full screen')
+              await waitFor(
+                `getComputedStyle(document.querySelector('.tree-items__sticky-filters')).visibility === 'hidden'`
+              )
+              assert.ok(
+                await evaluate(`getComputedStyle(document.querySelector('.tree-items__search')).visibility === 'hidden' &&
+                getComputedStyle(document.querySelector('.tree-items__node-picker')).visibility === 'hidden'`)
+              )
+              await clickNamed('.tree-items__detail', 'Exit full screen')
+              await waitFor(
+                `getComputedStyle(document.querySelector('.tree-items__sticky-filters')).visibility === 'visible'`
+              )
+              const searchLibrary = async (value) => {
+                await evaluate(`(() => {
+                  const input = document.querySelector('.tree-items input[type=search]');
+                  input.focus();
+                  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+                  input.dispatchEvent(new Event('input', {bubbles:true}));
+                })()`)
+              }
+              await searchLibrary('Name lookup')
+              await waitFor(`(() => {
+                const target = document.querySelector('[data-search-match]');
+                if (!target) return false;
+                const rect = target.getBoundingClientRect();
+                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
+                return rect.height > 0 && rect.top >= list.top &&
+                  rect.bottom <= Math.min(list.bottom, innerHeight) + 1;
+              })()`)
+              assert.ok(
+                await evaluate(`(() => {
+                  const preview = document.querySelector('.skill-tree-menu__search-preview');
+                  return preview.textContent.includes('Level 4') &&
+                    ['Tree of Wisdom', 'Foundations', 'Networking', 'DNS', 'Name lookup']
+                      .every(label => preview.textContent.includes(label));
+                })()`)
+              )
+              await searchLibrary('Networking')
+              await waitFor(
+                `document.querySelector('.skill-tree-menu__mini-tree [aria-current]')?.textContent.trim() === 'Networking'`
+              )
+              assert.ok(
+                await evaluate(`(() => {
+                  const preview = document.querySelector('.skill-tree-menu__mini-tree');
+                  return preview.textContent.includes('Foundations') && preview.textContent.includes('DNS') &&
+                    !preview.textContent.includes('Name lookup');
+                })()`)
+              )
+              await searchLibrary('')
+              await clickNamed('.tree-items__detail', 'Close')
+              await waitFor(`!document.querySelector('.tree-items__detail')`)
+              await waitFor(`!document.querySelector('.skill-tree-menu__search-preview')`)
+              assert.ok(
+                await evaluate(`[...document.querySelectorAll('.tree-items__category')]
+                  .filter(category => category.parentElement.closest('.tree-items__category'))
+                  .every(category => category.open === (category.querySelector('summary').textContent.trim() === 'Reference guide'))`)
+              )
+              await evaluate(`[...document.querySelectorAll('.tree-items__category > summary')]
+                .find(summary => summary.textContent.trim() === 'Networking').click()`)
+              await waitFor(`[...document.querySelectorAll('.tree-items__category')]
+                .find(category => category.querySelector('summary').textContent.trim() === 'Networking').open`)
+              await evaluate(`[...document.querySelectorAll('.tree-items__category > summary')]
+                .find(summary => summary.textContent.trim() === 'Networking').click()`)
+              await searchLibrary('workstation setup')
+              await waitFor(`document.querySelectorAll('.tutorial-option').length === 1`)
+              await waitFor(
+                `document.querySelector('.tutorial-option[data-search-match]')?.getBoundingClientRect().height > 0`
+              )
+              await evaluate(`document.querySelector('.tree-items h1').dispatchEvent(
+                new PointerEvent('pointerdown', {bubbles:true})
+              )`)
+              await waitFor(`!document.querySelector('.skill-tree-menu__search-preview') &&
+                document.activeElement !== document.querySelector('.tree-items input[type=search]')`)
+              await evaluate(`document.querySelector('.tree-items input[type=search]').focus()`)
+              await waitFor(`!!document.querySelector('.skill-tree-menu__search-preview')`)
+              await evaluate(`document.querySelector('.tree-items__toolbar select').focus()`)
+              await waitFor(`!document.querySelector('.skill-tree-menu__search-preview')`)
+              await searchLibrary('no matching items')
+              await waitFor(
+                `document.querySelector('.tree-items__categories').textContent.includes('No tree items match')`
+              )
+              await searchLibrary('')
+              assert.ok(
+                await evaluate(`[...document.querySelectorAll('.tree-items__categories, .tree-items__children, .tree-items__detail .skill-tree-menu__content')]
+                  .every(element => !['auto', 'scroll'].includes(getComputedStyle(element).overflowY))`)
+              )
+              await evaluate(
+                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop = 0`
+              )
+              const pagePoint = await evaluate(`(() => {
+                const panel = document.querySelector('.tree-items').closest('.ui-tabs-panel').getBoundingClientRect();
+                return {x: Math.round(panel.right - 16), y: Math.round(panel.top + panel.height / 2)};
+              })()`)
+              win.webContents.sendInputEvent({
+                type: 'mouseWheel',
+                ...pagePoint,
+                deltaX: 0,
+                deltaY: -180
+              })
+              await waitFor(
+                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop > 0`
+              )
+              await evaluate(`(() => {
+                const panel = document.querySelector('.tree-items').closest('.ui-tabs-panel');
+                panel.scrollTop = panel.scrollHeight;
+              })()`)
+              await waitFor(`(() => {
+                const panel = document.querySelector('.tree-items').closest('.ui-tabs-panel');
+                const filters = document.querySelector('.tree-items__sticky-filters');
+                return panel.scrollTop > 0 &&
+                  Math.abs(filters.getBoundingClientRect().top - panel.getBoundingClientRect().top) < 1;
+              })()`)
+              assert.ok(
+                await evaluate(`document.querySelector('.tree-items__toolbar').getBoundingClientRect().top <
+                  document.querySelector('.tree-items__sticky-filters').getBoundingClientRect().bottom`)
+              )
+              await evaluate(
+                `[...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Setup order')).click()`
+              )
+              await waitFor(
+                `document.querySelector('.tree-items__detail .skill-tree-menu__timeline')?.textContent.includes('Verify the connection')`
+              )
+              await evaluate(
+                `[...document.querySelectorAll('.tree-items__category')].find(category => category.querySelector('summary')?.textContent === 'Foundations').querySelector('button').click()`
+              )
+              await waitFor(`!!document.querySelector('.skill-tree-menu__form input')`)
+              assert.ok(
+                await evaluate(`!!document.querySelector('.tree-items__detail .skill-tree-menu__form') &&
+                  !document.querySelector('.tree-items > .skill-tree-menu__form')`)
+              )
+              await evaluate(
+                `(() => { const input = document.querySelector('.skill-tree-menu__form input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Library category'); input.dispatchEvent(new Event('input', {bubbles:true})); })()`
+              )
+              await click('.skill-tree-menu__form button[type=submit]')
+              await waitFor(
+                `[...document.querySelectorAll('.tree-items__category > summary')].some(summary => summary.textContent === 'Library category')`
+              )
+              const nodeAction = async (label, action) => {
+                await evaluate(`(() => {
+                  const node = [...document.querySelectorAll('.tree-items__category')]
+                    .find(category => category.querySelector('summary').textContent.trim() === ${JSON.stringify(label)});
+                  [...node.querySelectorAll(':scope > .tree-items__category-body > .ui-inline-actions > button')]
+                    .find(button => button.textContent.trim() === ${JSON.stringify(action)}).click();
+                })()`)
+              }
+              const setNodeName = async (label) => {
+                await evaluate(`(() => {
+                  const input = document.querySelector('.tree-items__detail .skill-tree-menu__form input');
+                  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(label)});
+                  input.dispatchEvent(new Event('input', {bubbles:true}));
+                })()`)
+              }
+              await nodeAction('Library category', 'Add Node')
+              await waitFor(
+                `!!document.querySelector('.tree-items__detail .skill-tree-menu__form input')`
+              )
+              await setNodeName('Temporary node')
+              await click('.tree-items__detail .skill-tree-menu__form button[type=submit]')
+              await nodeAction('Temporary node', 'Edit Node')
+              await waitFor(
+                `document.querySelector('.tree-items__detail .skill-tree-menu__form input')?.value === 'Temporary node'`
+              )
+              await setNodeName('Temporary renamed')
+              await click('.tree-items__detail .skill-tree-menu__form button[type=submit]')
+              await waitFor(
+                `localStorage.getItem('tree-of-wisdom:nodes').includes('Temporary renamed')`
+              )
+              await nodeAction('Temporary renamed', 'Edit Node')
+              await waitFor(
+                `!!document.querySelector('.tree-items__detail .skill-tree-menu__form input')`
+              )
+              await click('.tree-items__detail button[aria-label="Delete Temporary renamed"]')
+              await click('.tree-items__detail .skill-tree-menu__form button[type=submit]')
+              await waitFor(`!localStorage.getItem('tree-of-wisdom:nodes').includes('Temporary renamed') &&
+                !document.querySelector('.tree-items__detail')`)
+              await evaluate(
+                `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === 'Tree').click()`
+              )
+              await click('.skill-tree-menu__current-nodes summary')
+              await evaluate(
+                `[...document.querySelectorAll('[data-tree-node]')].find(button => button.textContent === 'Foundations').click()`
+              )
+              await waitFor(
+                `[...document.querySelectorAll('[data-tree-node]')].some(button => button.textContent === 'Library category')`
+              )
+            }
             await click('.sidebar-toggle')
           }
           await click('.sidebar-home')
-          await waitFor(`${paths}.length === 9`)
+          await waitFor(`${paths}.length === 8`)
         }
         await evaluate(`${paths}[0].focus()`)
         await key('Right')
-        await waitFor(`document.activeElement?.dataset.itemId === 'tutorials'`)
+        await waitFor(`document.activeElement?.dataset.itemId === 'software'`)
         await key('Return')
-        await waitFor(`document.querySelector('main h1')?.textContent === 'Tutorial Library'`)
+        await waitFor(`document.querySelector('main h1')?.textContent === 'Useful Software'`)
         await click('.nav-button')
-        await waitFor(`${paths}.length === 9`)
+        await waitFor(`${paths}.length === 8`)
         await click('.sidebar-toggle')
         await waitFor(`document.querySelector('.sidebar').hidden`)
         await new Promise((resolve) => setTimeout(resolve, 250))
@@ -306,7 +1132,7 @@ if (!process.versions.electron) {
           await waitFor(
             `document.querySelector('.radial-background').getAttribute('width') === String(document.querySelector('main').clientWidth)`
           )
-          assert.equal(await evaluate(`${paths}.length`), 9)
+          assert.equal(await evaluate(`${paths}.length`), 8)
         }
         win.setContentSize(1200, 800)
         await waitFor(
