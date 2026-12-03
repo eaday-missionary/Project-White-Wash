@@ -15,7 +15,7 @@ import {
 
 interface Props {
   roots: readonly SkillTreeNode[]
-  onChange: (roots: readonly SkillTreeNode[]) => void
+  onChange: (roots: readonly SkillTreeNode[]) => Promise<void>
 }
 
 interface Entry {
@@ -34,6 +34,7 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
   const filtersRef = useRef<HTMLDivElement>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [editingEntry, setEditingEntry] = useState<Entry>()
   const [draft, setDraft] = useState<{
     parentId: string | null
     parentLabel: string
@@ -91,7 +92,10 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
       entry.ancestorIds.forEach((id) => visible.add(id))
     }
   }
-  const selected = entries.find(({ node }) => skillNodeId(node.id) === selectedId)
+  const selected =
+    editing && editingEntry
+      ? editingEntry
+      : entries.find(({ node }) => skillNodeId(node.id) === selectedId)
   const candidates = query ? entries.filter(({ node }) => matching.has(node.id)) : []
   const searchMatch =
     candidates.find(({ node }) => node.label.toLowerCase() === query) ??
@@ -215,6 +219,7 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
             onClick={() => {
               setDraft(null)
               setSelectedId(skillNodeId(node.id))
+              setEditingEntry(entries.find((e) => e.node.id === node.id))
               setEditing(true)
             }}
           >
@@ -265,9 +270,9 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
     )
   }
 
-  function saveDraft(rows: NodeFields[]): void {
+  async function saveDraft(rows: NodeFields[], auto = false): Promise<void> {
     if (!draft) return
-    const added: SkillTreeNode = { id: crypto.randomUUID(), label: rows[0]?.label ?? '' }
+    const added: SkillTreeNode = { id: rows[0]?.id ?? '', label: rows[0]?.label ?? '' }
     const next = updateSkillLevel(roots, draft.parentId, (nodes) =>
       draft.node
         ? nodes.flatMap((node) =>
@@ -277,9 +282,10 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
                 ? [{ ...node, label: rows[0].label }]
                 : []
           )
-        : [...nodes, added]
+        : [...nodes.filter((n) => n.id !== added.id), added]
     )
-    onChange(next)
+    await onChange(next)
+    if (auto) return
     if (!draft.node) {
       const parent = entries.find(({ node }) => skillNodeId(node.id) === draft.parentId)
       setExpanded((current) => {
@@ -301,14 +307,14 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
     setEditing(false)
   }
 
-  function saveInformation(information: SkillNodeInformation): void {
+  async function saveInformation(information: SkillNodeInformation, auto = false): Promise<void> {
     if (!selected) return
-    onChange(
+    await onChange(
       updateSkillLevel(roots, selected.parentId, (nodes) =>
         nodes.map((node) => (node.id === selected.node.id ? { ...node, information } : node))
       )
     )
-    setEditing(false)
+    if (!auto) setEditing(false)
   }
 
   return (
@@ -385,7 +391,10 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
                 key={selected.node.id}
                 node={selected.node}
                 editing={editing}
-                onEdit={() => setEditing(true)}
+                onEdit={() => {
+                  setEditingEntry(selected)
+                  setEditing(true)
+                }}
                 onSave={saveInformation}
                 onCancel={() => setEditing(false)}
                 onClose={() => {

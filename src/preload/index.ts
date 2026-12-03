@@ -5,6 +5,19 @@ import { electronAPI } from '@electron-toolkit/preload'
 // Custom APIs for renderer
 
 const api = {
+  office: {
+    settings: () => ipcRenderer.invoke('office:settings'),
+    configure: (value: unknown) => ipcRenderer.invoke('office:configure', value),
+    folder: () => ipcRenderer.invoke('office:folder'),
+    request: (route: string, body?: unknown) => ipcRenderer.invoke('office:request', route, body),
+    export: (data: unknown) => ipcRenderer.invoke('office:export', data),
+    onChanged: (callback: () => void) => {
+      ipcRenderer.on('office:changed', callback)
+      return () => {
+        ipcRenderer.removeListener('office:changed', callback)
+      }
+    }
+  },
   windowControls: {
     minimize: (): void => {
       ipcRenderer.send('window:minimize')
@@ -35,6 +48,9 @@ const api = {
     }
   },
   content: {
+    mediaCheck: (kind: string, filename: string) =>
+      ipcRenderer.invoke('content:media-check', kind, filename),
+    migrateMedia: (data: unknown) => ipcRenderer.invoke('content:migrate-media', data),
     importVideo: (): Promise<string | null> => ipcRenderer.invoke('content:import-video'),
     importImage: (): Promise<string | null> => ipcRenderer.invoke('content:import-image'),
     load: (): Promise<unknown> => {

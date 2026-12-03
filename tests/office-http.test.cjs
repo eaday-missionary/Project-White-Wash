@@ -1,0 +1,183 @@
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/explicit-function-return-type -- Node integration test. */
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const https = require('node:https')
+const { spawn, execFileSync } = require('node:child_process')
+const { once } = require('node:events')
+const { randomBytes } = require('node:crypto')
+const openssl =
+  process.env.WHITE_WASH_OPENSSL ??
+  (process.platform === 'win32' ? 'C:/Program Files/Git/usr/bin/openssl.exe' : 'openssl')
+test(
+  'real HTTPS authentication, commit, persistent SSE, restart catch-up and startup backup',
+  {
+    skip:
+      process.platform === 'win32' && !fs.existsSync(openssl)
+        ? 'Set WHITE_WASH_OPENSSL to run TLS integration tests.'
+        : false
+  },
+  async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whitewash-http-'))
+    let child, events
+    try {
+      const key = path.join(dir, 'key.pem'),
+        certificate = path.join(dir, 'cert.pem')
+      execFileSync(
+        openssl,
+        [
+          'req',
+          '-x509',
+          '-newkey',
+          'rsa:2048',
+          '-nodes',
+          '-keyout',
+          key,
+          '-out',
+          certificate,
+          '-days',
+          '1',
+          '-subj',
+          '/CN=127.0.0.1',
+          '-addext',
+          'subjectAltName=IP:127.0.0.1'
+        ],
+        { stdio: 'ignore', windowsHide: true }
+      )
+      const net = require('node:net').createServer()
+      net.listen(0, '127.0.0.1')
+      await once(net, 'listening')
+      const port = net.address().port
+      await new Promise((resolve) => net.close(resolve))
+      const token = randomBytes(32).toString('hex')
+      const configPath = path.join(dir, 'office-config.json')
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          host: '127.0.0.1',
+          port,
+          database: path.join(dir, 'live', 'office.sqlite'),
+          backups: path.join(dir, 'backups'),
+          retention: 2,
+          token,
+          key,
+          certificate
+        })
+      )
+      const start = async () => {
+        child = spawn(process.execPath, ['out-server/server/index.js', configPath], {
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe']
+        })
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('Server startup timed out')), 10000)
+          child.stdout.on('data', (data) => {
+            if (data.toString().includes('ready')) {
+              clearTimeout(timer)
+              resolve()
+            }
+          })
+          child.once('exit', (code) => {
+            clearTimeout(timer)
+            reject(Error('Server exited: ' + code))
+          })
+        })
+      }
+      const request = (route, body, credential = token) =>
+        new Promise((resolve, reject) => {
+          const req = https.request(
+            {
+              hostname: '127.0.0.1',
+              port,
+              path: route,
+              method: body ? 'POST' : 'GET',
+              ca: fs.readFileSync(certificate),
+              headers: { Authorization: `Bearer ${credential}` }
+            },
+            (res) => {
+              let data = ''
+              res.on('data', (chunk) => {
+                data += chunk
+              })
+              res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }))
+            }
+          )
+          req.on('error', reject)
+          req.end(body ? JSON.stringify(body) : undefined)
+        })
+      await start()
+      assert.equal((await request('/snapshot', undefined, 'wrong')).status, 401)
+      assert.equal((await request('/snapshot')).body.cursor, 0)
+      let changed
+      const notification = new Promise((resolve) => {
+        changed = resolve
+      })
+      await new Promise((resolve, reject) => {
+        events = https.get(
+          {
+            hostname: '127.0.0.1',
+            port,
+            path: '/events',
+            ca: fs.readFileSync(certificate),
+            headers: { Authorization: `Bearer ${token}` }
+          },
+          (res) => {
+            res.on('data', (data) => {
+              const text = data.toString()
+              if (text.includes('connected')) resolve()
+              if (text.includes('changed')) changed()
+            })
+          }
+        )
+        events.on('error', reject)
+      })
+      const op = {
+        id: 'http-creation',
+        changes: [
+          {
+            id: 'software:http',
+            kind: 'software',
+            base: 0,
+            value: {
+              id: 'http',
+              name: 'HTTPS test',
+              category: 'Office',
+              description: '',
+              url: 'https://example.com'
+            }
+          }
+        ]
+      }
+      assert.equal((await request('/commit', op)).status, 200)
+      let timer
+      try {
+        await Promise.race([
+          notification,
+          new Promise((_resolve, reject) => {
+            timer = setTimeout(() => reject(Error('No live commit notification')), 5000)
+          })
+        ])
+      } finally {
+        clearTimeout(timer)
+      }
+      events.destroy()
+      events = undefined
+      child.kill()
+      await once(child, 'exit')
+      child = undefined
+      await start()
+      assert.equal((await request('/snapshot')).body.cursor, 1)
+      assert.equal((await request('/commit', op)).body.cursor, 1)
+      assert.ok(fs.readdirSync(path.join(dir, 'backups')).length > 0)
+    } finally {
+      events?.destroy()
+      if (child && child.exitCode === null) {
+        child.kill()
+        await once(child, 'exit')
+      }
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    }
+  }
+)

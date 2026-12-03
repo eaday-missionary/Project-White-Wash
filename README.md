@@ -34,3 +34,7 @@ $ npm run build:mac
 # For Linux
 $ npm run build:linux
 ```
+
+## Office shared storage
+
+See [Windows office setup, migration, recovery, acceptance tests and developer guide](docs/office-sync.md). Build the independent portable server with `npm.cmd run build:server`; run automated sync tests with `npm.cmd run test:office`. Standalone mode remains available.

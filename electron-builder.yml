@@ -5,6 +5,13 @@ directories:
 files:
   - '!**/.vscode/*'
   - '!src/*'
+  - '!office-server/**'
+  - '!out-server/**'
+  - '!tests/**'
+  - '!scripts/**'
+  - '!docs/**'
+  - '!**/*.{sqlite,sqlite3,db,pem,pfx,key}'
+  - '!office-config*.json'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'

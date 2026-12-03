@@ -1,0 +1,132 @@
+export type Value = Record<string, unknown>
+export interface RecordData {
+  id: string
+  kind: 'node' | 'roots' | 'software' | 'tutorial'
+  value: Value | null
+  revision: number
+}
+export interface Change {
+  id: string
+  kind: RecordData['kind']
+  value: Value | null
+  base: number
+}
+export interface Operation {
+  id: string
+  changes: Change[]
+  initialize?: boolean
+}
+export interface Snapshot {
+  cursor: number
+  records: RecordData[]
+  officeId: string
+}
+export interface OfficeSettings {
+  mode: 'standalone' | 'office'
+  address: string
+  token: string
+  mediaFolder: string
+}
+export const defaultMediaFolder =
+  'C:\\Users\\KoreaSeoulSouthMissi\\OneDrive - Church of Jesus Christ\\Korea Seoul South Mission - 서울 남 선교부 B_Hive\\5 Tech & Social Media Specialist\\Project White Wash Media'
+export const object = (v: unknown): v is Value => !!v && typeof v === 'object' && !Array.isArray(v)
+const text = (v: unknown): v is string => typeof v === 'string' && v.length <= 200000
+const required = (v: unknown): boolean => text(v) && !!v.trim()
+export const filename = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  v.length < 240 &&
+  // eslint-disable-next-line no-control-regex -- reject unsafe media filenames
+  /^[^<>:"/\\|?*\x00-\x1f]+\.(png|jpg|jpeg|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i.test(v)
+function attachments(v: Value): boolean {
+  return (
+    ['imageFiles', 'videoFiles', 'links'].every(
+      (k) =>
+        v[k] === undefined ||
+        (Array.isArray(v[k]) &&
+          v[k].length <= 10 &&
+          v[k].every((x) => (k === 'links' ? website(x) : filename(x))))
+    ) &&
+    (v.videoFile === undefined || filename(v.videoFile))
+  )
+}
+function website(v: unknown): boolean {
+  try {
+    return typeof v === 'string' && ['https:', 'http:'].includes(new URL(v).protocol)
+  } catch {
+    return false
+  }
+}
+export function tutorial(v: unknown): boolean {
+  return (
+    object(v) &&
+    required(v.id) &&
+    required(v.title) &&
+    required(v.category) &&
+    text(v.summary) &&
+    typeof v.estimatedMinutes === 'number' &&
+    Number.isFinite(v.estimatedMinutes) &&
+    v.estimatedMinutes >= 1 &&
+    attachments(v) &&
+    Array.isArray(v.steps) &&
+    v.steps.length > 0 &&
+    v.steps.every((s) => object(s) && required(s.title) && required(s.body) && attachments(s))
+  )
+}
+export function validValue(kind: RecordData['kind'], v: unknown): boolean {
+  if (v === null) return true
+  if (!object(v)) return false
+  if (kind === 'roots') return Array.isArray(v.children) && v.children.every(required)
+  if (kind === 'software')
+    return (
+      required(v.id) &&
+      required(v.name) &&
+      required(v.category) &&
+      text(v.description) &&
+      website(v.url) &&
+      attachments(v)
+    )
+  if (kind === 'tutorial') return tutorial(v)
+  if (
+    kind !== 'node' ||
+    !required(v.id) ||
+    !required(v.label) ||
+    !Array.isArray(v.children) ||
+    !v.children.every(required)
+  )
+    return false
+  const i = v.information
+  return (
+    i === undefined ||
+    (object(i) &&
+      (i.format === 'tutorial'
+        ? tutorial(i.tutorial)
+        : i.format === 'timeline' &&
+          Array.isArray(i.steps) &&
+          i.steps.length > 0 &&
+          i.steps.every((s) =>
+            typeof s === 'string' ? required(s) : object(s) && required(s.body) && attachments(s)
+          )))
+  )
+}
+export function validateGraph(records: RecordData[]): void {
+  const nodes = new Map(
+    records.filter((r) => r.kind === 'node' && r.value).map((r) => [r.id, r.value!])
+  )
+  const roots = records.find((r) => r.kind === 'roots' && r.value)?.value?.children as
+    string[] | undefined
+  const seen = new Set<string>()
+  function visit(ids: string[], depth = 0): void {
+    if (depth > 100) throw Error('Tree is too deep.')
+    for (const id of ids) {
+      if (seen.has(id) || !nodes.has(id))
+        throw Error(
+          'Tree contains a cycle, duplicate, or missing node. Review concurrent moves/deletions.'
+        )
+      seen.add(id)
+      visit(nodes.get(id)!.children as string[], depth + 1)
+    }
+  }
+  visit(roots ?? [])
+  if (seen.size !== nodes.size)
+    throw Error('Tree contains detached nodes. Refresh and review the move or deletion.')
+}

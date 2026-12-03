@@ -11,6 +11,8 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
+import { registerOfficeBridge } from './officeBridge'
+
 import { registerContentHandlers } from './contentStore'
 
 function getRequestWindow(event: IpcMainEvent | IpcMainInvokeEvent): BrowserWindow | null {
@@ -100,7 +102,7 @@ function createWindow(): void {
 
 app.setName('Project White Wash')
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
@@ -113,9 +115,11 @@ app.whenReady().then(() => {
 
   registerWindowControls()
 
-  createWindow()
+  await registerOfficeBridge()
 
   registerContentHandlers()
+
+  createWindow()
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

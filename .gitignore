@@ -22,3 +22,19 @@ out
 
 #other
 Project notes.txt
+Transfer editor notes.txt
+
+# Office runtime artifacts, data and private configuration
+/out-server/
+/office-server/
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pem
+*.pfx
+*.key
+office-config*.json
+/backups/
