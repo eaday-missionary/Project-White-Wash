@@ -25,6 +25,13 @@ if (!process.versions.electron) {
   const Module = require('node:module')
   const ts = require('typescript')
   const root = path.resolve(__dirname, '..')
+  require.extensions['.ts'] = (mod, filename) =>
+    mod._compile(
+      ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+      }).outputText,
+      filename
+    )
   const filename = path.join(root, 'src/main/contentStore.ts')
   const mod = new Module(filename, module)
   mod.filename = filename
@@ -48,12 +55,33 @@ if (!process.versions.electron) {
       let selectedFile = source
       const destination = path.join(videoDirectory, 'test-video.mp4')
       await fs.mkdir(videoDirectory, { recursive: true })
-      await fs.copyFile(
+      const fixture =
         process.env.WHITE_WASH_VIDEO_FIXTURE ??
-          path.join(root, 'src/renderer/public/videos/How to Send Mass Text.mp4'),
-        source
-      )
+        path.join(root, 'src/renderer/public/videos/How to Send Mass Text.mp4')
+      try {
+        await fs.copyFile(fixture, source)
+      } catch (e) {
+        if (e.code !== 'ENOENT' || process.env.WHITE_WASH_VIDEO_FIXTURE) throw e
+        const generator = new BrowserWindow({
+          show: false,
+          webPreferences: { backgroundThrottling: false }
+        })
+        await generator.loadURL('about:blank')
+        const bytes = await generator.webContents.executeJavaScript(`(async () => {
+          const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64
+          const ctx = canvas.getContext('2d'); const stream = canvas.captureStream(10)
+          const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' })
+          const chunks = []; recorder.ondataavailable = e => chunks.push(e.data)
+          const done = new Promise(resolve => recorder.onstop = resolve)
+          recorder.start(); const timer = setInterval(() => { ctx.fillStyle = 'red'; ctx.fillRect(0,0,64,64) }, 50)
+          await new Promise(resolve => setTimeout(resolve, 3000)); recorder.stop(); await done; clearInterval(timer); stream.getTracks().forEach(t => t.stop())
+          return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer()))
+        })()`)
+        generator.destroy()
+        await fs.writeFile(source, Buffer.from(bytes))
+      }
       await fs.copyFile(source, destination)
+      await require(path.join(root, 'src/main/officeBridge.ts')).registerOfficeBridge()
       mod.exports.registerContentHandlers()
       ipcMain.handle('window:is-maximized', () => false)
       dialog.showOpenDialog = async () => ({
@@ -101,12 +129,17 @@ if (!process.versions.electron) {
         selectedFile = path.join(root, 'src/renderer/program_media/brush1.png')
         const importImage = () =>
           win.webContents.executeJavaScript('window.api.content.importImage()')
-        assert.equal(await importImage(), 'brush1.png')
-        assert.equal(await importImage(), 'brush1.png')
+        const importedImage = await importImage()
+        assert.match(importedImage, /^[a-f0-9]{64}\.png$/)
+        assert.equal(await importImage(), importedImage)
+        await fs.copyFile(
+          path.join(imageDirectory, importedImage),
+          path.join(imageDirectory, 'brush1.png')
+        )
         selectedFile = path.join(temp, 'renamed.png')
         await fs.copyFile(path.join(imageDirectory, 'brush1.png'), selectedFile)
-        assert.equal(await importImage(), 'brush1.png')
-        assert.deepEqual(await fs.readdir(imageDirectory), ['brush1.png'])
+        assert.ok([importedImage, 'brush1.png'].includes(await importImage()))
+        assert.equal((await fs.readdir(imageDirectory)).length, 2)
         assert.deepEqual(
           Buffer.from(await (await net.fetch('app-image://local/brush1.png')).arrayBuffer()),
           await fs.readFile(path.join(imageDirectory, 'brush1.png'))
@@ -122,7 +155,7 @@ if (!process.versions.electron) {
         const originalImage = await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         selectedFile = path.join(temp, 'brush1.png')
         await fs.writeFile(selectedFile, 'different contents')
-        assert.equal(await importImage(), 'brush1.png')
+        assert.notEqual(await importImage(), 'brush1.png')
         assert.deepEqual(await fs.readFile(path.join(imageDirectory, 'brush1.png')), originalImage)
         selectedFile = path.join(temp, 'renamed-video.mp4')
         await fs.copyFile(source, selectedFile)
@@ -131,7 +164,7 @@ if (!process.versions.electron) {
         await fs.mkdir(path.join(temp, 'other-video'))
         selectedFile = path.join(temp, 'other-video/test-video.mp4')
         await fs.writeFile(selectedFile, 'different video contents')
-        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
+        assert.notEqual(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         selectedFile = source
         await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
@@ -249,7 +282,7 @@ if (!process.versions.electron) {
           ),
           true
         )
-        assert.equal(await evaluate(`document.querySelectorAll('.editor-step video').length`), 10)
+        await waitFor(`document.querySelectorAll('.editor-step video').length === 10`)
         assert.equal(
           await evaluate(
             `[...document.querySelectorAll('.editor-step button')].find(b => b.textContent === 'Add link').disabled`
@@ -265,7 +298,7 @@ if (!process.versions.electron) {
         await click('Swap video', '.editor-step')
         await waitFor(`!document.querySelector('.editor-form > fieldset').disabled`)
         await click('Delete video', '.editor-step')
-        assert.equal(await evaluate(`document.querySelectorAll('.editor-step video').length`), 9)
+        await waitFor(`document.querySelectorAll('.editor-step video').length === 9`)
         await click('New video', '.editor-step')
         await waitFor(`document.querySelectorAll('.editor-step video').length === 10`)
         await click('Save Tutorial')

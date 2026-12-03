@@ -1,4 +1,6 @@
 import { useState, type JSX } from 'react'
+import { useDraft, useEditorSave, clearDraft } from '../../data/editors'
+import { officeClient } from '../../data/officeClient'
 import Button from '../ui/Button'
 
 export interface NodeFields {
@@ -12,7 +14,7 @@ export type TreeDraft =
 
 interface SkillTreeNodeFormProps {
   draft: TreeDraft
-  onSave: (nodes: NodeFields[]) => void
+  onSave: (nodes: NodeFields[], auto?: boolean) => Promise<void>
   onDiscard: () => void
 }
 
@@ -22,8 +24,64 @@ export default function SkillTreeNodeForm({
   onDiscard
 }: SkillTreeNodeFormProps): JSX.Element {
   const adding = draft.kind === 'add'
-  const [rows, setRows] = useState<NodeFields[]>(() =>
-    adding ? [{ id: '', label: '' }] : draft.nodes
+  const key = `nodes:${draft.kind}:${draft.parentId}:${draft.kind === 'edit' ? draft.nodes.map((n) => n.id).join(',') : ''}`
+  const [rows, setRows, base] = useDraft<NodeFields[]>(key, () =>
+    adding ? [{ id: crypto.randomUUID(), label: '' }] : draft.nodes
+  )
+  const [notice, setNotice] = useState('')
+  async function submit(auto = false): Promise<void> {
+    try {
+      if (hasEmptyName)
+        throw Error('A node editor has an empty name. Its draft is preserved locally.')
+      if (officeClient && draft.parentId) {
+        const parent = `node:${JSON.parse(draft.parentId)[1]}`
+        if (!officeClient.records.find((r) => r.id === parent)?.value)
+          throw Error(
+            'Conflict: this parent was deleted. Your draft is retained here; export it for review, then choose another parent.'
+          )
+      }
+      const client = officeClient
+      if (client && draft.kind === 'edit') {
+        const deleted = draft.nodes.some(
+          (n) => !client.records.find((r) => r.id === `node:${JSON.parse(n.id)[1]}`)?.value
+        )
+        if (deleted)
+          throw Error(
+            'Conflict: a node in this editor was deleted. Your draft is retained; export it for review before discarding or recreating it.'
+          )
+      }
+      const action = (): Promise<void> =>
+        onSave(
+          rows.map((row) => ({ ...row, label: row.label.trim() })),
+          auto
+        )
+      let saving: Promise<void> | undefined
+      if (officeClient)
+        officeClient.withBase(base, () => {
+          saving = action()
+        })
+      else saving = action()
+      await saving
+      if (auto)
+        setNotice(
+          officeClient
+            ? `Autosave confirmed by server at ${officeClient.lastSaved}.`
+            : 'Autosaved on this computer.'
+        )
+      if (!auto) clearDraft(key)
+    } catch (e) {
+      setNotice((e as Error).message)
+      if (auto) throw e
+    }
+  }
+  useEditorSave(
+    async () => {
+      await submit(true)
+    },
+    () => {
+      clearDraft(key)
+      onDiscard()
+    }
   )
   const hasEmptyName = rows.some(({ label }) => !label.trim())
 
@@ -37,9 +95,14 @@ export default function SkillTreeNodeForm({
       aria-label={adding ? 'Add node' : 'Edit nodes'}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!hasEmptyName) onSave(rows.map((row) => ({ ...row, label: row.label.trim() })))
+        if (!hasEmptyName) void submit()
       }}
     >
+      {notice && <p role="status">{notice}</p>}
+      <p>
+        Draft kept on this computer until saved. Autosave uses the shared pipeline; Discard does not
+        undo a confirmed save.
+      </p>
       <h2>
         {adding
           ? draft.parentId
@@ -85,7 +148,13 @@ export default function SkillTreeNodeForm({
         <Button type="submit" disabled={hasEmptyName}>
           Save
         </Button>
-        <Button variant="secondary" onClick={onDiscard}>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            clearDraft(key)
+            onDiscard()
+          }}
+        >
           Discard
         </Button>
       </div>

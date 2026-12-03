@@ -1,3 +1,8 @@
+import { connectOffice, officeClient, recordsFrom, contentFrom } from './data/officeClient'
+import { collectEditors } from './data/editors'
+import OfficeBar from './components/OfficeBar'
+import { treeOfWisdom } from './data/treeOfWisdom'
+import type { SkillTreeNode } from './components/SkillTreeMenu/skillTreeGraph'
 import { lazy, Suspense, useEffect, useState, type JSX } from 'react'
 
 import Sidebar, { type PageId } from './components/Sidebar'
@@ -33,36 +38,117 @@ function App(): JSX.Element {
 
   const [content, setContent] = useState<AppContent>(initialContent)
 
+  const [roots, setRoots] = useState<readonly SkillTreeNode[]>(treeOfWisdom.roots)
+  const [syncError, setSyncError] = useState('')
+  const [, refreshSyncStatus] = useState(0)
+
   const [contentReady, setContentReady] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-
-    window.api.content
-      .load()
-      .then((savedContent) => {
-        if (active && savedContent !== null) {
-          setContent(savedContent)
+    let cleanup = (): void => {}
+    void (async () => {
+      try {
+        const settings = await window.api.office.settings()
+        if (!active) return
+        if (settings.mode === 'office') {
+          const client = connectOffice(settings.address)
+          const refresh = (): void => {
+            if (!active) return
+            refreshSyncStatus((version) => version + 1)
+            const data = contentFrom(client.records)
+            setContent((prev) =>
+              JSON.stringify(prev) === JSON.stringify(data.content) ? prev : data.content
+            )
+            setRoots((prev) =>
+              JSON.stringify(prev) === JSON.stringify(data.roots) ? prev : data.roots
+            )
+          }
+          client.listeners.add(refresh)
+          const stop = window.api.office.onChanged(() => {
+            void client.pull().then(() => {
+              if (client.inFlight) void client.save().catch(() => {})
+            })
+          })
+          const retry = setInterval(() => {
+            void client.pull().then(() => {
+              if (client.pending.length || client.inFlight) void client.save().catch(() => {})
+            })
+          }, 15000)
+          cleanup = () => {
+            client.listeners.delete(refresh)
+            stop()
+            clearInterval(retry)
+          }
+          refresh()
+          await client.pull()
+        } else {
+          const saved = await window.api.content.load()
+          if (active && saved) setContent(saved)
+          const stored = localStorage.getItem('tree-of-wisdom:nodes')
+          if (stored && active) setRoots(JSON.parse(stored))
         }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setLoadError(error instanceof Error ? error.message : 'Unable to load saved content.')
-        }
-      })
-      .finally(() => {
+      } catch (e) {
+        if (active) setLoadError((e as Error).message)
+      } finally {
         if (active) setContentReady(true)
-      })
-
+      }
+    })()
     return () => {
       active = false
+      cleanup()
     }
   }, [])
 
+  async function saveAll(): Promise<void> {
+    setSyncError('')
+    let editorError: unknown
+    try {
+      await collectEditors()
+    } catch (e) {
+      editorError = e
+    }
+    try {
+      await officeClient?.save()
+      if (editorError) throw editorError
+    } catch (e) {
+      setSyncError((e as Error).message)
+      throw e
+    }
+  }
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void saveAll().catch(() => {})
+    }, 60000)
+    return () => clearInterval(timer)
+  }, [])
+
   async function saveContent(next: AppContent): Promise<void> {
-    await window.api.content.save(next)
-    setContent(next)
+    if (officeClient) {
+      const current = contentFrom(officeClient.records)
+      officeClient.stage(
+        recordsFrom(current.content, current.roots),
+        recordsFrom(next, current.roots)
+      )
+      await officeClient.save()
+    } else {
+      await window.api.content.save(next)
+      setContent(next)
+    }
+  }
+  async function saveRoots(next: readonly SkillTreeNode[]): Promise<void> {
+    if (officeClient) {
+      const current = contentFrom(officeClient.records)
+      officeClient.stage(
+        recordsFrom(current.content, current.roots),
+        recordsFrom(current.content, next)
+      )
+      await officeClient.save()
+    } else {
+      localStorage.setItem('tree-of-wisdom:nodes', JSON.stringify(next))
+      setRoots(next)
+    }
   }
 
   function renderPage(): JSX.Element {
@@ -103,7 +189,7 @@ function App(): JSX.Element {
       case 'tree-of-wisdom':
         return (
           <Suspense fallback={<p>Loading Tree of Wisdom...</p>}>
-            <TreeOfWisdomPage />
+            <TreeOfWisdomPage roots={roots} onSave={saveRoots} />
           </Suspense>
         )
       case 'vault':
@@ -122,6 +208,7 @@ function App(): JSX.Element {
   return (
     <div className="desktop-app">
       <TitleBar />
+      <OfficeBar saveAll={saveAll} error={syncError} />
 
       <div className="app-shell">
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />

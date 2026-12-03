@@ -35,6 +35,8 @@ if (!process.versions.electron) {
   app
     .whenReady()
     .then(async () => {
+      ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
+      ipcMain.handle('content:media-check', () => 'ready')
       ipcMain.handle('content:load', () => null)
       ipcMain.handle('content:import-video', () => 'tree-test.mp4')
       let imageNumber = 0
@@ -51,7 +53,14 @@ if (!process.versions.electron) {
           offscreen: true
         }
       })
-      const evaluate = (script) => win.webContents.executeJavaScript(script)
+      const evaluate = async (script) => {
+        try {
+          return await win.webContents.executeJavaScript(script)
+        } catch (e) {
+          console.error('Failed renderer check:', script)
+          throw e
+        }
+      }
       const clickNamed = (scope, label) =>
         evaluate(
           `[...document.querySelectorAll(${JSON.stringify(`${scope} button`)})].find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`
@@ -61,6 +70,11 @@ if (!process.versions.electron) {
           if (await evaluate(script)) return
           await new Promise((resolve) => setTimeout(resolve, 30))
         }
+        console.error(
+          await evaluate(
+            `(() => { const e=document.querySelector('.skill-tree-menu__add button'); if (!e) return 'no add button'; const r=e.getBoundingClientRect(); return {hover:e.matches(':hover'),rect:r.toJSON(),point:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML,tooltip:getComputedStyle(e,'::after').content,opacity:getComputedStyle(e,'::after').opacity} })()`
+          )
+        )
         throw new Error(`Timed out: ${script}`)
       }
       const paths = 'document.querySelectorAll(".radial-segment-path")'
@@ -225,7 +239,19 @@ if (!process.versions.electron) {
                 win.webContents.sendInputEvent({ type, button: 'left', clickCount: 1, x, y })
               }
             }
-            const clickCanvasNode = async (label) => clickPoint(await canvasNode(label))
+            const clickCanvasNode = async (label) => {
+              let previous = await canvasNode(label)
+              for (let i = 0; i < 20; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 30))
+                const next = await canvasNode(label)
+                if (Math.hypot(next.x - previous.x, next.y - previous.y) < 2) {
+                  clickPoint(next)
+                  return
+                }
+                previous = next
+              }
+              clickPoint(previous)
+            }
             assert.equal(await evaluate(`document.querySelector('${dropdown}').open`), false)
             await click(`${dropdown} summary`)
             await waitFor(`document.querySelector('${dropdown}').open`)
@@ -330,11 +356,19 @@ if (!process.versions.electron) {
             await waitFor(
               `document.querySelector('${plus}')?.ariaLabel === 'Add branch to Name lookup'`
             )
-            const addPoint = await evaluate(`(() => {
-              const rect = document.querySelector('${plus}').getBoundingClientRect();
-              return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
-            })()`)
-            win.webContents.sendInputEvent({ type: 'mouseMove', ...addPoint })
+            for (let i = 0; i < 20; i++) {
+              const point = await evaluate(
+                `(() => { const r=document.querySelector('${plus}').getBoundingClientRect(); return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)} })()`
+              )
+              win.webContents.sendInputEvent({ type: 'mouseMove', ...point })
+              await new Promise((resolve) => setTimeout(resolve, 30))
+              if (
+                await evaluate(
+                  `getComputedStyle(document.querySelector('${plus}'),'::after').opacity === '1'`
+                )
+              )
+                break
+            }
             await waitFor(
               `getComputedStyle(document.querySelector('${plus}'), '::after').opacity === '1' &&
                getComputedStyle(document.querySelector('${plus}'), '::after').content === '"add new"'`
@@ -609,7 +643,7 @@ if (!process.versions.electron) {
                 `document.querySelector('.skill-tree-menu__content .tutorial-step')?.textContent.includes('Check the network')`
               )
               await waitFor(
-                `document.querySelector('.tutorial-content > img')?.src === 'app-image://local/tree-image-1.png' &&
+                `document.querySelector('.tutorial-content > div > img')?.src === 'app-image://local/tree-image-1.png' &&
                  document.querySelector('.tutorial-step img')?.src === 'app-image://local/tree-image-2.png'`
               )
               await evaluate(

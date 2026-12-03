@@ -18,7 +18,12 @@
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
     "build:mac": "electron-vite build && electron-builder --mac",
-    "build:linux": "electron-vite build && electron-builder --linux"
+    "build:linux": "electron-vite build && electron-builder --linux",
+    "build:server": "tsc -p tsconfig.server.json && node scripts/package-server.cjs",
+    "start:server": "node out-server/server/index.js",
+    "test:office": "npm run build:server && node --test tests/office.test.cjs tests/office-http.test.cjs",
+    "test:office:ui": "npm run build && npm run build:server && node tests/officeRenderer.electron.cjs",
+    "test:office:network": "node tests/officeNetwork.electron.cjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

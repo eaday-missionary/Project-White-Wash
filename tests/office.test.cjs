@@ -1,0 +1,281 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const vm = require('node:vm')
+const ts = require('typescript')
+const { randomUUID } = require('node:crypto')
+const software = (id, name = id) => ({
+  id: 'software:' + id,
+  kind: 'software',
+  value: { id, name, category: 'Office', description: '', url: 'https://example.com' },
+  base: 0
+})
+const operation = (...changes) => ({ id: randomUUID(), changes })
+async function database() {
+  const { OfficeDatabase } = await import('../out-server/server/database/store.js')
+  return new OfficeDatabase(':memory:')
+}
+function loadTS(filename, globals = {}) {
+  const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText
+  const module = { exports: {} }
+  const customRequire = (id) =>
+    id.endsWith('shared/office') ? loadTS('src/shared/office.ts') : require(id)
+  vm.runInNewContext(
+    source,
+    {
+      module,
+      exports: module.exports,
+      require: customRequire,
+      console,
+      crypto: { randomUUID },
+      URL,
+      structuredClone,
+      ...globals
+    },
+    { filename }
+  )
+  return module.exports
+}
+test('independent saves, same-record conflict, idempotent retry and rejected ID reuse', async () => {
+  const db = await database()
+  try {
+    const first = operation(software('a'))
+    assert.equal(db.commit(first).status, 200)
+    assert.equal(db.commit(first).body.cursor, 1)
+    assert.equal(db.commit({ ...first, changes: [software('b')] }).status, 400)
+    assert.equal(db.commit(operation(software('b'))).status, 200)
+    assert.equal(db.commit(operation({ ...software('a', 'new'), base: 1 })).status, 200)
+    const conflict = db.commit(operation({ ...software('a', 'stale'), base: 1 }))
+    assert.equal(conflict.status, 409)
+    assert.equal(conflict.body.latest.records.find((r) => r.id === 'software:a').value.name, 'new')
+  } finally {
+    db.db.close()
+  }
+})
+test('validation, transactional graph moves/deletions and concurrent child creation', async () => {
+  const db = await database()
+  const node = (id, children = [], base = 0) => ({
+    id: 'node:' + id,
+    kind: 'node',
+    value: { id, label: id, children },
+    base
+  })
+  const roots = (children, base = 0) => ({
+    id: 'roots:tree',
+    kind: 'roots',
+    value: { children },
+    base
+  })
+  try {
+    assert.equal(
+      db.commit(
+        operation({
+          ...software('bad'),
+          value: { ...software('bad').value, url: 'javascript:bad' }
+        })
+      ).status,
+      400
+    )
+    assert.equal(
+      db.commit(operation({ ...node('bad'), value: { id: 'bad', label: '', children: [] } }))
+        .status,
+      400
+    )
+    assert.equal(
+      db.commit(operation(roots(['node:a']), node('a', ['node:b']), node('b'))).status,
+      200
+    )
+    const before = db.snapshot()
+    assert.throws(() => db.commit(operation(node('b', ['node:a'], 1))), /cycle|duplicate/)
+    assert.deepEqual(db.snapshot(), before)
+    // Another client creates a child under b; stale ancestor deletion must conflict.
+    assert.equal(db.commit(operation(node('b', ['node:c'], 1), node('c'))).status, 200)
+    assert.equal(
+      db.commit(
+        operation(
+          roots([], 1),
+          { ...node('a'), value: null, base: 1 },
+          { ...node('b'), value: null, base: 1 }
+        )
+      ).status,
+      409
+    )
+    assert.equal(db.commit(operation(roots(['node:a', 'node:b'], 1), node('a', [], 1))).status, 200)
+    assert.equal(db.snapshot().records.find((r) => r.id === 'node:b').value.children[0], 'node:c')
+  } finally {
+    db.db.close()
+  }
+})
+test('migration initializes once, consistent backups restore revisions and receipts', async () => {
+  const { OfficeDatabase } = await import('../out-server/server/database/store.js')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whitewash-backup-'))
+  const db = await database()
+  let restored
+  try {
+    const op = { ...operation(software('seed')), initialize: true }
+    assert.equal(db.commit(op).status, 200)
+    assert.equal(db.commit(op).status, 200)
+    assert.equal(db.commit({ ...operation(software('other')), initialize: true }).status, 409)
+    await db.backup(dir, 2)
+    await db.backup(dir, 2)
+    await db.backup(dir, 2)
+    const backups = fs.readdirSync(dir)
+    assert.equal(backups.length, 2)
+    restored = new OfficeDatabase(path.join(dir, backups[0]))
+    assert.deepEqual(restored.snapshot(), db.snapshot())
+    assert.equal(restored.commit(op).body.cursor, 1)
+  } finally {
+    restored?.db.close()
+    db.db.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+test('database write failure never acknowledges or partially commits', async () => {
+  const db = await database()
+  try {
+    db.commit(operation(software('a')))
+    db.db.exec('PRAGMA query_only=ON')
+    assert.throws(() => db.commit(operation(software('b'))))
+    assert.equal(db.snapshot().cursor, 1)
+    assert.equal(db.snapshot().records.length, 1)
+  } finally {
+    db.db.close()
+  }
+})
+function clientHarness() {
+  const storage = new Map()
+  let request = async () => {
+    throw Error('offline')
+  }
+  const exports = loadTS('src/renderer/src/data/officeClient.ts', {
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
+    window: { api: { office: { request: (...args) => request(...args) } } }
+  })
+  return {
+    ...exports,
+    setRequest: (fn) => {
+      request = fn
+    },
+    storage
+  }
+}
+test('lost response survives restart and retry, edits during save remain pending', async () => {
+  const db = await database(),
+    h = clientHarness()
+  try {
+    let client = new h.OfficeClient('office-test')
+    client.stage([], [{ ...software('a'), revision: 0 }])
+    let respond
+    h.setRequest(
+      (_route, op) =>
+        new Promise((resolve) => {
+          respond = () => {
+            const r = db.commit(op)
+            resolve(r)
+          }
+        })
+    )
+    const saving = client.save()
+    client.stage(client.records, [{ ...software('a', 'during'), revision: 0 }])
+    respond()
+    await saving
+    assert.equal(client.pending.length, 1)
+    assert.equal(client.pending[0].base, 1)
+    h.setRequest(async (_route, op) => {
+      db.commit(op)
+      throw Error('response lost')
+    })
+    await assert.rejects(client.save())
+    const retryId = client.inFlight.id
+    client = new h.OfficeClient('office-test')
+    assert.equal(client.inFlight.id, retryId)
+    h.setRequest(async (_route, op) => db.commit(op))
+    await client.save()
+    assert.equal(db.snapshot().cursor, 2)
+    assert.equal(client.pending.length, 0)
+    assert.equal(client.status, 'Saved')
+  } finally {
+    db.db.close()
+  }
+})
+test('serialized manual/autosave, conflict review, offline queue, invalid rejection', async () => {
+  const db = await database(),
+    h = clientHarness()
+  try {
+    const c = new h.OfficeClient('test')
+    h.setRequest(async (route, op) =>
+      route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+    )
+    c.stage([], [{ ...software('a'), revision: 0 }])
+    await Promise.all([c.save(), c.save(), c.save()])
+    assert.equal(db.snapshot().cursor, 1)
+    const original = structuredClone(c.records)
+    db.commit(operation({ ...software('a', 'theirs'), base: 1 }))
+    await c.pull()
+    c.withBase(original, () => c.stage(original, [{ ...software('a', 'mine'), revision: 1 }]))
+    await assert.rejects(c.save())
+    assert.equal(c.status, 'Conflict')
+    assert.equal(c.pending[0].value.name, 'mine')
+    c.resolve(true)
+    await c.save()
+    assert.equal(db.snapshot().records[0].value.name, 'mine')
+    const invalid = { ...software('b'), value: { ...software('b').value, name: '' }, revision: 0 }
+    c.stage(c.records, [...c.records, invalid])
+    await assert.rejects(c.save(), /Incomplete/)
+    assert.equal(c.pending.length, 1)
+  } finally {
+    db.db.close()
+  }
+})
+test('media hash reuse, different same-name bytes, repeated import and path-free references', async () => {
+  const { importMediaFile } = loadTS('src/main/mediaFiles.ts')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whitewash-media-'))
+  try {
+    const a = path.join(dir, 'a'),
+      b = path.join(dir, 'b'),
+      media = path.join(dir, 'OneDrive', 'images')
+    fs.mkdirSync(a)
+    fs.mkdirSync(b)
+    fs.writeFileSync(path.join(a, 'photo.png'), 'same')
+    fs.writeFileSync(path.join(b, 'renamed.png'), 'same')
+    fs.writeFileSync(path.join(b, 'photo.png'), 'different')
+    const valid = (name) => name.endsWith('.png')
+    const first = await importMediaFile(path.join(a, 'photo.png'), media, valid)
+    assert.equal(await importMediaFile(path.join(b, 'renamed.png'), media, valid), first)
+    assert.equal(await importMediaFile(path.join(a, 'photo.png'), media, valid), first)
+    const second = await importMediaFile(path.join(b, 'photo.png'), media, valid)
+    assert.notEqual(first, second)
+    assert.match(first, /^[a-f0-9]{64}\.png$/)
+    assert.equal(fs.readdirSync(media).length, 2)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('new editor retains its creation baseline after autosave and remote changes', async () => {
+  const db = await database(),
+    h = clientHarness()
+  try {
+    const c = new h.OfficeClient('new-editor')
+    h.setRequest(async (route, op) =>
+      route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+    )
+    c.withBase([], () => c.stage([], [{ ...software('new'), revision: 0 }]))
+    await c.save()
+    db.commit(operation({ ...software('new', 'someone else'), base: 1 }))
+    await c.pull()
+    c.withBase([], () =>
+      c.stage(c.records, [{ ...software('new', 'my second edit'), revision: 1 }])
+    )
+    assert.equal(c.pending[0].base, 1)
+    await assert.rejects(c.save())
+    assert.equal(c.status, 'Conflict')
+    assert.equal(db.snapshot().records[0].value.name, 'someone else')
+  } finally {
+    db.db.close()
+  }
+})

@@ -31,7 +31,7 @@ const defaultTheme: ThemeInput = {
 interface SkillTreeMenuProps {
   definition: SkillTreeDefinition
   theme?: ThemeInput
-  onChange?: (roots: readonly SkillTreeNode[]) => void
+  onChange?: (roots: readonly SkillTreeNode[]) => Promise<void>
 }
 
 function InformationIcon({ edit = false }: { edit?: boolean }): JSX.Element {
@@ -63,6 +63,7 @@ export default function SkillTreeMenu({
   const [draft, setDraft] = useState<TreeDraft | null>(null)
   const [informationId, setInformationId] = useState<string | null>(null)
   const [editingContent, setEditingContent] = useState(false)
+  const [editingNode, setEditingNode] = useState<SkillTreeNode>()
   const [search, setSearch] = useState('')
   const nodesById = useMemo(() => indexSkillNodes(definition.roots), [definition.roots])
   const query = search.trim().toLowerCase()
@@ -79,7 +80,12 @@ export default function SkillTreeMenu({
     },
     [nodesById]
   )
-  const informationNode = informationId ? nodesById.get(informationId) : undefined
+  const informationNode =
+    editingContent && editingNode
+      ? editingNode
+      : informationId
+        ? nodesById.get(informationId)
+        : undefined
   const branchColor = theme.edge?.color ?? expertreeTheme.edge.color
   const graph = useMemo(() => createSkillGraph(definition, branchColor), [definition, branchColor])
   // The graph gives solid branches their own color. Hide the automatic dotted parent lines.
@@ -164,35 +170,37 @@ export default function SkillTreeMenu({
     return () => cancelAnimationFrame(frame)
   }, [activeId, draft, getNodePosition, graph, hoverTarget, canAddBranch, canAddInformation])
 
-  function saveDraft(rows: NodeFields[]): void {
+  async function saveDraft(rows: NodeFields[], auto = false): Promise<void> {
     if (!draft || !onChange) return
     const fields = new Map(rows.map((node) => [node.id, node]))
-    const added =
-      draft.kind === 'add' ? { id: crypto.randomUUID(), label: rows[0].label } : undefined
+    const added = draft.kind === 'add' ? { id: rows[0].id, label: rows[0].label } : undefined
     const roots = updateSkillLevel(definition.roots, draft.parentId, (nodes) => {
-      if (added) return [...nodes, added]
+      if (added) return [...nodes.filter((n) => n.id !== added.id), added]
       return nodes.flatMap((node) => {
         const field = fields.get(skillNodeId(node.id))
         return field ? [{ ...node, label: field.label }] : []
       })
     })
     if (informationId && !indexSkillNodes(roots).has(informationId)) setInformationId(null)
-    onChange(roots)
-    restoreContext(draft.parentId)
+    // Set the navigation target before publishing the new graph. A shared save
+    // may await the server while React renders the locally pending graph.
+    if (!auto) restoreContext(draft.parentId)
+    await onChange(roots)
+    if (auto) return
     setDraft(null)
   }
 
-  function saveInformation(information: SkillNodeInformation): void {
+  async function saveInformation(information: SkillNodeInformation, auto = false): Promise<void> {
     if (!onChange || !informationId) return
     const parentId = graph.nodes.find((node) => node.id === informationId)?.parentId ?? null
-    onChange(
+    await onChange(
       updateSkillLevel(definition.roots, parentId, (nodes) =>
         nodes.map((node) =>
           skillNodeId(node.id) === informationId ? { ...node, information } : node
         )
       )
     )
-    setEditingContent(false)
+    if (!auto) setEditingContent(false)
   }
 
   return (
@@ -353,7 +361,14 @@ export default function SkillTreeMenu({
             key={informationId}
             node={informationNode}
             editing={editingContent}
-            onEdit={onChange && !draft ? () => setEditingContent(true) : undefined}
+            onEdit={
+              onChange && !draft
+                ? () => {
+                    setEditingNode(informationNode)
+                    setEditingContent(true)
+                  }
+                : undefined
+            }
             onSave={saveInformation}
             onCancel={() => setEditingContent(false)}
             onClose={() => {
