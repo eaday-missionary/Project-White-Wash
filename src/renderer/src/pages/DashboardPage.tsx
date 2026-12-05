@@ -76,6 +76,24 @@ const features: {
       </svg>
     )
   },
+  {
+    id: 'media-repository',
+    title: 'Media Repository',
+    description: 'Browse images, videos, and your shared media folders.',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        aria-hidden="true"
+      >
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="9" cy="9" r="2" />
+        <path d="m3 17 6-5 4 4 3-3 5 5" />
+      </svg>
+    )
+  },
   ...Object.entries(additionalPages).map(([id, title]) => ({
     id: id as PageId,
     title,

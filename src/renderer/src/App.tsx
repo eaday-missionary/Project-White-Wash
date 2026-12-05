@@ -13,6 +13,7 @@ import DashboardPage from './pages/DashboardPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import UIPlaygroundPage from './pages/UIPlaygroundPage'
 import SoftwarePage from './pages/SoftwarePage'
+import MediaRepositoryPage from './pages/MediaRepositoryPage'
 
 import defaultSoftware from './data/software.json'
 import { additionalPages } from './data/placeholderPages'
@@ -192,9 +193,10 @@ function App(): JSX.Element {
             <TreeOfWisdomPage roots={roots} onSave={saveRoots} />
           </Suspense>
         )
+      case 'media-repository':
+        return <MediaRepositoryPage />
       case 'vault':
       case 'tech-support':
-      case 'media-repository':
       case 'secret-scrolls':
         return (
           <PlaceholderPage

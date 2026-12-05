@@ -5,6 +5,28 @@ import { electronAPI } from '@electron-toolkit/preload'
 // Custom APIs for renderer
 
 const api = {
+  repository: {
+    collections: () => ipcRenderer.invoke('repository:collections'),
+    rename: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry: import('../shared/mediaRepository').MediaEntry | undefined,
+      name: string
+    ) => ipcRenderer.invoke('repository:rename', location, entry, name),
+    delete: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry?: import('../shared/mediaRepository').MediaEntry
+    ) => ipcRenderer.invoke('repository:delete', location, entry),
+    reveal: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry?: import('../shared/mediaRepository').MediaEntry
+    ) => ipcRenderer.invoke('repository:reveal', location, entry),
+    list: (location: import('../shared/mediaRepository').MediaLocation) =>
+      ipcRenderer.invoke('repository:list', location),
+    createFolder: (location: import('../shared/mediaRepository').MediaLocation, name: string) =>
+      ipcRenderer.invoke('repository:create-folder', location, name),
+    import: (location: import('../shared/mediaRepository').MediaLocation) =>
+      ipcRenderer.invoke('repository:import', location)
+  },
   office: {
     settings: () => ipcRenderer.invoke('office:settings'),
     configure: (value: unknown) => ipcRenderer.invoke('office:configure', value),
