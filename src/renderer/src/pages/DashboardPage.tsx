@@ -22,7 +22,7 @@ const features: {
   {
     id: 'planner',
     title: 'Transfer Planner',
-    description: 'Plan and organize transfers.',
+    description: 'Open the missionary workbook, ticket schedules, and ticket generator.',
     icon: (
       <svg
         viewBox="0 0 24 24"

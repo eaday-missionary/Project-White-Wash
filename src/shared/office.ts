@@ -1,7 +1,7 @@
 export type Value = Record<string, unknown>
 export interface RecordData {
   id: string
-  kind: 'node' | 'roots' | 'software' | 'tutorial'
+  kind: 'node' | 'roots' | 'software' | 'tutorial' | 'missionary' | 'planner-column' | 'schedule'
   value: Value | null
   revision: number
 }
@@ -75,6 +75,30 @@ export function tutorial(v: unknown): boolean {
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'planner-column') return required(v.id) && required(v.label)
+  if (kind === 'missionary')
+    return required(v.id) && object(v.cells) && Object.values(v.cells).every(text)
+  if (kind === 'schedule')
+    return (
+      required(v.id) &&
+      ['bus', 'train', 'subway'].includes(v.mode as string) &&
+      ['name', 'origin', 'destination', 'notes'].every((key) => text(v[key])) &&
+      Array.isArray(v.times) &&
+      v.times.length <= 1000 &&
+      new Set(v.times.map((time) => (object(time) ? time.id : undefined))).size ===
+        v.times.length &&
+      v.times.every(
+        (time) =>
+          object(time) &&
+          required(time.id) &&
+          ['departure', 'arrival'].every(
+            (key) =>
+              time[key] === '' ||
+              (typeof time[key] === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time[key]))
+          ) &&
+          typeof time.nextDay === 'boolean'
+      )
+    )
   if (kind === 'roots') return Array.isArray(v.children) && v.children.every(required)
   if (kind === 'software')
     return (

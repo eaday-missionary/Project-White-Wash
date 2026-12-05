@@ -13,6 +13,83 @@ const software = (id, name = id) => ({
   base: 0
 })
 const operation = (...changes) => ({ id: randomUUID(), changes })
+
+test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
+  const db = await database()
+  const row = {
+    id: 'missionary:a',
+    kind: 'missionary',
+    value: { id: 'a', cells: { firstName: '민수', currentCompanion: 'Kim', newArea: '수지' } },
+    base: 0
+  }
+  const column = {
+    id: 'planner-column:notes',
+    kind: 'planner-column',
+    value: { id: 'notes', label: 'Notes' },
+    base: 0
+  }
+  const schedule = {
+    id: 'schedule:bus',
+    kind: 'schedule',
+    value: {
+      id: 'bus',
+      mode: 'bus',
+      name: 'Intercity',
+      origin: 'Seoul',
+      destination: 'Suwon',
+      notes: '',
+      times: [{ id: 'morning', departure: '08:00', arrival: '09:00', nextDay: false }]
+    },
+    base: 0
+  }
+  try {
+    assert.equal(db.commit(operation(row, column, schedule)).status, 200)
+    assert.equal(db.snapshot().records.length, 3)
+    assert.equal(
+      db.commit(
+        operation({
+          ...row,
+          base: 1,
+          value: { ...row.value, cells: { ...row.value.cells, newArea: '대전' } }
+        })
+      ).status,
+      200
+    )
+    assert.equal(db.commit(operation({ ...row, base: 1 })).status, 409)
+    for (const mode of ['train', 'subway']) {
+      const id = `schedule:${mode}`
+      assert.equal(
+        db.commit(operation({ ...schedule, id, value: { ...schedule.value, id: mode, mode } }))
+          .status,
+        200
+      )
+    }
+    for (const times of [
+      [{ id: 'bad', departure: '25:00', arrival: '', nextDay: false }],
+      [{ id: 'bad', departure: '', arrival: '12:80', nextDay: false }],
+      [schedule.value.times[0], schedule.value.times[0]]
+    ]) {
+      assert.equal(
+        db.commit(operation({ ...schedule, base: 1, value: { ...schedule.value, times } })).status,
+        400
+      )
+    }
+    assert.equal(
+      db.commit(operation({ ...row, base: 2, value: { id: 'a', cells: { firstName: 42 } } }))
+        .status,
+      400
+    )
+    assert.equal(
+      db.commit(operation({ ...row, base: 2, value: null }, { ...schedule, base: 1, value: null }))
+        .status,
+      200
+    )
+    assert.equal(db.snapshot().records.find((r) => r.id === row.id).value, null)
+    assert.equal(db.snapshot().records.find((r) => r.id === column.id).value.label, 'Notes')
+  } finally {
+    db.db.close()
+  }
+})
 async function database() {
   const { OfficeDatabase } = await import('../out-server/server/database/store.js')
   return new OfficeDatabase(':memory:')
