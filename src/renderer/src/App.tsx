@@ -14,6 +14,7 @@ import PlaceholderPage from './pages/PlaceholderPage'
 import UIPlaygroundPage from './pages/UIPlaygroundPage'
 import SoftwarePage from './pages/SoftwarePage'
 import TransferPlannerPage from './pages/TransferPlannerPage'
+import MediaRepositoryPage from './pages/MediaRepositoryPage'
 
 import defaultSoftware from './data/software.json'
 import { additionalPages } from './data/placeholderPages'
@@ -21,6 +22,7 @@ import { additionalPages } from './data/placeholderPages'
 import type { AppContent } from './types/resources'
 
 const TreeOfWisdomPage = lazy(() => import('./pages/TreeOfWisdomPage'))
+const KnowledgeWeb = lazy(() => import('./components/KnowledgeWeb/KnowledgeWeb'))
 
 const initialContent: AppContent = {
   tutorials: [],
@@ -180,9 +182,15 @@ function App(): JSX.Element {
             <TreeOfWisdomPage roots={roots} onSave={saveRoots} />
           </Suspense>
         )
-      case 'vault':
-      case 'tech-support':
       case 'media-repository':
+        return <MediaRepositoryPage />
+      case 'the-web':
+        return (
+          <Suspense fallback={<p>Loading The Web...</p>}>
+            <KnowledgeWeb />
+          </Suspense>
+        )
+      case 'tech-support':
       case 'secret-scrolls':
         return (
           <PlaceholderPage
@@ -202,7 +210,7 @@ function App(): JSX.Element {
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />
 
         <main
-          className={`main-content${currentPage === 'dashboard' ? ' main-content--dashboard' : ''}${currentPage === 'tree-of-wisdom' ? ' main-content--tree' : ''}`}
+          className={`main-content${currentPage === 'dashboard' ? ' main-content--dashboard' : ''}${currentPage === 'tree-of-wisdom' ? ' main-content--tree' : ''}${currentPage === 'the-web' ? ' main-content--web' : ''}`}
         >
           {renderPage()}
         </main>
