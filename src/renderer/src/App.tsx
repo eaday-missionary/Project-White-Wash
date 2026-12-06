@@ -13,6 +13,7 @@ import DashboardPage from './pages/DashboardPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 import UIPlaygroundPage from './pages/UIPlaygroundPage'
 import SoftwarePage from './pages/SoftwarePage'
+import TransferPlannerPage from './pages/TransferPlannerPage'
 import MediaRepositoryPage from './pages/MediaRepositoryPage'
 
 import defaultSoftware from './data/software.json'
@@ -26,13 +27,6 @@ const KnowledgeWeb = lazy(() => import('./components/KnowledgeWeb/KnowledgeWeb')
 const initialContent: AppContent = {
   tutorials: [],
   software: defaultSoftware
-}
-
-const pageDetails = {
-  planner: {
-    title: 'Transfer Planner',
-    description: 'Organize and manage transfers.'
-  }
 }
 
 function App(): JSX.Element {
@@ -181,13 +175,7 @@ function App(): JSX.Element {
         return <UIPlaygroundPage />
 
       case 'planner':
-        return (
-          <PlaceholderPage
-            title={pageDetails.planner.title}
-            description={pageDetails.planner.description}
-            onReturn={() => setCurrentPage('dashboard')}
-          />
-        )
+        return <TransferPlannerPage />
       case 'tree-of-wisdom':
         return (
           <Suspense fallback={<p>Loading Tree of Wisdom...</p>}>

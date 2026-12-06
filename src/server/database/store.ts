@@ -63,7 +63,15 @@ export class OfficeDatabase {
         !Number.isSafeInteger(c.base) ||
         c.base < 0 ||
         ids.has(c.id) ||
-        !['node', 'roots', 'software', 'tutorial'].includes(c.kind) ||
+        ![
+          'node',
+          'roots',
+          'software',
+          'tutorial',
+          'missionary',
+          'planner-column',
+          'schedule'
+        ].includes(c.kind) ||
         !c.id.startsWith(c.kind + ':') ||
         (c.kind === 'roots' && c.id !== 'roots:tree') ||
         !validValue(c.kind, c.value) ||
