@@ -2,7 +2,12 @@ import { useRef, useState, type JSX } from 'react'
 import { additionalPages } from '../data/placeholderPages'
 
 export type PageId =
-  'dashboard' | 'planner' | 'software' | 'playground' | keyof typeof additionalPages
+  | 'dashboard'
+  | 'planner'
+  | 'software'
+  | 'media-repository'
+  | 'playground'
+  | keyof typeof additionalPages
 
 type SidebarProps = {
   currentPage: PageId
@@ -13,6 +18,7 @@ const menuItems: { id: PageId; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'planner', label: 'Transfer Planner' },
   { id: 'software', label: 'Software' },
+  { id: 'media-repository', label: 'Media Repository' },
   { id: 'playground', label: 'UI Playground' },
   ...Object.entries(additionalPages).map(([id, label]) => ({ id: id as PageId, label }))
 ]
