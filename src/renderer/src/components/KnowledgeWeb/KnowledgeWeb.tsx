@@ -1,0 +1,357 @@
+import { useEffect, useRef, useState, type JSX } from 'react'
+import type { SettledWeb } from './graphEngine'
+import { createWebRenderer, type WebView } from './webRenderer'
+import { sampleData, type WebData, type WebNode } from './sampleData'
+import { addConnectedNode, deleteNode, renameNode } from './webModel'
+import { nodeColor } from './webNodes'
+import './KnowledgeWeb.css'
+
+interface KnowledgeWebProps {
+  data?: WebData
+  onNodeSelect?: (node: WebNode | null) => void
+}
+
+// Keep this prototype's edits while navigating between pages, without writing to disk.
+let sessionData = sampleData
+
+function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' }): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      aria-hidden="true"
+    >
+      {kind === 'add' ? (
+        <path d="M12 5v14M5 12h14" />
+      ) : kind === 'rename' ? (
+        <path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15l-1 5Z" />
+      ) : (
+        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+      )}
+    </svg>
+  )
+}
+
+export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps): JSX.Element {
+  const [graph, setGraph] = useState<WebData>(() => data ?? sessionData)
+  const graphRef = useRef(graph)
+  const [previousData, setPreviousData] = useState(data)
+  if (data !== previousData) {
+    setPreviousData(data)
+    if (data) {
+      setGraph(data)
+    }
+  }
+  const host = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
+  const renderer = useRef<ReturnType<typeof createWebRenderer> | null>(null)
+  const view = useRef<WebView | undefined>(undefined)
+  const onSelect = useRef(onNodeSelect)
+  const activeId = useRef<string | null>(null)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const editingRef = useRef(false)
+  const [active, setActive] = useState<string | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState('')
+  const [color, setColor] = useState('#ffffff')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const node = graph.nodes.find((item) => item.id === active)
+  const selectedNode = graph.nodes.find((item) => item.id === selected)
+
+  function keep(): void {
+    clearTimeout(hideTimer.current)
+  }
+  function show(id: string): void {
+    keep()
+    activeId.current = id
+    setActive(id)
+    renderer.current?.track(id)
+  }
+  function dismiss(): void {
+    keep()
+    activeId.current = null
+    setActive(null)
+    setEditing(false)
+    editingRef.current = false
+    renderer.current?.track(null)
+  }
+  function hide(): void {
+    keep()
+    hideTimer.current = setTimeout(() => {
+      if (editingRef.current || overlay.current?.matches(':hover')) return
+      dismiss()
+    }, 300)
+  }
+  function change(next: WebData): void {
+    graphRef.current = next
+    setGraph(next)
+    if (!data) sessionData = next
+  }
+  function add(source: WebNode): void {
+    try {
+      const next = addConnectedNode(graphRef.current, source.id)
+      change(next)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to add node.')
+    }
+  }
+  function finishRename(save: boolean): void {
+    if (save && node) change(renameNode(graphRef.current, node.id, name, color))
+    setEditing(false)
+    editingRef.current = false
+  }
+  useEffect(() => {
+    onSelect.current = onNodeSelect
+  }, [onNodeSelect])
+  useEffect(() => {
+    if (!host.current) return
+    graphRef.current = graph
+    setError('')
+    setBusy(true)
+    const worker = new Worker(new URL('./graph.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (event: MessageEvent<{ web?: SettledWeb; error?: string }>): void => {
+      worker.terminate()
+      try {
+        if (event.data.error) throw new Error(event.data.error)
+        if (!host.current || !event.data.web) return
+        renderer.current = createWebRenderer(
+          host.current,
+          event.data.web,
+          {
+            onMove(positions) {
+              const byId = new Map(positions.map((item) => [item.id, item.position]))
+              // Position edits already live in the renderer. Retain the authored data
+              // without replacing graph state, the worker, canvas, or GPU resources.
+              graphRef.current = {
+                ...graphRef.current,
+                nodes: graphRef.current.nodes.map((item) => ({
+                  ...item,
+                  position: byId.get(item.id) ?? item.position
+                }))
+              }
+              if (!data) sessionData = graphRef.current
+            },
+            onSelect(item) {
+              setSelected(item?.id ?? null)
+              if (item) show(item.id)
+              else dismiss()
+              onSelect.current?.(item)
+            },
+            onHover(item) {
+              if (overlay.current?.matches(':hover')) return
+              if (item && !editingRef.current) show(item.id)
+              else if (!item) hide()
+            },
+            onProject(bounds) {
+              const menu = overlay.current
+              if (!menu || !host.current) return
+              const w = menu.offsetWidth,
+                h = menu.offsetHeight
+              const width = host.current.clientWidth,
+                height = host.current.clientHeight
+              const gap = 10,
+                margin = 8
+              const clampX = (x: number): number =>
+                Math.max(margin, Math.min(width - w - margin, x))
+              const clampY = (y: number): number => Math.max(85, Math.min(height - h - margin, y))
+              const candidates = [
+                { x: clampX(bounds.x - w / 2), y: bounds.top - gap - h },
+                { x: clampX(bounds.x - w / 2), y: bounds.bottom + gap },
+                { x: bounds.right + gap, y: clampY(bounds.y - h / 2) },
+                { x: bounds.left - gap - w, y: clampY(bounds.y - h / 2) }
+              ]
+              const placement = candidates.find(
+                ({ x, y }) =>
+                  x >= margin && y >= 85 && x + w <= width - margin && y + h <= height - margin
+              )
+              // Never clamp a menu back over the node. If its outline fills the
+              // viewport, hide the tools until there is enough space beside it.
+              menu.style.visibility = bounds.visible && placement ? 'visible' : 'hidden'
+              if (placement) {
+                menu.style.left = `${placement.x}px`
+                menu.style.top = `${placement.y}px`
+              }
+              menu.dataset.nodeX = `${bounds.x}`
+              menu.dataset.nodeY = `${bounds.y}`
+            }
+          },
+          view.current
+        )
+        renderer.current.track(activeId.current)
+      } catch (reason) {
+        setError(
+          `Unable to open The Web: ${reason instanceof Error ? reason.message : 'WebGL unavailable'}`
+        )
+      } finally {
+        setBusy(false)
+      }
+    }
+    worker.onerror = (): void => {
+      worker.terminate()
+      setError('Unable to prepare The Web.')
+      setBusy(false)
+    }
+    worker.postMessage(graph)
+    return () => {
+      worker.terminate()
+      view.current = renderer.current?.getView() ?? view.current
+      renderer.current?.dispose()
+      renderer.current = null
+    }
+    // Event callbacks read stable refs; graph changes replace all renderer-owned resources.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [graph])
+  useEffect(() => () => clearTimeout(hideTimer.current), [])
+
+  return (
+    <section className="knowledge-web" aria-label="The Web" aria-busy={busy}>
+      <div className="knowledge-web__canvas" ref={host} />
+      <header className="knowledge-web__header">
+        <h1>The Web</h1>
+        <button type="button" onClick={() => renderer.current?.reset()}>
+          Reset View
+        </button>
+      </header>
+      {node && (
+        <div
+          ref={overlay}
+          className="knowledge-web__node-tools"
+          data-node-id={node.id}
+          onPointerEnter={keep}
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerLeave={hide}
+          onFocus={keep}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) hide()
+          }}
+        >
+          <span className="knowledge-web__node-name">{node.name}</span>
+          {editing ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault()
+                finishRename(true)
+              }}
+            >
+              <input
+                aria-label="Node name"
+                value={name}
+                autoFocus
+                maxLength={120}
+                onChange={(event) => setName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') finishRename(false)
+                }}
+              />
+              <input
+                type="color"
+                aria-label="Node color"
+                title="Node color"
+                value={color}
+                onChange={(event) => setColor(event.target.value)}
+              />
+              <button type="submit" aria-label="Save node name" disabled={!name.trim()}>
+                Save
+              </button>
+              <button type="button" aria-label="Cancel rename" onClick={() => finishRename(false)}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div
+              className="knowledge-web__actions"
+              role="group"
+              aria-label={`Actions for ${node.name}`}
+            >
+              <button
+                type="button"
+                title="Edit node name and color"
+                aria-label={`Rename ${node.name}`}
+                disabled={busy}
+                onClick={() => {
+                  keep()
+                  setName(node.name)
+                  setColor(nodeColor(node))
+                  setEditing(true)
+                  editingRef.current = true
+                }}
+              >
+                <NodeIcon kind="rename" />
+              </button>
+              <button
+                type="button"
+                title="Add connected node"
+                aria-label={`Add node connected to ${node.name}`}
+                disabled={busy}
+                onClick={() => add(node)}
+              >
+                <NodeIcon kind="add" />
+              </button>
+              <button
+                type="button"
+                title="Delete node"
+                aria-label={`Delete ${node.name}`}
+                disabled={busy}
+                onClick={() => {
+                  change(deleteNode(graphRef.current, node.id))
+                  setActive(null)
+                  activeId.current = null
+                  if (selected === node.id) {
+                    setSelected(null)
+                    onSelect.current?.(null)
+                  }
+                }}
+              >
+                <NodeIcon kind="delete" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {selectedNode && (
+        <>
+          <button
+            className="knowledge-web__navigate knowledge-web__navigate--left"
+            type="button"
+            aria-label="Previous connected node"
+            title="Previous connected node (Left arrow)"
+            disabled={busy}
+            onClick={() => renderer.current?.navigate(-1)}
+          >
+            &#8592;
+          </button>
+          <button
+            className="knowledge-web__navigate knowledge-web__navigate--right"
+            type="button"
+            aria-label="Next connected node"
+            title="Next connected node (Right arrow)"
+            disabled={busy}
+            onClick={() => renderer.current?.navigate(1)}
+          >
+            &#8594;
+          </button>
+        </>
+      )}
+      {!graph.nodes.length && (
+        <button
+          className="knowledge-web__empty"
+          type="button"
+          onClick={() => {
+            change({ nodes: [{ ...sampleData.nodes[0], id: crypto.randomUUID() }], links: [] })
+          }}
+        >
+          Create starting node
+        </button>
+      )}
+      <div className="knowledge-web__selection" role="status" aria-live="polite">
+        {error || selectedNode?.name}
+      </div>
+    </section>
+  )
+}
