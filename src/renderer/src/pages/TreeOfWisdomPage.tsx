@@ -7,17 +7,27 @@ import type {
   SkillTreeNode
 } from '../components/SkillTreeMenu/skillTreeGraph'
 import { isWebsite } from '../utils/resources'
-import { isImageFilename } from '../../../shared/imageFiles'
+import { isImageReference } from '../../../shared/mediaFiles'
+import { hasMediaAttachments } from '../../../shared/mediaMigration'
 import { treeOfWisdom } from '../data/treeOfWisdom'
 
 const storageKey = 'tree-of-wisdom:nodes'
+const mediaVersionKey = 'tree-of-wisdom:onedrive-media-version'
+
+function migrateMedia(roots: SkillTreeNode[]): SkillTreeNode[] {
+  return roots.map(({ information, children, ...node }) => ({
+    ...node,
+    ...(information && !hasMediaAttachments(information) ? { information } : {}),
+    ...(children ? { children: migrateMedia([...children]) } : {})
+  }))
+}
 
 function isImageList(value: unknown): boolean {
   return (
     value === undefined ||
     (Array.isArray(value) &&
       value.length <= 10 &&
-      value.every((entry) => typeof entry === 'string' && isImageFilename(entry)))
+      value.every((entry) => typeof entry === 'string' && isImageReference(entry)))
   )
 }
 
@@ -105,22 +115,36 @@ function isNodeList(value: unknown): value is SkillTreeNode[] {
 
 export default function TreeOfWisdomPage(): JSX.Element {
   const [tab, setTab] = useState('tree')
-  const [roots, setRoots] = useState(() => {
+  const [loaded] = useState(() => {
     try {
       const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      if (isNodeList(stored)) return stored
+      if (isNodeList(stored)) {
+        if (localStorage.getItem(mediaVersionKey) !== '1') {
+          const cleaned = migrateMedia(stored)
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(cleaned))
+            localStorage.setItem(mediaVersionKey, '1')
+            return { roots: cleaned, storageError: false }
+          } catch {
+            return { roots: cleaned, storageError: true }
+          }
+        }
+        return { roots: stored, storageError: false }
+      }
     } catch {
       // Fall back to the starting tree if local data is unavailable.
     }
-    return treeOfWisdom.roots
+    return { roots: treeOfWisdom.roots, storageError: false }
   })
-  const [storageError, setStorageError] = useState(false)
+  const [roots, setRoots] = useState(loaded.roots)
+  const [storageError, setStorageError] = useState(loaded.storageError)
   const definition = useMemo(() => ({ ...treeOfWisdom, roots }), [roots])
 
   function saveRoots(nextRoots: readonly SkillTreeNode[]): void {
     setRoots(nextRoots)
     try {
       localStorage.setItem(storageKey, JSON.stringify(nextRoots))
+      localStorage.setItem(mediaVersionKey, '1')
       setStorageError(false)
     } catch {
       setStorageError(true)

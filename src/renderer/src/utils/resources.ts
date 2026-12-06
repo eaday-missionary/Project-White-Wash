@@ -1,7 +1,5 @@
-export function isVideoFilename(value: string): boolean {
-  // eslint-disable-next-line no-control-regex -- Reject control characters in imported filenames.
-  return /^[^<>:"/\\|?*\x00-\x1f]+\.(mp4|webm|mov|m4v|ogv)$/i.test(value)
-}
+import { isImageReference, isVideoReference } from '../../../shared/mediaFiles'
+import type { Tutorial } from '../types/resources'
 
 export function getCategoryOptions(items: { category: string }[]): {
   value: string
@@ -25,11 +23,11 @@ export function isWebsite(value: string): boolean {
 }
 
 export function videoSource(filename: string): string | undefined {
-  if (!isVideoFilename(filename)) return undefined
+  if (!isVideoReference(filename)) return undefined
   return `app-video://local/${encodeURIComponent(filename)}`
 }
 export function imageSource(filename: string): string | undefined {
-  if (!isImageFilename(filename)) return undefined
+  if (!isImageReference(filename)) return undefined
   return `app-image://local/${encodeURIComponent(filename)}`
 }
 
@@ -43,5 +41,3 @@ export function hasRequiredTutorialFields(tutorial: Tutorial): boolean {
     tutorial.steps.every((step) => step.title.trim() && step.body.trim())
   )
 }
-import { isImageFilename } from '../../../shared/imageFiles'
-import type { Tutorial } from '../types/resources'

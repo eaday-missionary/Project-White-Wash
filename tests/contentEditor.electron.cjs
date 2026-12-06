@@ -6,7 +6,11 @@ const os = require('node:os')
 
 if (!process.versions.electron) {
   const temp = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'white-wash-content-test-'))
-  const env = { ...process.env, WHITE_WASH_TEST_DATA: temp }
+  const env = {
+    ...process.env,
+    WHITE_WASH_TEST_DATA: temp,
+    WHITE_WASH_MEDIA_ROOT: path.join(temp, 'media')
+  }
   delete env.ELECTRON_RUN_AS_NODE
   const child = require('node:child_process').spawn(require('electron'), [__filename], {
     env,
@@ -26,34 +30,62 @@ if (!process.versions.electron) {
   const ts = require('typescript')
   const root = path.resolve(__dirname, '..')
   const filename = path.join(root, 'src/main/contentStore.ts')
-  const mod = new Module(filename, module)
-  mod.filename = filename
-  mod.paths = module.paths
-  const load = mod.require.bind(mod)
-  mod.require = (id) =>
-    id === '../shared/imageFiles' ? load(path.join(root, 'src/shared/imageFiles.ts')) : load(id)
-  mod._compile(
-    ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-    }).outputText,
-    filename
-  )
+  function loadTypeScript(filename) {
+    const loaded = new Module(filename, module)
+    loaded.filename = filename
+    loaded.paths = module.paths
+    const load = loaded.require.bind(loaded)
+    loaded.require = (id) =>
+      id.startsWith('.')
+        ? loadTypeScript(path.resolve(path.dirname(filename), id + '.ts')).exports
+        : load(id)
+    loaded._compile(
+      ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+      }).outputText,
+      filename
+    )
+    return loaded
+  }
+  const mod = loadTypeScript(filename)
   app.getAppPath = () => temp
   let win
   app
     .whenReady()
     .then(async () => {
-      const videoDirectory = path.join(temp, 'src/renderer/public/videos')
-      const source = path.join(temp, 'test-video.mp4')
+      const videoDirectory = path.join(temp, 'media/videos/App-content')
+      const source = path.join(temp, 'test-video.webm')
       let selectedFile = source
-      const destination = path.join(videoDirectory, 'test-video.mp4')
+      const destination = path.join(videoDirectory, 'test-video.webm')
       await fs.mkdir(videoDirectory, { recursive: true })
-      await fs.copyFile(
-        process.env.WHITE_WASH_VIDEO_FIXTURE ??
-          path.join(root, 'src/renderer/public/videos/How to Send Mass Text.mp4'),
-        source
-      )
+      await require('./videoFixture.cjs')(BrowserWindow, source)
       await fs.copyFile(source, destination)
+      const contentPath = path.join(temp, 'white-wash-data/content.json')
+      const textTutorial = {
+        id: 'text-only',
+        title: 'Text only',
+        category: 'Test',
+        summary: '',
+        estimatedMinutes: 1,
+        steps: [{ title: 'Read', body: 'Keep this.' }]
+      }
+      await fs.mkdir(path.dirname(contentPath), { recursive: true })
+      await fs.writeFile(
+        contentPath,
+        JSON.stringify({
+          tutorials: [
+            textTutorial,
+            { ...textTutorial, id: 'legacy-video', videoFile: 'old.mp4' },
+            { ...textTutorial, id: 'legacy-image', imageFiles: ['old.png'] },
+            {
+              ...textTutorial,
+              id: 'legacy-step',
+              steps: [{ title: 'Old', body: 'Old', imageFiles: ['old.png'] }]
+            }
+          ],
+          software: []
+        })
+      )
       mod.exports.registerContentHandlers()
       ipcMain.handle('window:is-maximized', () => false)
       dialog.showOpenDialog = async () => ({
@@ -97,48 +129,121 @@ if (!process.versions.electron) {
       }
       try {
         await win.loadFile(path.join(root, 'out/renderer/index.html'))
-        const imageDirectory = path.join(temp, 'src/renderer/public/images')
+        const migrated = await evaluate('window.api.content.load()')
+        assert.deepEqual(
+          migrated.tutorials.map((item) => item.id),
+          ['text-only']
+        )
+        assert.equal(JSON.parse(await fs.readFile(contentPath, 'utf8')).mediaStorageVersion, 1)
+        const newTutorial = {
+          ...textTutorial,
+          id: 'new-media',
+          videoFile: 'App-content/test-video.webm'
+        }
+        await evaluate(
+          `window.api.content.save(${JSON.stringify({ tutorials: [newTutorial], software: [] })})`
+        )
+        assert.equal((await evaluate('window.api.content.load()')).tutorials[0].id, 'new-media')
+        const imageDirectory = path.join(temp, 'media/images/App-content')
         selectedFile = path.join(root, 'src/renderer/program_media/brush1.png')
         const importImage = () =>
           win.webContents.executeJavaScript('window.api.content.importImage()')
-        assert.equal(await importImage(), 'brush1.png')
-        assert.equal(await importImage(), 'brush1.png')
+        assert.equal(await importImage(), 'App-content/brush1.png')
+        assert.equal(await importImage(), 'App-content/brush1.png')
         selectedFile = path.join(temp, 'renamed.png')
         await fs.copyFile(path.join(imageDirectory, 'brush1.png'), selectedFile)
-        assert.equal(await importImage(), 'brush1.png')
+        assert.equal(await importImage(), 'App-content/brush1.png')
         assert.deepEqual(await fs.readdir(imageDirectory), ['brush1.png'])
         assert.deepEqual(
-          Buffer.from(await (await net.fetch('app-image://local/brush1.png')).arrayBuffer()),
+          Buffer.from(
+            await (await net.fetch('app-image://local/App-content%2Fbrush1.png')).arrayBuffer()
+          ),
           await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         )
         assert.ok(
           await evaluate(`(async () => {
             const image = new Image()
-            image.src = 'app-image://local/brush1.png'
+            image.src = 'app-image://local/App-content%2Fbrush1.png'
             await image.decode()
             return image.naturalWidth
           })()`)
         )
+        for (const scheme of ['app-image', 'app-video']) {
+          const extension = scheme === 'app-image' ? 'png' : 'webm'
+          assert.equal((await net.fetch(`${scheme}://other/example.${extension}`)).status, 400)
+          assert.equal(
+            (await net.fetch(`${scheme}://local/App-content%2F..%2Fexample.${extension}`)).status,
+            400
+          )
+          assert.equal(
+            (await net.fetch(`${scheme}://local/App-content%2Fmissing.${extension}`)).status,
+            404
+          )
+        }
         const originalImage = await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         selectedFile = path.join(temp, 'brush1.png')
         await fs.writeFile(selectedFile, 'different contents')
-        assert.equal(await importImage(), 'brush1.png')
+        assert.equal(await importImage(), 'App-content/brush1.png')
         assert.deepEqual(await fs.readFile(path.join(imageDirectory, 'brush1.png')), originalImage)
-        selectedFile = path.join(temp, 'renamed-video.mp4')
+        selectedFile = path.join(temp, 'renamed-video.webm')
         await fs.copyFile(source, selectedFile)
-        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
-        assert.deepEqual(await fs.readdir(videoDirectory), ['test-video.mp4'])
+        assert.equal(
+          await evaluate('window.api.content.importVideo()'),
+          'App-content/test-video.webm'
+        )
+        assert.deepEqual(await fs.readdir(videoDirectory), ['test-video.webm'])
         await fs.mkdir(path.join(temp, 'other-video'))
-        selectedFile = path.join(temp, 'other-video/test-video.mp4')
+        selectedFile = path.join(temp, 'other-video/test-video.webm')
         await fs.writeFile(selectedFile, 'different video contents')
-        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
+        assert.equal(
+          await evaluate('window.api.content.importVideo()'),
+          'App-content/test-video.webm'
+        )
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         selectedFile = source
+        const legacyTree = [
+          {
+            id: 'old-parent',
+            label: 'Old parent',
+            information: {
+              format: 'tutorial',
+              tutorial: { ...textTutorial, videoFile: 'old.mp4' }
+            },
+            children: [
+              {
+                id: 'old-timeline',
+                label: 'Old timeline',
+                information: {
+                  format: 'timeline',
+                  steps: [{ body: 'Old', imageFiles: ['old.png'] }]
+                }
+              },
+              {
+                id: 'keep-text',
+                label: 'Keep text',
+                information: { format: 'tutorial', tutorial: textTutorial }
+              }
+            ]
+          }
+        ]
+        await evaluate(
+          `localStorage.setItem('tree-of-wisdom:nodes', ${JSON.stringify(JSON.stringify(legacyTree))})`
+        )
         await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
         await evaluate(
           `document.querySelector('[data-item-id="tree-of-wisdom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
         )
         await waitFor(`!!document.querySelector('[role=tablist]')`)
+        const cleanedTree = await evaluate(
+          `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes'))`
+        )
+        assert.equal(cleanedTree[0].information, undefined)
+        assert.equal(cleanedTree[0].children[0].information, undefined)
+        assert.equal(cleanedTree[0].children[1].information.tutorial.id, 'text-only')
+        assert.equal(
+          await evaluate(`localStorage.getItem('tree-of-wisdom:onedrive-media-version')`),
+          '1'
+        )
         await click('All Tree Items')
         await click('Add Node')
         await win.webContents.insertText('Test category')
@@ -175,7 +280,7 @@ if (!process.versions.electron) {
         await click('New video', '.editor-step')
         await waitFor(`document.querySelector('.editor-step video')?.readyState >= 1`)
         // Check range responses and playback after seeking, not just metadata availability.
-        const response = await net.fetch('app-video://local/test-video.mp4', {
+        const response = await net.fetch('app-video://local/App-content%2Ftest-video.webm', {
           headers: { Range: 'bytes=100-199' }
         })
         const range = {
@@ -189,7 +294,7 @@ if (!process.versions.electron) {
         assert.deepEqual(range.bytes, Array.from((await fs.readFile(source)).subarray(100, 200)))
         assert.equal(
           (
-            await net.fetch('app-video://local/test-video.mp4', {
+            await net.fetch('app-video://local/App-content%2Ftest-video.webm', {
               headers: { Range: `bytes=${videoSize}-` }
             })
           ).status,
@@ -211,8 +316,8 @@ if (!process.versions.electron) {
         let saved = { tutorials: [tutorial], software: [] }
         assert.equal(tutorial.steps[0].links.length, 1)
         assert.equal(tutorial.steps[0].videoFiles.length, 1)
-        assert.equal(tutorial.videoFile, 'test-video.mp4')
-        assert.equal(tutorial.steps[0].videoFiles[0], 'test-video.mp4')
+        assert.equal(tutorial.videoFile, 'App-content/test-video.webm')
+        assert.equal(tutorial.steps[0].videoFiles[0], 'App-content/test-video.webm')
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         // Importing a file already in the destination directory is safe.
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })
