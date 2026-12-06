@@ -38,6 +38,7 @@ if (!process.versions.electron) {
       ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
       ipcMain.handle('content:media-check', () => 'ready')
       ipcMain.handle('content:load', () => null)
+      ipcMain.handle('repository:collections', () => ({ images: null, videos: null }))
       ipcMain.handle('content:import-video', () => 'tree-test.mp4')
       let imageNumber = 0
       ipcMain.handle('content:import-image', () => `tree-image-${++imageNumber}.png`)
@@ -150,7 +151,7 @@ if (!process.versions.electron) {
           ['software', 'Useful Software'],
           ['playground', 'UI Playground'],
           ['tree-of-wisdom', 'Tree of Wisdom'],
-          ['vault', 'The Vault'],
+          ['the-web', 'The Web'],
           ['tech-support', 'Tech Support'],
           ['media-repository', 'Media Repository'],
           ['secret-scrolls', 'Secret Scrolls']
@@ -597,13 +598,15 @@ if (!process.versions.electron) {
           if (
             [
               'tree-of-wisdom',
-              'vault',
+              'the-web',
               'tech-support',
               'media-repository',
               'secret-scrolls'
             ].includes(id)
           ) {
-            if (id === 'tree-of-wisdom') {
+            if (id === 'tree-of-wisdom' || id === 'the-web' || id === 'media-repository') {
+              if (id === 'the-web')
+                await waitFor(`!!document.querySelector('.knowledge-web canvas')`)
               await click('.sidebar-home')
             } else {
               assert.equal(

@@ -97,7 +97,7 @@ const features: {
   ...Object.entries(additionalPages).map(([id, title]) => ({
     id: id as PageId,
     title,
-    description: 'Coming soon.',
+    description: id === 'the-web' ? 'Explore your knowledge in a living 3D web.' : 'Coming soon.',
     icon: (
       <svg
         viewBox="0 0 24 24"
