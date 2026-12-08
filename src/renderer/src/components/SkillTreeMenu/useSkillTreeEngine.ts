@@ -9,6 +9,7 @@ import {
   type SkillNode,
   type ThemeInput
 } from '@expertrees/core'
+import { installHangingTree } from './hangingTreeRenderer'
 
 // Expertrees 1.0.0 leaves camera, layout positions and restoring a full path internal.
 // Keep access to those fields here so the menu can use the public engine methods.
@@ -46,6 +47,24 @@ function styleTreeCanvas(canvas: HTMLCanvasElement): () => void {
       const font = context.font.replace(/^[\d.]+(?=px )/, (size) => String(Number(size) * 1.2))
       context.font = `bold ${font}`
     }
+    const transform = context.getTransform()
+    const scale = Math.hypot(transform.a, transform.b) / pixelRatio
+    const metrics = context.measureText(args[0])
+    const paddingX = 6 / scale
+    const paddingY = 4 / scale
+    context.save()
+    context.shadowColor = 'transparent'
+    context.fillStyle = 'rgba(160, 164, 170, 0.10)'
+    context.beginPath()
+    context.roundRect(
+      args[1] - metrics.actualBoundingBoxLeft - paddingX,
+      args[2] - metrics.actualBoundingBoxAscent - paddingY,
+      metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight + paddingX * 2,
+      metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent + paddingY * 2,
+      5 / scale
+    )
+    context.fill()
+    context.restore()
     context.shadowColor = 'rgba(0, 0, 0, 0.8)'
     context.shadowBlur = 3 * pixelRatio
     context.shadowOffsetY = pixelRatio
@@ -213,6 +232,9 @@ export function useSkillTreeEngine(
       }
     })
     engineRef.current = engine
+    const restoreHangingTree = installHangingTree(
+      engine as unknown as Parameters<typeof installHangingTree>[0]
+    )
     if (searchNodeId) {
       ;(engine as unknown as EngineInternals)._internalStates.set(searchNodeId, 'selected')
     }
@@ -247,6 +269,7 @@ export function useSkillTreeEngine(
       keepHover()
       unbindCamera()
       engine.dispose()
+      restoreHangingTree()
       restoreCanvasStyle()
       engineRef.current = null
     }
