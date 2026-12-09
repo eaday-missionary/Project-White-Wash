@@ -1,7 +1,17 @@
 export type Value = Record<string, unknown>
 export interface RecordData {
   id: string
-  kind: 'node' | 'roots' | 'software' | 'tutorial' | 'missionary' | 'planner-column' | 'schedule'
+  kind:
+    | 'node'
+    | 'roots'
+    | 'software'
+    | 'tutorial'
+    | 'missionary'
+    | 'planner-column'
+    | 'schedule'
+    | 'route-station'
+    | 'route-connection'
+    | 'route-area'
   value: Value | null
   revision: number
 }
@@ -75,6 +85,41 @@ export function tutorial(v: unknown): boolean {
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'route-station')
+    return (
+      required(v.id) &&
+      required(v.name) &&
+      ['intercity', 'express', 'train', 'subway'].includes(v.mode as string) &&
+      text(v.notes) &&
+      (v.sourceId === undefined || required(v.sourceId)) &&
+      (v.sourceUrl === undefined || website(v.sourceUrl))
+    )
+  if (kind === 'route-connection')
+    return (
+      required(v.id) &&
+      (v.name === undefined || required(v.name)) &&
+      required(v.origin) &&
+      required(v.destination) &&
+      v.origin !== v.destination &&
+      ['intercity', 'express', 'train', 'subway', 'walk', 'other'].includes(v.method as string) &&
+      v.bidirectional === true &&
+      (v.minutes === null ||
+        (typeof v.minutes === 'number' &&
+          Number.isInteger(v.minutes) &&
+          v.minutes >= 0 &&
+          v.minutes <= 10080)) &&
+      text(v.notes)
+    )
+  if (kind === 'route-area')
+    return (
+      required(v.id) &&
+      required(v.name) &&
+      text(v.notes) &&
+      Array.isArray(v.stations) &&
+      v.stations.length <= 2000 &&
+      v.stations.every(required) &&
+      new Set(v.stations).size === v.stations.length
+    )
   if (kind === 'planner-column') return required(v.id) && required(v.label)
   if (kind === 'missionary')
     return required(v.id) && object(v.cells) && Object.values(v.cells).every(text)

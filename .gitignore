@@ -16,6 +16,7 @@ out
 
 # Local development data
 /local-data/
+/.tmp-asamaru/
 
 # Local public assets
 /src/renderer/public/
@@ -38,3 +39,7 @@ Transfer editor notes.txt
 *.key
 office-config*.json
 /backups/
+
+# Local saved Transfer Planner routes
+/data/route-connections.txt
+/data/route-planner-connections.json

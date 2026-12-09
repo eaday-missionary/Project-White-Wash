@@ -64,7 +64,7 @@
   position: absolute;
   bottom: calc(-1 * var(--bar-overhang));
   left: 3%;
-  width: calc((100% - var(--bar-slant-space)) * 0.31);
+  width: calc((100% - var(--bar-slant-space)) * 0.23);
   height: calc(100% + 60px);
   padding: 0;
   border: 1px solid #48617f;
@@ -80,12 +80,16 @@
     box-shadow 180ms ease,
     border-color 180ms ease;
 }
+.planner-bar--routes {
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.25);
+  border-left-color: #d3bf76;
+}
 .planner-bar--schedules {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.335);
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.5);
   border-left-color: #80b4b1;
 }
 .planner-bar--tickets {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.67);
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.75);
   border-left-color: #b1a2d2;
 }
 .planner-bar:hover,
@@ -261,6 +265,18 @@
   display: grid;
   gap: 20px;
 }
+.planner-search {
+  margin-bottom: 28px;
+}
+.planner-search h3 {
+  margin-top: 0;
+}
+.planner-search form > button {
+  margin-top: 18px;
+}
+.planner-search .planner-sheet td {
+  padding: 12px 14px;
+}
 .planner-service,
 .planner-ticket {
   background: #111d2e;
@@ -358,4 +374,178 @@
   .planner-bar {
     transition: none;
   }
+}
+.planner-terminal-picker {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.planner-terminal-input {
+  display: flex;
+}
+.planner-terminal-input input {
+  width: 100%;
+  min-width: 0;
+  border-radius: 6px 0 0 6px;
+}
+.planner-terminal-input button {
+  border-radius: 0 6px 6px 0;
+}
+.planner-terminal-options {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text-primary, #edf2f7);
+  background: #17263b;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  box-shadow: 0 10px 24px #0006;
+  scrollbar-color: #52657f #17263b;
+}
+.planner-terminal-options li {
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.planner-terminal-options li:hover,
+.planner-terminal-options li[aria-selected='true'] {
+  background: #304664;
+}
+.planner-search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.planner-search a {
+  color: var(--color-primary, #7dd3fc);
+}
+.route-planner > .planner-service-heading {
+  margin-top: 24px;
+}
+.route-filter {
+  display: grid;
+  gap: 8px;
+  max-width: 500px;
+  margin: 20px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.route-directory {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0c1625;
+  scrollbar-color: #52657f #17263b;
+}
+.route-directory-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.route-directory-row small {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}
+.route-delete-prompt {
+  flex-basis: 100%;
+}
+.route-editor {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.route-editor h4,
+.route-planner .planner-service-heading h4 {
+  margin: 0;
+}
+.route-access-picker {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.route-access-picker > .planner-terminal-picker {
+  flex: 1;
+  min-width: min(280px, 100%);
+}
+.route-access-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.route-access-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+.route-planner .planner-service-heading {
+  flex-wrap: wrap;
+}
+.route-connection-sections {
+  display: grid;
+  gap: 24px;
+}
+.route-connection-section {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #0c1625;
+}
+.route-connection-section h4 {
+  overflow-wrap: anywhere;
+}
+.route-connection-section > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.route-connection-section[open] > summary {
+  margin-bottom: 20px;
+}
+.route-station-connections {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.route-station-group > summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.route-station-group[open] > summary {
+  margin-bottom: 16px;
+}
+.route-station-group > button {
+  margin: 4px 0 16px;
+  padding: 10px 16px;
+}
+.route-station-connections li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.route-import-input {
+  display: none;
 }

@@ -22,7 +22,8 @@ const features: {
   {
     id: 'planner',
     title: 'Transfer Planner',
-    description: 'Open the missionary workbook, ticket schedules, and ticket generator.',
+    description:
+      'Open the missionary workbook, route planner, ticket schedules, and ticket generator.',
     icon: (
       <svg
         viewBox="0 0 24 24"

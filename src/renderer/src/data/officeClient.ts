@@ -1,5 +1,6 @@
 import type { AppContent } from '../types/resources'
 import type { SkillTreeNode } from '../components/SkillTreeMenu/skillTreeGraph'
+import type { RouteCache } from '../../../shared/routeFile'
 import {
   validValue,
   type Change,
@@ -112,6 +113,32 @@ export class OfficeClient {
       map.set(c.id, { id: c.id, kind: c.kind, value: c.value, revision: c.base })
     return [...map.values()]
   }
+  restoreRouteChanges(cache: RouteCache): boolean {
+    if (!this.snapshot.officeId) return false
+    if (cache.pending.length && cache.officeId && cache.officeId !== this.snapshot.officeId)
+      throw Error(
+        'Local route edits belong to a different office. Export them before changing offices.'
+      )
+    const pending = new Map(this.pending.map((change) => [change.id, change]))
+    const changes = cache.pending.filter(
+      (change) =>
+        !equal(this.records.find((record) => record.id === change.id)?.value ?? null, change.value)
+    )
+    if (changes.length) {
+      for (const change of changes) {
+        const before = pending.get(change.id)
+        if (before && before.base !== change.base)
+          throw Error(
+            'Local route drafts have different office revisions. Export them for review before syncing.'
+          )
+      }
+      for (const change of changes) pending.set(change.id, structuredClone(change))
+      this.pending = [...pending.values()]
+      this.status = 'Unsaved changes'
+      this.persist()
+    }
+    return true
+  }
   withBase(base: RecordData[], action: () => void): void {
     this.baseOverride = base
     try {
@@ -187,7 +214,9 @@ export class OfficeClient {
         : this.pending.filter((c) =>
             first.kind === 'node' || first.kind === 'roots'
               ? c.kind === 'node' || c.kind === 'roots'
-              : c.id === first.id
+              : first.kind.startsWith('route-')
+                ? c.kind.startsWith('route-')
+                : c.id === first.id
           )
       if (changes.some((c) => !validValue(c.kind, c.value)))
         throw Error(

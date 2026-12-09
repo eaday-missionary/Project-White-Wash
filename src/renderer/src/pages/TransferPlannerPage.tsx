@@ -2,8 +2,10 @@ import { useState, type JSX } from 'react'
 import { useTransferPlanner, type Schedule } from '../data/transferPlanner'
 import { serviceNames, stationGroups } from '../data/transportOptions'
 import '../assets/TransferPlannerPage.css'
+import TransportSearch from '../components/TransportSearch'
+import RoutePlanner from '../components/RoutePlanner'
 
-type Menu = 'workbook' | 'schedules' | 'tickets'
+type Menu = 'workbook' | 'routes' | 'schedules' | 'tickets'
 
 const stationNames = stationGroups.flatMap((group) => group.stations)
 
@@ -25,6 +27,7 @@ function StationOptions(): JSX.Element {
 }
 const menus: { id: Menu; title: string; description: string }[] = [
   { id: 'workbook', title: 'Missionary workbook', description: 'People, companions, and areas' },
+  { id: 'routes', title: 'Route Planner', description: 'Station connections and area access' },
   { id: 'schedules', title: 'Ticket schedules', description: 'Bus, train, and subway services' },
   { id: 'tickets', title: 'Ticket generator', description: 'Individual travel plans' }
 ]
@@ -33,7 +36,8 @@ export default function TransferPlannerPage(): JSX.Element {
   const [menu, setMenu] = useState<Menu | null>(null)
   const [columnName, setColumnName] = useState('')
   const [columnError, setColumnError] = useState('')
-  const { columns, missionaries, schedules, shared, error, write } = useTransferPlanner()
+  const planner = useTransferPlanner()
+  const { columns, missionaries, schedules, shared, error, write } = planner
   const title = menus.find((item) => item.id === menu)?.title
 
   function updateSchedule(schedule: Schedule, patch: Partial<Schedule>): void {
@@ -207,8 +211,20 @@ export default function TransferPlannerPage(): JSX.Element {
               </>
             )}
 
+            {menu === 'routes' &&
+              (planner.ready ? (
+                <RoutePlanner planner={planner} />
+              ) : (
+                <p>Loading saved route records…</p>
+              ))}
+
             {menu === 'schedules' && (
               <>
+                <TransportSearch
+                  shared={shared}
+                  save={(schedule) => write('schedule', schedule.id, schedule)}
+                />
+                <h3>Saved schedules</h3>
                 <div className="planner-toolbar">
                   <button
                     className="planner-primary"
@@ -230,8 +246,8 @@ export default function TransferPlannerPage(): JSX.Element {
                   <span>{schedules.length} services</span>
                 </div>
                 <p className="planner-hint">
-                  Enter each route and its available departure and arrival times manually. All times
-                  are Korea time.
+                  Keep retrieved routes here or enter a service manually. Saved schedules do not
+                  refresh automatically. All times are Korea time.
                 </p>
                 {!schedules.length && (
                   <p className="planner-empty">
@@ -271,10 +287,13 @@ export default function TransferPlannerPage(): JSX.Element {
                         <label>
                           Service / route name
                           <select
-                            value={serviceNames.includes(schedule.name) ? schedule.name : ''}
+                            value={schedule.name}
                             onChange={(e) => updateSchedule(schedule, { name: e.target.value })}
                           >
                             <option value="">Select a service</option>
+                            {schedule.name && !serviceNames.includes(schedule.name) && (
+                              <option value={schedule.name}>{schedule.name}</option>
+                            )}
                             {serviceNames.map((name) => (
                               <option key={name} value={name}>
                                 {name}
@@ -285,25 +304,28 @@ export default function TransferPlannerPage(): JSX.Element {
                         <label>
                           Departure terminal / station
                           <select
-                            value={stationNames.includes(schedule.origin) ? schedule.origin : ''}
+                            value={schedule.origin}
                             onChange={(e) => updateSchedule(schedule, { origin: e.target.value })}
                           >
                             <StationOptions />
+                            {schedule.origin && !stationNames.includes(schedule.origin) && (
+                              <option value={schedule.origin}>{schedule.origin}</option>
+                            )}
                           </select>
                         </label>
                         <label>
                           Arrival terminal / station
                           <select
-                            value={
-                              stationNames.includes(schedule.destination)
-                                ? schedule.destination
-                                : ''
-                            }
+                            value={schedule.destination}
                             onChange={(e) =>
                               updateSchedule(schedule, { destination: e.target.value })
                             }
                           >
                             <StationOptions />
+                            {schedule.destination &&
+                              !stationNames.includes(schedule.destination) && (
+                                <option value={schedule.destination}>{schedule.destination}</option>
+                              )}
                           </select>
                         </label>
                       </div>
