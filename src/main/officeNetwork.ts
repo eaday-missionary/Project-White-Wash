@@ -55,7 +55,7 @@ export function officeRequest(
             'Office server timed out. Check that the server computer is awake and connected. Your draft remains on this computer.'
           )
         ),
-      15000
+      route.startsWith('/transport/') ? 60000 : 15000
     )
     req.on('error', (error) => fail(connectionError(error)))
     req.on('response', (res) => {

@@ -23,13 +23,17 @@
     "start:server": "node out-server/server/index.js",
     "test:office": "npm run build:server && node --test tests/office.test.cjs tests/office-http.test.cjs",
     "test:office:ui": "npm run build && npm run build:server && node tests/officeRenderer.electron.cjs",
-    "test:office:network": "node tests/officeNetwork.electron.cjs"
+    "test:office:network": "node tests/officeNetwork.electron.cjs",
+    "test:transport": "npm run build:server && node --test tests/transport.test.cjs",
+    "test:transport:desktop": "npm run build && node tests/transportStandalone.electron.cjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "cheerio": "^1.2.0",
     "ngraph.forcelayout": "^4.0.0",
     "ngraph.graph": "^20.1.2",
+    "robots-parser": "^3.1.2",
     "three": "^0.187.0"
   },
   "devDependencies": {

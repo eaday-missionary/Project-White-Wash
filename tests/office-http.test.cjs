@@ -110,6 +110,16 @@ test(
       await start()
       assert.equal((await request('/snapshot', undefined, 'wrong')).status, 401)
       assert.equal((await request('/snapshot')).body.cursor, 0)
+      assert.equal((await request('/transport/status', undefined, 'wrong')).status, 401)
+      assert.equal((await request('/transport/status')).body.providers.length, 4)
+      assert.equal(
+        (await request('/transport/status')).body.providers.find((p) => p.id === 'train')
+          .configured,
+        true
+      )
+      assert.equal((await request('/transport/stations', { provider: 'invalid' })).status, 400)
+      assert.equal((await request('/transport/search', { provider: 'subway' })).status, 501)
+      assert.equal((await request('/transport/search', { provider: 'invalid' })).status, 400)
       let changed
       const notification = new Promise((resolve) => {
         changed = resolve

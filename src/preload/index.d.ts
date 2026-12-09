@@ -33,6 +33,14 @@ declare global {
         import: (location: import('../shared/mediaRepository').MediaLocation) => Promise<number>
       }
       office: {
+        routeCache: (
+          action: 'load' | 'save',
+          data?: import('../shared/routeFile').RouteCache
+        ) => Promise<import('../shared/routeFile').RouteCache | null>
+        transport: (
+          route: 'status' | 'stations' | 'search',
+          body?: unknown
+        ) => Promise<{ status: number; body: unknown }>
         settings: () => Promise<import('../shared/office').OfficeSettings>
         configure: (value: import('../shared/office').OfficeSettings) => Promise<void>
         folder: () => Promise<string | null>

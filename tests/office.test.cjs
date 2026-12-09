@@ -94,6 +94,74 @@ async function database() {
   const { OfficeDatabase } = await import('../out-server/server/database/store.js')
   return new OfficeDatabase(':memory:')
 }
+test('route planner records validate, reject one-way links and save cleanup as one transaction', async () => {
+  const db = await database()
+  const station = {
+    id: 'route-station:a',
+    kind: 'route-station',
+    base: 0,
+    value: { id: 'a', name: '수지구청역', mode: 'subway', notes: '' }
+  }
+  const connection = {
+    id: 'route-connection:c',
+    kind: 'route-connection',
+    base: 0,
+    value: {
+      id: 'c',
+      origin: 'a',
+      destination: 'b',
+      method: 'subway',
+      bidirectional: true,
+      minutes: 25,
+      notes: ''
+    }
+  }
+  const area = {
+    id: 'route-area:s',
+    kind: 'route-area',
+    base: 0,
+    value: { id: 's', name: '수지', stations: ['a'], notes: '' }
+  }
+  try {
+    assert.equal(db.commit(operation(station, connection, area)).status, 200)
+    for (const value of [
+      { ...connection.value, bidirectional: false },
+      { ...connection.value, origin: 'b' },
+      { ...connection.value, minutes: -1 },
+      { ...connection.value, minutes: 2.5 },
+      { ...connection.value, method: 'invalid' }
+    ])
+      assert.equal(db.commit(operation({ ...connection, base: 1, value })).status, 400)
+    assert.equal(
+      db.commit(operation({ ...area, base: 1, value: { ...area.value, stations: ['a', 'a'] } }))
+        .status,
+      400
+    )
+    assert.equal(
+      db.commit(operation({ ...station, base: 1, value: { ...station.value, mode: 'plane' } }))
+        .status,
+      400
+    )
+    assert.equal(
+      db.commit(operation({ ...station, base: 1, value: { ...station.value, name: '수지구청' } }))
+        .status,
+      200
+    )
+    // A stale station deletion cannot partially remove its connections or area access.
+    const cleanup = [
+      { ...station, base: 1, value: null },
+      { ...connection, base: 1, value: null },
+      { ...area, base: 1, value: { ...area.value, stations: [] } }
+    ]
+    assert.equal(db.commit(operation(...cleanup)).status, 409)
+    assert.ok(db.snapshot().records.find((r) => r.id === connection.id).value)
+    assert.equal(db.commit(operation({ ...cleanup[0], base: 2 }, ...cleanup.slice(1))).status, 200)
+    assert.equal(db.snapshot().records.find((r) => r.id === connection.id).value, null)
+    assert.deepEqual(db.snapshot().records.find((r) => r.id === area.id).value.stations, [])
+  } finally {
+    db.db.close()
+  }
+})
 function loadTS(filename, globals = {}) {
   const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -117,6 +185,124 @@ function loadTS(filename, globals = {}) {
   )
   return module.exports
 }
+test('local route queues sync on office enable, survive offline saves, and preserve conflict baselines', async () => {
+  const db = await database()
+  const saved = new Map()
+  let online = true
+  const { OfficeClient } = loadTS('src/renderer/src/data/officeClient.ts', {
+    localStorage: {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value)
+    },
+    window: {
+      api: {
+        office: {
+          request: async (_route, operation) => {
+            if (!online) throw Error('Offline')
+            return db.commit(operation)
+          }
+        }
+      }
+    }
+  })
+  const record = {
+    id: 'route-station:local',
+    kind: 'route-station',
+    revision: 0,
+    value: { id: 'local', name: '안성종합', mode: 'intercity', notes: '' }
+  }
+  const cache = {
+    version: 1,
+    records: [record],
+    pending: [{ id: record.id, kind: record.kind, value: record.value, base: 0 }],
+    officeId: '',
+    savedAt: Date.now()
+  }
+  try {
+    const client = new OfficeClient('route-test')
+    assert.equal(client.restoreRouteChanges(cache), false)
+    client.snapshot = db.snapshot()
+    assert.equal(client.restoreRouteChanges(cache), true)
+    online = false
+    await assert.rejects(client.save(), /Offline/)
+    assert.equal(client.pending.length, 1)
+    const reopened = new OfficeClient('route-test')
+    assert.equal(reopened.pending.length, 1)
+    online = true
+    await reopened.save()
+    assert.equal(reopened.pending.length, 0)
+    assert.equal(db.snapshot().records[0].value.name, '안성종합')
+    assert.equal(reopened.restoreRouteChanges(cache), true)
+    assert.equal(
+      reopened.pending.length,
+      0,
+      'Already synced local records must not be uploaded again'
+    )
+    db.commit(
+      operation({
+        id: record.id,
+        kind: record.kind,
+        base: 1,
+        value: { ...record.value, notes: 'Remote update' }
+      })
+    )
+    const dirty = {
+      ...cache,
+      officeId: db.snapshot().officeId,
+      pending: [{ ...cache.pending[0], base: 1, value: { ...record.value, notes: 'Local update' } }]
+    }
+    reopened.snapshot = db.snapshot()
+    reopened.restoreRouteChanges(dirty)
+    assert.equal(reopened.pending[0].base, 1)
+    await assert.rejects(reopened.save(), /Another person/)
+    assert.equal(db.snapshot().records[0].value.notes, 'Remote update')
+    assert.equal(reopened.pending.length, 1)
+    assert.throws(
+      () => reopened.restoreRouteChanges({ ...dirty, officeId: 'different-office' }),
+      /different office/
+    )
+  } finally {
+    db.db.close()
+  }
+})
+test('standalone changes replace an older queued local edit while retaining the original conflict baseline', () => {
+  const { OfficeClient } = loadTS('src/renderer/src/data/officeClient.ts', {
+    localStorage: { getItem: () => null, setItem: () => {} }
+  })
+  const client = new OfficeClient('route-pending-test')
+  client.snapshot = { officeId: 'same-office', cursor: 1, records: [] }
+  const older = {
+    id: 'route-area:local',
+    kind: 'route-area',
+    base: 0,
+    value: { id: 'local', name: 'Local area', stations: [], notes: 'Older offline office edit' }
+  }
+  client.pending = [older]
+  const newer = { ...older, value: { ...older.value, notes: 'Newer standalone edit' } }
+  client.restoreRouteChanges({
+    version: 1,
+    records: [],
+    pending: [newer],
+    officeId: 'same-office',
+    savedAt: 1
+  })
+  assert.equal(client.pending.length, 1)
+  assert.equal(client.pending[0].value.notes, 'Newer standalone edit')
+  assert.equal(client.pending[0].base, 0)
+  assert.throws(
+    () =>
+      client.restoreRouteChanges({
+        version: 1,
+        records: [],
+        pending: [{ ...older, base: 2 }],
+        officeId: 'same-office',
+        savedAt: 2
+      }),
+    /different office revisions/
+  )
+  assert.equal(client.pending[0].value.notes, 'Newer standalone edit')
+})
+
 test('independent saves, same-record conflict, idempotent retry and rejected ID reuse', async () => {
   const db = await database()
   try {

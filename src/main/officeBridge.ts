@@ -3,6 +3,8 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { officeRequest, watchOffice } from './officeNetwork'
 import { defaultMediaFolder, type OfficeSettings } from '../shared/office'
+import { AsamaruTransport, TransportError } from '../server/transport'
+import { parseRouteCache } from '../shared/routeFile'
 
 let settings: OfficeSettings = {
   mode: 'standalone',
@@ -13,6 +15,8 @@ let settings: OfficeSettings = {
 export const officeSettings = (): OfficeSettings => settings
 const path = (): string => join(app.getPath('userData'), 'office-settings.json')
 export async function registerOfficeBridge(): Promise<void> {
+  // One provider per desktop process: all windows share the local cache and queue.
+  const localTransport = new AsamaruTransport(join(app.getPath('userData'), 'transport-cache'))
   try {
     const saved = JSON.parse(await readFile(path(), 'utf8'))
     settings = {
@@ -43,6 +47,30 @@ export async function registerOfficeBridge(): Promise<void> {
   ipcMain.handle('office:settings', (event) => {
     check(event)
     return { ...settings, token: settings.token ? '********' : '' }
+  })
+  const routeCachePath = join(app.getPath('userData'), 'route-planner-records.json')
+  let savingRoutes = Promise.resolve()
+  ipcMain.handle('office:route-cache', async (event, action: string, input?: unknown) => {
+    check(event)
+    if (action === 'load') {
+      await savingRoutes
+      try {
+        return parseRouteCache(JSON.parse(await readFile(routeCachePath, 'utf8')))
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw error
+      }
+    }
+    if (action !== 'save') throw Error('Unknown Route Planner storage action.')
+    const cache = parseRouteCache(input)
+    const next = savingRoutes.then(async () => {
+      await mkdir(app.getPath('userData'), { recursive: true })
+      await writeFile(routeCachePath + '.tmp', JSON.stringify(cache, null, 2))
+      await rename(routeCachePath + '.tmp', routeCachePath)
+    })
+    savingRoutes = next.catch(() => {})
+    await next
+    return null
   })
   ipcMain.handle('office:configure', async (event, next: OfficeSettings) => {
     check(event)
@@ -88,7 +116,49 @@ export async function registerOfficeBridge(): Promise<void> {
   })
   ipcMain.handle('office:request', async (event, route: string, body?: unknown) => {
     check(event)
-    if (settings.mode !== 'office' || !['/snapshot', '/commit'].includes(route))
+    if (
+      settings.mode === 'standalone' &&
+      ['/transport/status', '/transport/stations', '/transport/search'].includes(route)
+    ) {
+      try {
+        if (route === '/transport/status') return { status: 200, body: localTransport.status() }
+        if (
+          !body ||
+          typeof body !== 'object' ||
+          Array.isArray(body) ||
+          Buffer.byteLength(JSON.stringify(body)) > 4096
+        )
+          return { status: 400, body: { message: 'Invalid schedule request.' } }
+        const input = body as Record<string, unknown>
+        return {
+          status: 200,
+          body:
+            route === '/transport/stations'
+              ? { stations: await localTransport.stations(input.provider, input.refresh === true) }
+              : await localTransport.search(input)
+        }
+      } catch (error) {
+        return {
+          status: error instanceof TransportError ? error.status : 502,
+          body: {
+            message:
+              error instanceof TransportError
+                ? error.message
+                : 'The schedule search could not be completed.'
+          }
+        }
+      }
+    }
+    if (
+      settings.mode !== 'office' ||
+      ![
+        '/snapshot',
+        '/commit',
+        '/transport/status',
+        '/transport/stations',
+        '/transport/search'
+      ].includes(route)
+    )
       throw Error('Office connection is not configured.')
     return officeRequest(settings.address, settings.token, route, body)
   })

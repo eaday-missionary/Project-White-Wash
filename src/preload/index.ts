@@ -28,6 +28,10 @@ const api = {
       ipcRenderer.invoke('repository:import', location)
   },
   office: {
+    routeCache: (action: 'load' | 'save', data?: unknown) =>
+      ipcRenderer.invoke('office:route-cache', action, data),
+    transport: (route: 'status' | 'stations' | 'search', body?: unknown) =>
+      ipcRenderer.invoke('office:request', `/transport/${route}`, body),
     settings: () => ipcRenderer.invoke('office:settings'),
     configure: (value: unknown) => ipcRenderer.invoke('office:configure', value),
     folder: () => ipcRenderer.invoke('office:folder'),
