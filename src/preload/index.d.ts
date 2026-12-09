@@ -6,6 +6,32 @@ declare global {
     electron: ElectronAPI
 
     api: {
+      repository: {
+        collections: () => Promise<
+          Record<import('../shared/mediaRepository').MediaKind, string | null>
+        >
+        rename: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          entry: import('../shared/mediaRepository').MediaEntry | undefined,
+          name: string
+        ) => Promise<void>
+        delete: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          entry?: import('../shared/mediaRepository').MediaEntry
+        ) => Promise<boolean>
+        reveal: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          entry?: import('../shared/mediaRepository').MediaEntry
+        ) => Promise<void>
+        list: (
+          location: import('../shared/mediaRepository').MediaLocation
+        ) => Promise<import('../shared/mediaRepository').MediaEntry[]>
+        createFolder: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          name: string
+        ) => Promise<void>
+        import: (location: import('../shared/mediaRepository').MediaLocation) => Promise<number>
+      }
       office: {
         routeCache: (
           action: 'load' | 'save',

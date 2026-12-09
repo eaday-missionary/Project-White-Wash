@@ -14,6 +14,7 @@ import icon from '../../resources/icon.png?asset'
 import { registerOfficeBridge } from './officeBridge'
 
 import { registerContentHandlers } from './contentStore'
+import { registerMediaRepository } from './mediaRepository'
 
 function getRequestWindow(event: IpcMainEvent | IpcMainInvokeEvent): BrowserWindow | null {
   const requestWindow = BrowserWindow.fromWebContents(event.sender)
@@ -118,6 +119,7 @@ app.whenReady().then(async () => {
   await registerOfficeBridge()
 
   registerContentHandlers()
+  registerMediaRepository()
 
   createWindow()
 
