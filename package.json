@@ -25,7 +25,9 @@
     "test:office:ui": "npm run build && npm run build:server && node tests/officeRenderer.electron.cjs",
     "test:office:network": "node tests/officeNetwork.electron.cjs",
     "test:transport": "npm run build:server && node --test tests/transport.test.cjs",
-    "test:transport:desktop": "npm run build && node tests/transportStandalone.electron.cjs"
+    "test:transport:desktop": "npm run build && node tests/transportStandalone.electron.cjs",
+    "test:tickets": "node --test tests/ticketPlanner.test.cjs",
+    "test:tickets:desktop": "npm run build && node tests/ticketGenerator.electron.cjs"
   },
   "dependencies": {
     "@electron-toolkit/preload": "^3.0.2",

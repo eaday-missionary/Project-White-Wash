@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { load } from 'cheerio/slim'
 import robotsParser from 'robots-parser'
 import type {
@@ -42,6 +44,39 @@ function path(url: string): string[] {
 }
 function stationId(mode: Mode, url: string): string {
   return `AS-${mode.slice(0, 1).toUpperCase()}-${createHash('sha256').update(decodeURIComponent(url)).digest('hex').slice(0, 16)}`
+}
+function busStation(value: unknown, mode: Mode): Station | null {
+  if (typeof value !== 'string' || mode === 'train') return null
+  const url = sourceUrl(value, BUS)
+  if (!url || url.origin !== BUS) return null
+  const parts = path(url.href)
+  if (parts.length !== 3 || parts[0] !== busPaths[mode] || parts[1] !== '터미널') return null
+  const canonical = new URL(`/${parts[0]}/터미널/${encodeURIComponent(parts[2])}/`, BUS)
+  return {
+    id: stationId(mode, canonical.href),
+    name: parts[2],
+    url: canonical.href,
+    timetableUrl: new URL(`/${parts[0]}/시간표/${encodeURIComponent(parts[2])}/`, BUS).href
+  }
+}
+function directRouteStations(
+  value: string
+): { mode: 'intercity' | 'express'; origin: Station; destination: Station } | null {
+  const url = sourceUrl(value, BUS)
+  if (!url || url.origin !== BUS) return null
+  const parts = path(url.href)
+  const mode = parts[0] === '시외버스' ? 'intercity' : parts[0] === '고속버스' ? 'express' : null
+  if (
+    !mode ||
+    parts.length !== 6 ||
+    parts[1] !== '시간표' ||
+    parts[3] !== '출발' ||
+    parts[5] !== '도착'
+  )
+    return null
+  const terminal = (slug: string): Station =>
+    busStation(new URL(`/${parts[0]}/터미널/${encodeURIComponent(slug)}/`, BUS).href, mode)!
+  return { mode, origin: terminal(parts[2]), destination: terminal(parts[4]) }
 }
 
 // Discover every terminal link in the published directory, retaining same-name stations.
@@ -123,11 +158,14 @@ export function parseTimetable(html: string, mode: Mode, pageUrl: string): Timet
   const unavailable: Record<string, number> = {}
   const parts = path(pageUrl)
   const originSlug = parts[mode === 'train' ? 1 : 2]
+  const direct = mode === 'train' ? null : directRouteStations(pageUrl)
   let recognized = 0
   $('table').each((_index, element) => {
     const table = $(element)
     if (!table.find('th.departure').length || !table.find('th.arrival').length) return
-    const box = table.closest(mode === 'train' ? 'li.cSchedulesBox' : 'li.ft-box')
+    const box = table.closest(
+      direct ? 'main, article, .entry-content' : mode === 'train' ? 'li.cSchedulesBox' : 'li.ft-box'
+    )
     if (!box.length)
       throw new TransportError(
         502,
@@ -138,27 +176,28 @@ export function parseTimetable(html: string, mode: Mode, pageUrl: string): Timet
       table.closest('.cDateSection')[0] !== box.find('.cDateSection').first()[0]
     )
       return
-    let destinationUrl: string | undefined
-    box.find('a[href]').each((_i, anchor) => {
-      const url = sourceUrl($(anchor).attr('href')!, pageUrl)
-      if (!url || url.origin !== new URL(pageUrl).origin) return
-      const route = path(url.href)
-      const expected =
-        mode === 'train'
-          ? ['시간표', originSlug, '출발']
-          : [busPaths[mode], '시간표', originSlug, '출발']
-      if (
-        route.length !== expected.length + 2 ||
-        !expected.every((p, i) => route[i] === p) ||
-        route.at(-1) !== '도착'
-      )
-        return
-      const slug = route.at(-2)!
-      destinationUrl = new URL(
-        mode === 'train' ? `/열차역/${slug}/` : `/${busPaths[mode]}/터미널/${slug}/`,
-        pageUrl
-      ).href
-    })
+    let destinationUrl: string | undefined = direct?.destination.url
+    if (!direct)
+      box.find('a[href]').each((_i, anchor) => {
+        const url = sourceUrl($(anchor).attr('href')!, pageUrl)
+        if (!url || url.origin !== new URL(pageUrl).origin) return
+        const route = path(url.href)
+        const expected =
+          mode === 'train'
+            ? ['시간표', originSlug, '출발']
+            : [busPaths[mode], '시간표', originSlug, '출발']
+        if (
+          route.length !== expected.length + 2 ||
+          !expected.every((p, i) => route[i] === p) ||
+          route.at(-1) !== '도착'
+        )
+          return
+        const slug = route.at(-2)!
+        destinationUrl = new URL(
+          mode === 'train' ? `/열차역/${slug}/` : `/${busPaths[mode]}/터미널/${slug}/`,
+          pageUrl
+        ).href
+      })
     if (!destinationUrl)
       throw new TransportError(
         502,
@@ -231,6 +270,13 @@ export function parseTimetable(html: string, mode: Mode, pageUrl: string): Timet
   })
   if (
     !recognized &&
+    !(
+      mode !== 'train' &&
+      !direct &&
+      !$('table').length &&
+      $('h1').text().includes(originSlug) &&
+      $('h1').text().includes('시간표')
+    ) &&
     !/운행(?:정보|노선|시간표).{0,30}없|운행하지 않습니다/.test(
       tidy($('main, article, .entry-content').text())
     )
@@ -249,12 +295,79 @@ export class AsamaruTransport {
   private nextRequest = 0
   private interval = 2000
   private cooldown = 0
+  private discovered?: Promise<Station[]>
+  private discoveryWrite: Promise<void> = Promise.resolve()
 
   constructor(
-    directory: string,
+    private directory: string,
     private fetcher: typeof fetch = fetch
   ) {
     this.cache = new TransportCache(directory)
+  }
+  private discoveredStations(): Promise<Station[]> {
+    this.discovered ??= readFile(join(this.directory, 'discovered-bus-stations.json'), 'utf8')
+      .then((text) => {
+        const values: unknown = JSON.parse(text)
+        if (!Array.isArray(values)) return []
+        return values.flatMap((value) => {
+          const station = busStation(value?.url, 'intercity') || busStation(value?.url, 'express')
+          return station && station.id === value.id ? [station] : []
+        })
+      })
+      .catch(() => [])
+    return this.discovered
+  }
+  // Retain verified published endpoints even when the website omits them from its home directory.
+  private async rememberStations(stations: Station[]): Promise<void> {
+    const save = this.discoveryWrite.then(async () => {
+      const before = await this.discoveredStations()
+      const next = [...new Map([...before, ...stations].map((s) => [s.id, s])).values()]
+      if (next.length === before.length) return
+      await mkdir(this.directory, { recursive: true })
+      const file = join(this.directory, 'discovered-bus-stations.json')
+      await writeFile(file + '.tmp', JSON.stringify(next), 'utf8')
+      await rename(file + '.tmp', file)
+      this.discovered = Promise.resolve(next)
+    })
+    this.discoveryWrite = save.catch(() => {})
+    return save
+  }
+  async discoverRoute(value: string, refresh = false): Promise<TransportStation[]> {
+    const route = directRouteStations(value)
+    if (!route) throw new TransportError(400, 'Choose a published bus timetable URL.')
+    const url = new URL(value).href
+    const page = await this.cache.get(
+      'route-v1:' + url,
+      async () => {
+        let html: string
+        try {
+          html = await this.html(url)
+        } catch (error) {
+          // Remember a missing route for the same 24-hour period as a timetable.
+          if (error instanceof TransportError && error.status === 404)
+            return { updatedAt: null, routes: {}, unavailable: {} } as Timetable
+          throw error
+        }
+        const $ = load(html)
+        // Verify both terminal links on the published page; do not invent terminal aliases.
+        const links = new Set(
+          $('a[href]')
+            .toArray()
+            .flatMap((a) => {
+              const link = sourceUrl($(a).attr('href')!, url)
+              return link ? [decodeURI(link.href)] : []
+            })
+        )
+        if (![route.origin, route.destination].every((s) => links.has(decodeURI(s.url))))
+          throw new TransportError(502, 'The timetable does not identify both requested terminals.')
+        return parseTimetable(html, route.mode, url)
+      },
+      refresh
+    )
+    if (!page.value.routes[route.destination.id]?.length)
+      throw new TransportError(404, 'No timed services are published on this route page.')
+    await this.rememberStations([route.origin, route.destination])
+    return [route.origin, route.destination].map(({ id, name, url }) => ({ id, name, url }))
   }
 
   status(): { providers: { id: TransportProvider; configured: boolean; supported: boolean }[] } {
@@ -397,7 +510,8 @@ export class AsamaruTransport {
       refresh
     )
     // A stale list is still safe for ID selection; the search result exposes timetable staleness.
-    return page.value[mode]
+    const observed = (await this.discoveredStations()).filter((s) => !!busStation(s.url, mode))
+    return [...new Map([...observed, ...page.value[mode]].map((s) => [s.id, s])).values()]
   }
   async stations(value: unknown, refresh = false): Promise<TransportStation[]> {
     return (await this.catalog(this.mode(value), refresh)).map(({ id, name, url }) => ({
@@ -415,16 +529,53 @@ export class AsamaruTransport {
     )
       throw new TransportError(400, 'Choose different departure and arrival stations.')
     const stations = await this.catalog(mode)
-    const origin = stations.find((s) => s.id === input.origin)
-    const destination = stations.find((s) => s.id === input.destination)
+    const savedStation = (id: unknown, url: unknown): Station | undefined => {
+      const station = busStation(url, mode)
+      return station && station.id === id ? station : undefined
+    }
+    const origin =
+      stations.find((s) => s.id === input.origin) || savedStation(input.origin, input.originUrl)
+    const destination =
+      stations.find((s) => s.id === input.destination) ||
+      savedStation(input.destination, input.destinationUrl)
     if (!origin || !destination)
       throw new TransportError(400, 'Choose terminals from the current website directory.')
-    const url = origin.timetableUrl
-    const page = await this.cache.get(
+    let url = origin.timetableUrl
+    let page = await this.cache.get(
       'timetable-v1:' + url,
       async () => parseTimetable(await this.html(url), mode, url),
       input.refresh === true
     )
+    let legacy = false
+    // An archived terminal can have working route pages but an empty departure overview.
+    const onHomePage =
+      mode === 'train'
+        ? stations
+        : (
+            await this.cache.get('catalog-v1:' + BUS, async () =>
+              parseCatalog(await this.html(BUS + '/'), BUS)
+            )
+          ).value[mode]
+    if (
+      mode !== 'train' &&
+      !page.value.routes[destination.id]?.length &&
+      (!onHomePage.some((s) => s.id === origin.id) ||
+        !onHomePage.some((s) => s.id === destination.id))
+    ) {
+      url = new URL(
+        origin.timetableUrl + '출발/' + encodeURIComponent(path(destination.url)[2]) + '/도착/'
+      ).href
+      try {
+        await this.discoverRoute(url, input.refresh === true)
+        page = await this.cache.get('route-v1:' + url, async () =>
+          parseTimetable(await this.html(url), mode, url)
+        )
+        legacy = true
+      } catch (error) {
+        if (!(error instanceof TransportError) || error.status !== 404) throw error
+        url = origin.timetableUrl
+      }
+    }
     const departures = page.value.routes[destination.id] ?? []
     return {
       departures,
@@ -437,6 +588,9 @@ export class AsamaruTransport {
       warning:
         [
           page.warning,
+          legacy
+            ? 'This route is missing from the current terminal overview and may be outdated. Confirm with the terminal before travel.'
+            : '',
           page.value.unavailable[destination.id]
             ? `${page.value.unavailable[destination.id]} published services have no departure time and cannot be listed.`
             : '',

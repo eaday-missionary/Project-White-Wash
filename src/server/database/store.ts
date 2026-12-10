@@ -71,6 +71,8 @@ export class OfficeDatabase {
           'missionary',
           'planner-column',
           'schedule',
+          'planner-tickets',
+          'planner-settings',
           'route-station',
           'route-connection',
           'route-area'

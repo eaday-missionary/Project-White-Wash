@@ -18,7 +18,6 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
   const { stations, connections, areas, missionaries, write, writeMany } = planner
   const [section, setSection] = useState<'connections' | 'areas'>('connections')
   const [query, setQuery] = useState('')
-  const [stationDraft, setStationDraft] = useState<RouteStation | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [addMode, setAddMode] = useState<TransportProvider>('intercity')
   const [addStation, setAddStation] = useState('')
@@ -83,6 +82,14 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
   const [areaStation, setAreaStation] = useState('')
   const [message, setMessage] = useState('')
   const [deleteStation, setDeleteStation] = useState<string | null>(null)
+  const deleteDialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = deleteDialog.current
+    if (deleteStation && dialog && !dialog.open) {
+      dialog.showModal()
+      dialog.querySelector<HTMLButtonElement>('[data-delete-cancel]')?.focus()
+    } else if (!deleteStation && dialog?.open) dialog.close()
+  }, [deleteStation])
   const importInput = useRef<HTMLInputElement>(null)
   const latestPlanner = useRef(planner)
   useEffect(() => {
@@ -230,7 +237,6 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
       setDeleteStation(null)
       setConnectionDraft(null)
       setAreaDraft(null)
-      setStationDraft(null)
     }
   }
   const usedAreaNames = [
@@ -243,6 +249,40 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
 
   return (
     <div className="route-planner">
+      {deleteStation && (
+        <dialog
+          ref={deleteDialog}
+          className="route-delete-dialog"
+          role="alertdialog"
+          aria-labelledby="route-delete-title"
+          aria-describedby="route-delete-description"
+          onCancel={(event) => {
+            event.preventDefault()
+            setDeleteStation(null)
+          }}
+          onClose={() => setDeleteStation(null)}
+        >
+          <h3 id="route-delete-title">
+            Delete {stationMap.get(deleteStation ?? '')?.name || 'terminal/station'}?
+          </h3>
+          <p id="route-delete-description">
+            This will also delete its connections and remove it from all area routes.
+          </p>
+          <div className="planner-toolbar">
+            <button data-delete-cancel onClick={() => setDeleteStation(null)}>
+              Cancel
+            </button>
+            <button
+              className="planner-delete"
+              onClick={() => {
+                if (deleteStation) removeStation(deleteStation)
+              }}
+            >
+              Delete station and links
+            </button>
+          </div>
+        </dialog>
+      )}
       <p className="planner-hint">
         Define which stations connect and where each area can start or finish a journey. Every
         connection works in both directions. These settings prepare the route network for future
@@ -288,7 +328,6 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
               <button
                 onClick={() => {
                   setMessage('')
-                  setStationDraft(null)
                   setAddStation('')
                   setAddCatalog(undefined)
                   setAddOpen(true)
@@ -330,6 +369,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     name: source.name,
                     mode: addMode,
                     notes: '',
+                    inPersonTicket: false,
                     sourceId: source.id,
                     ...(source.url ? { sourceUrl: source.url } : {})
                   })
@@ -392,81 +432,6 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
               </div>
             </form>
           )}
-          {stationDraft && (
-            <form
-              className="planner-service route-editor"
-              aria-label="Station editor"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const name = stationDraft.name.trim()
-                if (!name) return
-                if (
-                  stations.some(
-                    (station) =>
-                      station.id !== stationDraft.id &&
-                      station.mode === stationDraft.mode &&
-                      normalized(station.name) === normalized(name)
-                  )
-                ) {
-                  setMessage('A station with this name and transportation type already exists.')
-                  return
-                }
-                if (write('route-station', stationDraft.id, { ...stationDraft, name }))
-                  setStationDraft(null)
-              }}
-            >
-              <h4>{stationMap.has(stationDraft.id) ? 'Edit station' : 'New station'}</h4>
-              <div className="planner-route-fields">
-                <label>
-                  Station name
-                  <input
-                    required
-                    readOnly
-                    value={stationDraft.name}
-                    onChange={(event) =>
-                      setStationDraft({ ...stationDraft, name: event.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  Station type
-                  <select
-                    disabled
-                    value={stationDraft.mode}
-                    onChange={(event) =>
-                      setStationDraft({
-                        ...stationDraft,
-                        mode: event.target.value as TransportProvider
-                      })
-                    }
-                  >
-                    {Object.entries(routeModes).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label>
-                Station notes
-                <textarea
-                  value={stationDraft.notes}
-                  onChange={(event) =>
-                    setStationDraft({ ...stationDraft, notes: event.target.value })
-                  }
-                />
-              </label>
-              <div className="planner-toolbar">
-                <button type="submit" className="planner-primary">
-                  Save station
-                </button>
-                <button type="button" onClick={() => setStationDraft(null)}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          )}
           <div
             className="route-directory"
             role="region"
@@ -488,17 +453,22 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     {station.notes && <p>{station.notes}</p>}
                   </div>
                   <div className="planner-toolbar">
+                    <label className="route-in-person-ticket">
+                      <input
+                        type="checkbox"
+                        aria-label={`In person ticket for ${station.name}`}
+                        checked={station.inPersonTicket === true}
+                        onChange={(event) =>
+                          write('route-station', station.id, {
+                            ...station,
+                            inPersonTicket: event.target.checked
+                          })
+                        }
+                      />
+                      in person ticket
+                    </label>
                     <button onClick={() => addConnection(station.id, station.mode)}>
                       Add connection
-                    </button>
-                    <button
-                      aria-label={`Edit station ${station.name}`}
-                      onClick={() => {
-                        setStationDraft({ ...station })
-                        setMessage('')
-                      }}
-                    >
-                      Edit
                     </button>
                     <button
                       className="planner-delete"
@@ -508,18 +478,6 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                       Delete
                     </button>
                   </div>
-                  {deleteStation === station.id && (
-                    <div className="route-delete-prompt">
-                      <p>
-                        Delete this station and its connections? It will also be removed from all
-                        area routes.
-                      </p>
-                      <button className="planner-delete" onClick={() => removeStation(station.id)}>
-                        Delete station and links
-                      </button>{' '}
-                      <button onClick={() => setDeleteStation(null)}>Cancel</button>
-                    </div>
-                  )}
                 </article>
               ))}
             {!sortedStations.some((station) =>

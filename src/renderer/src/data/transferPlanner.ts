@@ -4,6 +4,11 @@ import { officeClient } from './officeClient'
 import type { AreaRoute, RouteConnection, RouteStation } from '../../../shared/routes'
 import { initialAreas, initialStations } from './routePlanner'
 import { parseRouteCache, type RouteCache } from '../../../shared/routeFile'
+import {
+  defaultTrainerSettings,
+  type TrainerSettings,
+  type TicketBatch
+} from '../../../shared/tickets'
 
 export type PlannerEdit = { kind: RecordData['kind']; id: string; value: Value | null }
 
@@ -24,13 +29,19 @@ export const standardColumns: PlannerColumn[] = [
   { id: 'firstName', label: 'First name' },
   { id: 'lastName', label: 'Last name' },
   { id: 'currentCompanion', label: 'Current companion' },
+  { id: 'secondCurrentCompanion', label: 'Second current companion' },
   { id: 'currentArea', label: 'Current area' },
   { id: 'newCompanion', label: 'New companion' },
-  { id: 'newArea', label: 'New area' }
+  { id: 'secondNewCompanion', label: 'Second new companion' },
+  { id: 'newArea', label: 'New area' },
+  { id: 'training', label: 'Training' },
+  { id: 'preferredDepartureRange', label: 'Preferred departure range' }
 ]
 const storageKey = 'transfer-planner:v1'
 const routeCacheKey = 'transfer-planner:route-cache:v1'
 const isRoute = (record: { kind: string }): boolean => record.kind.startsWith('route-')
+const isTestScenario = (column: PlannerColumn): boolean =>
+  column.id === 'testScenario' || column.label.replace(/\s+/g, '').toLowerCase() === 'testscenario'
 
 // Shared edits use the same durable pending queue and revision checks as other office records.
 export function useTransferPlanner(): {
@@ -41,6 +52,8 @@ export function useTransferPlanner(): {
   removedStationIds: string[]
   connections: RouteConnection[]
   areas: AreaRoute[]
+  trainerSettings: TrainerSettings
+  ticketBatch: TicketBatch | undefined
   ready: boolean
   shared: boolean
   error: string
@@ -191,6 +204,15 @@ export function useTransferPlanner(): {
   }
   function writeMany(edits: PlannerEdit[]): boolean {
     try {
+      const allowedAreas = new Set(values<AreaRoute>('route-area').map((area) => area.name))
+      for (const edit of edits) {
+        if (edit.kind !== 'missionary' || !edit.value) continue
+        const cells = (edit.value as Missionary).cells
+        for (const key of ['currentArea', 'newArea']) {
+          if (cells[key] && !allowedAreas.has(cells[key]))
+            throw Error('Choose current and new areas from Route Planner’s Area routes list.')
+        }
+      }
       const changed = edits.map(({ kind, id, value }) => ({
         id: `${kind}:${id}`,
         kind,
@@ -243,8 +265,30 @@ export function useTransferPlanner(): {
   function write(kind: RecordData['kind'], id: string, value: Value | null): boolean {
     return writeMany([{ kind, id, value }])
   }
+  useEffect(() => {
+    if (!ready) return
+    const removed = values<PlannerColumn>('planner-column').filter(isTestScenario)
+    const keys = new Set(['testScenario', ...removed.map((column) => column.id)])
+    const edits: PlannerEdit[] = removed.map((column) => ({
+      kind: 'planner-column',
+      id: column.id,
+      value: null
+    }))
+    for (const person of values<Missionary>('missionary')) {
+      if (!Object.keys(person.cells).some((key) => keys.has(key))) continue
+      const cells = Object.fromEntries(
+        Object.entries(person.cells).filter(([key]) => !keys.has(key))
+      )
+      edits.push({ kind: 'missionary', id: person.id, value: { ...person, cells } })
+    }
+    // Retire old sample metadata through the normal local/office persistence path.
+    if (edits.length) writeMany(edits)
+  }, [ready, values, writeMany])
   return {
-    columns: [...standardColumns, ...values<PlannerColumn>('planner-column')],
+    columns: [
+      ...standardColumns,
+      ...values<PlannerColumn>('planner-column').filter((column) => !isTestScenario(column))
+    ],
     missionaries: values<Missionary>('missionary'),
     schedules: values<Schedule>('schedule'),
     stations: values<RouteStation>('route-station'),
@@ -253,6 +297,15 @@ export function useTransferPlanner(): {
       .map((record) => record.id.slice('route-station:'.length)),
     connections: values<RouteConnection>('route-connection'),
     areas: values<AreaRoute>('route-area'),
+    trainerSettings: values<TrainerSettings>('planner-settings').find(
+      (s) => s.id === 'trainers'
+    ) ?? {
+      ...defaultTrainerSettings,
+      location:
+        values<RouteStation>('route-station').find((s) => s.name.includes('성남종합버스터미널'))
+          ?.id ?? ''
+    },
+    ticketBatch: values<TicketBatch>('planner-tickets').find((batch) => batch.id === 'current'),
     ready,
     shared: !!officeClient,
     error,

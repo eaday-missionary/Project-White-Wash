@@ -5,6 +5,10 @@ import { electronAPI } from '@electron-toolkit/preload'
 // Custom APIs for renderer
 
 const api = {
+  workbook: {
+    exportCsv: (csv: string): Promise<boolean> => ipcRenderer.invoke('workbook:export', csv),
+    importCsv: (): Promise<string | null> => ipcRenderer.invoke('workbook:import')
+  },
   repository: {
     collections: () => ipcRenderer.invoke('repository:collections'),
     rename: (

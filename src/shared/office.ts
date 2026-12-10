@@ -1,3 +1,5 @@
+import { validTicketBatch } from './tickets.js'
+
 export type Value = Record<string, unknown>
 export interface RecordData {
   id: string
@@ -9,6 +11,8 @@ export interface RecordData {
     | 'missionary'
     | 'planner-column'
     | 'schedule'
+    | 'planner-settings'
+    | 'planner-tickets'
     | 'route-station'
     | 'route-connection'
     | 'route-area'
@@ -85,12 +89,23 @@ export function tutorial(v: unknown): boolean {
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'planner-settings')
+    return (
+      required(v.id) &&
+      required(v.location) &&
+      [v.arrivalBy, v.trainingEnds].every(
+        (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
+      ) &&
+      String(v.arrivalBy) < String(v.trainingEnds)
+    )
+  if (kind === 'planner-tickets') return validTicketBatch(v)
   if (kind === 'route-station')
     return (
       required(v.id) &&
       required(v.name) &&
       ['intercity', 'express', 'train', 'subway'].includes(v.mode as string) &&
       text(v.notes) &&
+      (v.inPersonTicket === undefined || typeof v.inPersonTicket === 'boolean') &&
       (v.sourceId === undefined || required(v.sourceId)) &&
       (v.sourceUrl === undefined || website(v.sourceUrl))
     )

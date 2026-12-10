@@ -1,0 +1,31 @@
+# Transfer tickets
+
+Use full workbook names for companions. The optional Second current companion and Second new companion columns support trios. Training is a checkbox.
+
+The workbook no longer offers custom-column creation. Existing custom data is retained, except the retired Test scenario column and its cell values, which are removed through the normal local/office save path and excluded from CSV exports. The planner navigation sits in a sticky toolbar, with Main menu returning to the planner landing page.
+
+Final Output derives plain text directly from the selected saved tickets, updating whenever generation, alternative selection or office updates change them. It groups by current area in Korean order and keeps each current companionship together, including trios. It includes travel legs, training, drop-off/pickup instructions and in-person purchase warnings; it omits companion/area summary fields, incidental missionary meetups, timetable sources and review diagnostics. Subway travelers receive the bus-card warning directly beneath their names. Copy text copies the complete output. No separate output record or new timetable requests are required.
+
+Export workbook saves a UTF-8 CSV using a Windows save dialog. Data columns keep their workbook order, including custom columns; Preferred departure range becomes Preferred departure from and Preferred departure until. Blank times retain automatic defaults. Training uses true/false. Import workbook offers append or replace, then a CSV file picker. Headers must match the current export exactly. Invalid files make no changes. Replace affects missionary rows only. Imported rows use the normal standalone storage or office draft queue; use Save all in office mode to sync them.
+
+For trainers, enter numbered trainee names such as Trainee1 in the new companion columns. Trainees do not need workbook rows and receive no separate tickets; they join the trainer at training and travel onward together. A current or new trio with exactly one trainer requires manual review, shown on each affected workbook missionary's ticket.
+
+Routes rank by fewest legs, then bus, subway, and train. A route may combine all transport types, plus saved walking links. Every bus class is eligible. Published departures prefer the start of the time window. Default departures are 08:30–19:00; arrivals may be later. Scheduled transfers require 30 minutes, including local transfer time. Local legs require a saved duration; unknown timing remains marked for review.
+
+Current companions moving from the same area to the same area, with the same training duties, use the overlap of their departure windows to travel together. Changing an alternative updates the group together. If their windows have no feasible shared itinerary, individual plans remain subject to their own windows and companion timing warnings.
+
+In Route connectivity, each terminal/station has an optional "in person ticket" checkbox, off by default. The preference saves locally and syncs in office mode. Generated legs departing from a checked terminal show "WARNING! You must purchase tickets in person at [terminal name]" above the leg heading; arriving there alone does not trigger the warning. Regenerate after changing this preference. Station deletion requires confirmation and removes its connections and area assignments together.
+
+Generate tickets saves up to three distinct route/schedule alternatives per missionary. The plan selector changes the chosen itinerary and recalculates everyone's companion drop-offs, pickups, waiting periods, and off-vehicle meetups without new website requests. Regenerate after workbook, route, or trainer-setting edits. Shared drop-off/pickup terminals are preferred, including slower incoming routes where needed. When no common permitted terminal plan is found, tickets flag the separate-terminal pickup.
+
+Trainer settings appear beneath the workbook. Defaults: 성남종합버스터미널, arrival by 10:00, training ends 15:00. Trainer departures default to 06:00 through the arrival deadline. Trainers must reach the training terminal by the deadline, then travel to 수지 church before 45 minutes after that deadline (10:45 by default). Onward travel starts from the training terminal 45 minutes after training ends (15:45 by default), through 19:00. The training gap does not count as presence at the terminal. Trainers staying in the same area still receive training travel plans. Missing or late inbound schedules are blocked.
+
+Tickets use the existing transportation.asamaru.net/train.asamaru.net provider and its caches, policies, and request limits. Office mode shares those limits and results; standalone uses this computer's cache. Published weekday schedules may differ from actual daily operations. Source/update/retrieval information is available beneath each scheduled leg. No subway departure times are printed.
+
+Verified bus route pages can supply terminal entries omitted from the website's home directory. These discoveries persist beside the timetable cache and keep separate source IDs for separate terminal URLs. Departure overview pages remain preferred. For omitted terminals with empty overviews, the scraper checks the specific published route page, caches it for 24 hours, and warns that the route may be outdated. It never treats a renamed terminal as an automatic alias. Saved terminal URLs allow the same lookup in standalone mode.
+
+Batches, alternatives, and selected plans save as planner-tickets records. Trainer settings save as planner-settings records. Both use standalone local storage or the office durable draft and commit queue. The server must be rebuilt and updated to accept trainer settings. Private configuration and databases stay unchanged.
+
+Validation: npm.cmd run test:tickets, npm.cmd run build, npm.cmd run build:server, and node tests/ticketGenerator.electron.cjs. Tests use isolated records and mocked schedules, never live missionary records or website requests.
+
+The one-time 101-person sample workbook is saved as ordinary shared office missionary records, with a Test scenario column. Its input JSON and pre-insertion snapshot are in ignored local-data. Sample data and import scripts are not application defaults. Actual published timetable availability still determines which sample journeys can be generated.

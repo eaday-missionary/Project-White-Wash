@@ -59,7 +59,12 @@ export class OfficeDatabase {
                     'tutorial',
                     'missionary',
                     'planner-column',
-                    'schedule'
+                    'schedule',
+                    'planner-tickets',
+                    'planner-settings',
+                    'route-station',
+                    'route-connection',
+                    'route-area'
                 ].includes(c.kind) ||
                 !c.id.startsWith(c.kind + ':') ||
                 (c.kind === 'roots' && c.id !== 'roots:tree') ||

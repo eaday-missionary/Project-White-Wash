@@ -1,11 +1,16 @@
-import { useState, type JSX } from 'react'
+import { useMemo, useState, type JSX } from 'react'
 import { useTransferPlanner, type Schedule } from '../data/transferPlanner'
 import { serviceNames, stationGroups } from '../data/transportOptions'
 import '../assets/TransferPlannerPage.css'
 import TransportSearch from '../components/TransportSearch'
 import RoutePlanner from '../components/RoutePlanner'
+import TicketGenerator from '../components/TicketGenerator'
+import WorkbookFiles from '../components/WorkbookFiles'
+import FinalOutput from '../components/FinalOutput'
+import { finalTicketOutput } from '../../../shared/ticketOutput'
 
-type Menu = 'workbook' | 'routes' | 'schedules' | 'tickets'
+type Menu = 'workbook' | 'routes' | 'schedules' | 'tickets' | 'output'
+type WorkbookView = 'detailed' | 'full'
 
 const stationNames = stationGroups.flatMap((group) => group.stations)
 
@@ -29,14 +34,21 @@ const menus: { id: Menu; title: string; description: string }[] = [
   { id: 'workbook', title: 'Missionary workbook', description: 'People, companions, and areas' },
   { id: 'routes', title: 'Route Planner', description: 'Station connections and area access' },
   { id: 'schedules', title: 'Ticket schedules', description: 'Bus, train, and subway services' },
-  { id: 'tickets', title: 'Ticket generator', description: 'Individual travel plans' }
+  { id: 'tickets', title: 'Ticket generator', description: 'Individual travel plans' },
+  { id: 'output', title: 'Final Output', description: 'Travel tickets as plain text' }
 ]
 
 export default function TransferPlannerPage(): JSX.Element {
   const [menu, setMenu] = useState<Menu | null>(null)
-  const [columnName, setColumnName] = useState('')
-  const [columnError, setColumnError] = useState('')
+  const [settingsError, setSettingsError] = useState('')
+  const [workbookView, setWorkbookView] = useState<WorkbookView>(() =>
+    localStorage.getItem('transfer-planner:workbook-view') === 'full' ? 'full' : 'detailed'
+  )
   const planner = useTransferPlanner()
+  const finalText = useMemo(
+    () => finalTicketOutput(planner.ticketBatch, planner.stations),
+    [planner.ticketBatch, planner.stations]
+  )
   const { columns, missionaries, schedules, shared, error, write } = planner
   const title = menus.find((item) => item.id === menu)?.title
 
@@ -46,6 +58,20 @@ export default function TransferPlannerPage(): JSX.Element {
 
   return (
     <div className={`planner-page${menu === null ? ' planner-page--menu' : ''}`}>
+      {menu !== null && (
+        <nav className="planner-nav" aria-label="Planner navigation">
+          <button onClick={() => setMenu(null)}>← Main menu</button>
+          {menus.map((item) => (
+            <button
+              key={item.id}
+              aria-current={menu === item.id ? 'page' : undefined}
+              onClick={() => setMenu(item.id)}
+            >
+              {item.title}
+            </button>
+          ))}
+        </nav>
+      )}
       <header className="planner-header">
         <p className="eyebrow">SOUTH KOREA · TRANSFERS</p>
         <h1>Transfer Planner</h1>
@@ -90,23 +116,12 @@ export default function TransferPlannerPage(): JSX.Element {
         </nav>
       ) : (
         <>
-          <nav className="planner-nav" aria-label="Planner navigation">
-            <button onClick={() => setMenu(null)}>← Planner menu</button>
-            {menus.map((item) => (
-              <button
-                key={item.id}
-                aria-current={menu === item.id ? 'page' : undefined}
-                onClick={() => setMenu(item.id)}
-              >
-                {item.title}
-              </button>
-            ))}
-          </nav>
           <section aria-label={title}>
             <div className="planner-section-heading">
               <h2>{title}</h2>
             </div>
 
+            {menu === 'output' && <FinalOutput text={finalText} />}
             {menu === 'workbook' && (
               <>
                 <div className="planner-toolbar">
@@ -119,52 +134,69 @@ export default function TransferPlannerPage(): JSX.Element {
                   >
                     + Add missionary
                   </button>
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      const label = columnName.trim()
-                      if (!label) {
-                        setColumnError('Enter a column name.')
-                        return
-                      }
-                      if (
-                        columns.some((column) => column.label.toLowerCase() === label.toLowerCase())
-                      ) {
-                        setColumnError('A column with that name already exists.')
-                        return
-                      }
-                      const id = crypto.randomUUID()
-                      write('planner-column', id, { id, label })
-                      setColumnName('')
-                      setColumnError('')
-                    }}
-                  >
-                    <input
-                      aria-label="New column name"
-                      placeholder="New column name"
-                      value={columnName}
-                      onChange={(e) => setColumnName(e.target.value)}
-                    />
-                    <button type="submit">+ Add column</button>
-                  </form>
                   <span>{missionaries.length} missionaries</span>
                 </div>
-                {columnError && <p role="alert">{columnError}</p>}
+                <WorkbookFiles planner={planner} />
+                <div className="planner-workbook-tabs" role="tablist" aria-label="Workbook view">
+                  {(['detailed', 'full'] as const).map((view) => (
+                    <button
+                      key={view}
+                      id={`workbook-${view}-tab`}
+                      role="tab"
+                      aria-selected={workbookView === view}
+                      aria-controls="missionary-workbook-panel"
+                      tabIndex={workbookView === view ? 0 : -1}
+                      onClick={() => {
+                        setWorkbookView(view)
+                        localStorage.setItem('transfer-planner:workbook-view', view)
+                      }}
+                      onKeyDown={(e) => {
+                        const next =
+                          e.key === 'Home'
+                            ? 'detailed'
+                            : e.key === 'End'
+                              ? 'full'
+                              : e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+                                ? view === 'detailed'
+                                  ? 'full'
+                                  : 'detailed'
+                                : null
+                        if (!next) return
+                        e.preventDefault()
+                        const tab = document.getElementById(`workbook-${next}-tab`)
+                        tab?.click()
+                        tab?.focus()
+                      }}
+                    >
+                      {view === 'detailed' ? 'Detailed view' : 'Full view'}
+                    </button>
+                  ))}
+                </div>
                 <p className="planner-hint">
-                  Edit any cell directly. Use Tab to move between cells.
+                  Edit any cell directly. Use Tab to move between cells. Use full workbook names for
+                  companions. Use the second companion columns for trios. Default departures:
+                  08:30–19:00, or 06:00–10:00 before training.
                 </p>
                 <div
-                  className="planner-sheet"
+                  className={`planner-sheet planner-sheet--${workbookView}`}
+                  id="missionary-workbook-panel"
                   tabIndex={0}
-                  role="region"
-                  aria-label="Missionary spreadsheet"
+                  role="tabpanel"
+                  aria-labelledby={`workbook-${workbookView}-tab`}
                 >
                   <table>
+                    <colgroup>
+                      <col className="workbook-number-column" />
+                      {columns.map((column) => (
+                        <col key={column.id} className={`workbook-column--${column.id}`} />
+                      ))}
+                      <col className="workbook-actions-column" />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th scope="col">#</th>
                         {columns.map((column) => (
-                          <th scope="col" key={column.id}>
+                          <th scope="col" key={column.id} title={column.label}>
                             {column.label}
                           </th>
                         ))}
@@ -177,16 +209,96 @@ export default function TransferPlannerPage(): JSX.Element {
                           <th scope="row">{index + 1}</th>
                           {columns.map((column) => (
                             <td key={column.id}>
-                              <input
-                                aria-label={`${column.label}, row ${index + 1}`}
-                                value={missionary.cells[column.id] ?? ''}
-                                onChange={(e) =>
-                                  write('missionary', missionary.id, {
-                                    ...missionary,
-                                    cells: { ...missionary.cells, [column.id]: e.target.value }
-                                  })
-                                }
-                              />
+                              {column.id === 'currentArea' || column.id === 'newArea' ? (
+                                <select
+                                  aria-label={`${column.label}, row ${index + 1}`}
+                                  title={missionary.cells[column.id] || 'Select an area'}
+                                  value={missionary.cells[column.id] ?? ''}
+                                  onChange={(e) =>
+                                    write('missionary', missionary.id, {
+                                      ...missionary,
+                                      cells: { ...missionary.cells, [column.id]: e.target.value }
+                                    })
+                                  }
+                                >
+                                  <option value="">Select an area</option>
+                                  {missionary.cells[column.id] &&
+                                    !planner.areas.some(
+                                      (area) => area.name === missionary.cells[column.id]
+                                    ) && (
+                                      <option value={missionary.cells[column.id]} disabled>
+                                        {missionary.cells[column.id]} (choose a valid area)
+                                      </option>
+                                    )}
+                                  {[...new Set(planner.areas.map((area) => area.name))]
+                                    .sort((a, b) => a.localeCompare(b, 'ko'))
+                                    .map((name) => (
+                                      <option key={name} value={name}>
+                                        {name}
+                                      </option>
+                                    ))}
+                                </select>
+                              ) : column.id === 'training' ? (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Training, row ${index + 1}`}
+                                  checked={missionary.cells.training === 'true'}
+                                  onChange={(e) =>
+                                    write('missionary', missionary.id, {
+                                      ...missionary,
+                                      cells: {
+                                        ...missionary.cells,
+                                        training: String(e.target.checked)
+                                      }
+                                    })
+                                  }
+                                />
+                              ) : column.id === 'preferredDepartureRange' ? (
+                                <div className="planner-preferred-range">
+                                  {[
+                                    [
+                                      'preferredDepartureStart',
+                                      'From',
+                                      missionary.cells.training === 'true' ? '06:00' : '08:30'
+                                    ],
+                                    [
+                                      'preferredDepartureEnd',
+                                      'Until',
+                                      missionary.cells.training === 'true'
+                                        ? planner.trainerSettings.arrivalBy
+                                        : '19:00'
+                                    ]
+                                  ].map(([key, label, fallback]) => (
+                                    <label key={key}>
+                                      {label}
+                                      <input
+                                        type="time"
+                                        aria-label={`${label} departure, row ${index + 1}`}
+                                        value={missionary.cells[key] ?? ''}
+                                        onChange={(e) =>
+                                          write('missionary', missionary.id, {
+                                            ...missionary,
+                                            cells: { ...missionary.cells, [key]: e.target.value }
+                                          })
+                                        }
+                                      />
+                                      <small>Default {fallback}</small>
+                                    </label>
+                                  ))}
+                                </div>
+                              ) : (
+                                <input
+                                  aria-label={`${column.label}, row ${index + 1}`}
+                                  title={missionary.cells[column.id] || column.label}
+                                  value={missionary.cells[column.id] ?? ''}
+                                  onChange={(e) =>
+                                    write('missionary', missionary.id, {
+                                      ...missionary,
+                                      cells: { ...missionary.cells, [column.id]: e.target.value }
+                                    })
+                                  }
+                                />
+                              )}
                             </td>
                           ))}
                           <td>
@@ -208,6 +320,71 @@ export default function TransferPlannerPage(): JSX.Element {
                     </p>
                   )}
                 </div>
+                <details className="planner-trainer-settings">
+                  <summary>Trainer settings</summary>
+                  {settingsError && <p role="alert">{settingsError}</p>}
+                  <form
+                    key={JSON.stringify(planner.trainerSettings)}
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const data = new FormData(e.currentTarget)
+                      const arrivalBy = String(data.get('arrivalBy')),
+                        trainingEnds = String(data.get('trainingEnds'))
+                      if (arrivalBy >= trainingEnds) {
+                        setSettingsError('Training must end after the arrival deadline.')
+                        return
+                      }
+                      if (
+                        write('planner-settings', 'trainers', {
+                          id: 'trainers',
+                          arrivalBy,
+                          trainingEnds,
+                          location: String(data.get('location'))
+                        })
+                      )
+                        setSettingsError('')
+                    }}
+                  >
+                    <label>
+                      Training arrival terminal
+                      <select
+                        name="location"
+                        required
+                        defaultValue={planner.trainerSettings.location}
+                      >
+                        {planner.stations.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Arrive by
+                      <input
+                        type="time"
+                        name="arrivalBy"
+                        required
+                        defaultValue={planner.trainerSettings.arrivalBy}
+                      />
+                    </label>
+                    <label>
+                      Training ends
+                      <input
+                        type="time"
+                        name="trainingEnds"
+                        required
+                        defaultValue={planner.trainerSettings.trainingEnds}
+                      />
+                    </label>
+                    <p className="planner-hint">
+                      Travel to the 수지 church building before 10:45. Return to the selected
+                      terminal after training; onward departures start 45 minutes after training
+                      ends.
+                    </p>
+                    <button type="submit">Save trainer settings</button>
+                  </form>
+                </details>
               </>
             )}
 
@@ -408,56 +585,7 @@ export default function TransferPlannerPage(): JSX.Element {
               </>
             )}
 
-            {menu === 'tickets' && (
-              <>
-                <p className="planner-hint">
-                  This workspace reflects your workbook and schedules. Ticket generation will be
-                  added in a future update.
-                </p>
-                <div className="planner-toolbar">
-                  <span>{missionaries.length} missionaries</span>
-                  <span>{schedules.length} services</span>
-                  <span>
-                    {schedules.reduce((total, schedule) => total + schedule.times.length, 0)}{' '}
-                    departure times
-                  </span>
-                  <button disabled>Generate tickets (coming later)</button>
-                </div>
-                {!missionaries.length && (
-                  <p className="planner-empty">
-                    Add missionaries in the workbook to see their ticket placeholders here.
-                  </p>
-                )}
-                <div className="planner-tickets">
-                  {missionaries.map((missionary, index) => (
-                    <article className="planner-ticket" key={missionary.id}>
-                      <p className="eyebrow">TRAVEL PLAN · NOT GENERATED</p>
-                      <h3>
-                        {[missionary.cells.firstName, missionary.cells.lastName]
-                          .filter(Boolean)
-                          .join(' ') || `Missionary ${index + 1}`}
-                      </h3>
-                      <dl>
-                        <dt>Current area</dt>
-                        <dd>{missionary.cells.currentArea || '—'}</dd>
-                        <dt>Current companion</dt>
-                        <dd>{missionary.cells.currentCompanion || '—'}</dd>
-                        <dt>New area</dt>
-                        <dd>{missionary.cells.newArea || '—'}</dd>
-                        <dt>New companion</dt>
-                        <dd>{missionary.cells.newCompanion || '—'}</dd>
-                        <dt>Departure terminal / time</dt>
-                        <dd>Not planned</dd>
-                        <dt>Arrival terminal / time</dt>
-                        <dd>Not planned</dd>
-                        <dt>Companion waiting on arrival</dt>
-                        <dd>Not determined</dd>
-                      </dl>
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
+            {menu === 'tickets' && <TicketGenerator planner={planner} />}
           </section>
         </>
       )}

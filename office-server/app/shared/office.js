@@ -1,3 +1,4 @@
+import { validTicketBatch } from './tickets.js';
 export const defaultMediaFolder = 'C:\\Users\\KoreaSeoulSouthMissi\\OneDrive - Church of Jesus Christ\\Korea Seoul South Mission - 서울 남 선교부 B_Hive\\5 Tech & Social Media Specialist\\Project White Wash Media';
 export const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => typeof v === 'string' && v.length <= 200000;
@@ -40,6 +41,43 @@ export function validValue(kind, v) {
         return true;
     if (!object(v))
         return false;
+    if (kind === 'planner-settings')
+        return (required(v.id) &&
+            required(v.location) &&
+            [v.arrivalBy, v.trainingEnds].every((t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) &&
+            String(v.arrivalBy) < String(v.trainingEnds));
+    if (kind === 'planner-tickets')
+        return validTicketBatch(v);
+    if (kind === 'route-station')
+        return (required(v.id) &&
+            required(v.name) &&
+            ['intercity', 'express', 'train', 'subway'].includes(v.mode) &&
+            text(v.notes) &&
+            (v.inPersonTicket === undefined || typeof v.inPersonTicket === 'boolean') &&
+            (v.sourceId === undefined || required(v.sourceId)) &&
+            (v.sourceUrl === undefined || website(v.sourceUrl)));
+    if (kind === 'route-connection')
+        return (required(v.id) &&
+            (v.name === undefined || required(v.name)) &&
+            required(v.origin) &&
+            required(v.destination) &&
+            v.origin !== v.destination &&
+            ['intercity', 'express', 'train', 'subway', 'walk', 'other'].includes(v.method) &&
+            v.bidirectional === true &&
+            (v.minutes === null ||
+                (typeof v.minutes === 'number' &&
+                    Number.isInteger(v.minutes) &&
+                    v.minutes >= 0 &&
+                    v.minutes <= 10080)) &&
+            text(v.notes));
+    if (kind === 'route-area')
+        return (required(v.id) &&
+            required(v.name) &&
+            text(v.notes) &&
+            Array.isArray(v.stations) &&
+            v.stations.length <= 2000 &&
+            v.stations.every(required) &&
+            new Set(v.stations).size === v.stations.length);
     if (kind === 'planner-column')
         return required(v.id) && required(v.label);
     if (kind === 'missionary')

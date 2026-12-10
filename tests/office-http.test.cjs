@@ -85,7 +85,7 @@ test(
           })
         })
       }
-      const request = (route, body, credential = token) =>
+      const request = (route, body, credential = token, splitAt) =>
         new Promise((resolve, reject) => {
           const req = https.request(
             {
@@ -97,6 +97,7 @@ test(
               headers: { Authorization: `Bearer ${credential}` }
             },
             (res) => {
+              res.setEncoding('utf8')
               let data = ''
               res.on('data', (chunk) => {
                 data += chunk
@@ -105,7 +106,12 @@ test(
             }
           )
           req.on('error', reject)
-          req.end(body ? JSON.stringify(body) : undefined)
+          if (splitAt !== undefined) {
+            const bytes = Buffer.from(JSON.stringify(body))
+            req.write(bytes.subarray(0, splitAt))
+            // Force a Korean UTF-8 character to span separate incoming chunks.
+            setTimeout(() => req.end(bytes.subarray(splitAt)), 75)
+          } else req.end(body ? JSON.stringify(body) : undefined)
         })
       await start()
       assert.equal((await request('/snapshot', undefined, 'wrong')).status, 401)
@@ -152,7 +158,7 @@ test(
             base: 0,
             value: {
               id: 'http',
-              name: 'HTTPS test',
+              name: '충주공용버스터미널',
               category: 'Office',
               description: '',
               url: 'https://example.com'
@@ -160,7 +166,10 @@ test(
           }
         ]
       }
-      assert.equal((await request('/commit', op)).status, 200)
+      const splitAt = Buffer.from(JSON.stringify(op)).indexOf(Buffer.from('충')) + 1
+      const committed = await request('/commit', op, token, splitAt)
+      assert.equal(committed.status, 200)
+      assert.equal(committed.body.records[0].value.name, op.changes[0].value.name)
       let timer
       try {
         await Promise.race([
@@ -172,13 +181,38 @@ test(
       } finally {
         clearTimeout(timer)
       }
+      const ticket = {
+        id: 'current',
+        inputKey: JSON.stringify({ terminals: Array(5000).fill('충주공용버스터미널') }),
+        generatedAt: new Date().toISOString(),
+        bufferMinutes: 30,
+        tickets: []
+      }
+      const ticketOp = {
+        id: 'http-korean-tickets',
+        changes: [
+          { id: 'planner-tickets:current', kind: 'planner-tickets', base: 0, value: ticket }
+        ]
+      }
+      const keySplit = Buffer.from(JSON.stringify(ticketOp)).indexOf(Buffer.from('충')) + 2
+      const ticketSave = await request('/commit', ticketOp, token, keySplit)
+      assert.equal(ticketSave.status, 200)
+      assert.deepEqual(
+        ticketSave.body.records.find((r) => r.kind === 'planner-tickets').value,
+        ticket
+      )
       events.destroy()
       events = undefined
       child.kill()
       await once(child, 'exit')
       child = undefined
       await start()
-      assert.equal((await request('/snapshot')).body.cursor, 1)
+      const reopened = (await request('/snapshot')).body
+      assert.equal(reopened.cursor, 2)
+      assert.equal(
+        reopened.records.find((r) => r.kind === 'planner-tickets').value.inputKey,
+        ticket.inputKey
+      )
       assert.equal((await request('/commit', op)).body.cursor, 1)
       assert.ok(fs.readdirSync(path.join(dir, 'backups')).length > 0)
     } finally {

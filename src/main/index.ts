@@ -12,6 +12,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 
 import { registerOfficeBridge } from './officeBridge'
+import { registerWorkbookFiles } from './workbookFiles'
 
 import { registerContentHandlers } from './contentStore'
 import { registerMediaRepository } from './mediaRepository'
@@ -117,6 +118,7 @@ app.whenReady().then(async () => {
   registerWindowControls()
 
   await registerOfficeBridge()
+  registerWorkbookFiles()
 
   registerContentHandlers()
   registerMediaRepository()

@@ -10,7 +10,8 @@ All implementation work belongs on branch `office-sync`. Office mode is an expli
 | Tree nodes, root/sibling ordering, information tutorials and timeline sectors | localStorage tree-of-wisdom:nodes | SQLite node records and roots:tree |
 | Node type | Derived from children and information | Same derivation |
 | Sidebar/dashboard/menu labels | Source code; no existing content editor | Source code |
-| Transfer planner, vault, support, media repository, scrolls | Placeholder pages, no editable persisted content | Same |
+| Transfer planner, support, media repository, scrolls | Placeholder pages, no editable persisted content | Same |
+| The Web | Editable 3D knowledge graph; edits retained for the app session only, no persisted content | Same |
 | Playground controls | In-memory UI demonstration | Same |
 | Search, tabs, expanded items, scroll, zoom | Local React/UI state | Local React/UI state |
 | Connection mode, address, folder, token | userData/office-settings.json; token encrypted with Windows safeStorage | Local only |

@@ -6,6 +6,10 @@ declare global {
     electron: ElectronAPI
 
     api: {
+      workbook: {
+        exportCsv: (csv: string) => Promise<boolean>
+        importCsv: () => Promise<string | null>
+      }
       repository: {
         collections: () => Promise<
           Record<import('../shared/mediaRepository').MediaKind, string | null>
