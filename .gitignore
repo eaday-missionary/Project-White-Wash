@@ -16,6 +16,30 @@ out
 
 # Local development data
 /local-data/
+/.tmp-asamaru/
+
+# Local public assets
+/src/renderer/public/
 
 #other
 Project notes.txt
+Transfer editor notes.txt
+
+# Office runtime artifacts, data and private configuration
+/out-server/
+/office-server/
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.pem
+*.pfx
+*.key
+office-config*.json
+/backups/
+
+# Local saved Transfer Planner routes
+/data/route-connections.txt
+/data/route-planner-connections.json

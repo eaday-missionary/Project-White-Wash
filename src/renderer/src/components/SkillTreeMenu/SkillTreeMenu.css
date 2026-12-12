@@ -243,7 +243,7 @@
   min-height: 0;
   border: 0;
   border-radius: 0;
-  background: #0b1423;
+  background: var(--background);
 }
 
 .skill-tree-menu__topbar {
@@ -496,7 +496,7 @@
 }
 
 .tree-items [data-search-match] {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--focus);
   outline-offset: -1px;
   background: var(--surface-hover);
 }

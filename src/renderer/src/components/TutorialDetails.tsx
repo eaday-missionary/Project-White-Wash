@@ -1,3 +1,4 @@
+import { SharedImage, SharedVideo } from './SharedMedia'
 import type { JSX, ReactNode } from 'react'
 import type { Tutorial } from '../types/resources'
 import { imageSource, videoSource } from '../utils/resources'
@@ -23,7 +24,7 @@ export default function TutorialDetails({
           </p>
 
           {(tutorial.imageFiles ?? []).map((file) => (
-            <img key={file} className="tutorial-image" src={imageSource(file)} alt={file} />
+            <SharedImage key={file} className="tutorial-image" src={imageSource(file)} alt={file} />
           ))}
 
           <h3>Step-by-step instructions</h3>
@@ -49,7 +50,7 @@ export default function TutorialDetails({
                   </a>
                 ))}
                 {(step.videoFiles ?? []).map((file, i) => (
-                  <video
+                  <SharedVideo
                     key={`${file}-${i}`}
                     className="tutorial-video"
                     controls
@@ -58,7 +59,12 @@ export default function TutorialDetails({
                   />
                 ))}
                 {(step.imageFiles ?? []).map((file) => (
-                  <img key={file} className="tutorial-image" src={imageSource(file)} alt={file} />
+                  <SharedImage
+                    key={file}
+                    className="tutorial-image"
+                    src={imageSource(file)}
+                    alt={file}
+                  />
                 ))}
               </div>
             </details>
@@ -68,7 +74,7 @@ export default function TutorialDetails({
             <section className="tutorial-video-section">
               <h3>Training Video</h3>
 
-              <video
+              <SharedVideo
                 key={tutorial.videoFile}
                 className="tutorial-video"
                 controls
@@ -76,7 +82,7 @@ export default function TutorialDetails({
                 src={videoSource(tutorial.videoFile)}
               >
                 Your system cannot play this video.
-              </video>
+              </SharedVideo>
             </section>
           )}
         </div>

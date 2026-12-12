@@ -5,6 +5,49 @@ import { electronAPI } from '@electron-toolkit/preload'
 // Custom APIs for renderer
 
 const api = {
+  workbook: {
+    exportCsv: (csv: string): Promise<boolean> => ipcRenderer.invoke('workbook:export', csv),
+    importCsv: (): Promise<string | null> => ipcRenderer.invoke('workbook:import')
+  },
+  repository: {
+    collections: () => ipcRenderer.invoke('repository:collections'),
+    rename: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry: import('../shared/mediaRepository').MediaEntry | undefined,
+      name: string
+    ) => ipcRenderer.invoke('repository:rename', location, entry, name),
+    delete: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry?: import('../shared/mediaRepository').MediaEntry
+    ) => ipcRenderer.invoke('repository:delete', location, entry),
+    reveal: (
+      location: import('../shared/mediaRepository').MediaLocation,
+      entry?: import('../shared/mediaRepository').MediaEntry
+    ) => ipcRenderer.invoke('repository:reveal', location, entry),
+    list: (location: import('../shared/mediaRepository').MediaLocation) =>
+      ipcRenderer.invoke('repository:list', location),
+    createFolder: (location: import('../shared/mediaRepository').MediaLocation, name: string) =>
+      ipcRenderer.invoke('repository:create-folder', location, name),
+    import: (location: import('../shared/mediaRepository').MediaLocation) =>
+      ipcRenderer.invoke('repository:import', location)
+  },
+  office: {
+    routeCache: (action: 'load' | 'save', data?: unknown) =>
+      ipcRenderer.invoke('office:route-cache', action, data),
+    transport: (route: 'status' | 'stations' | 'search', body?: unknown) =>
+      ipcRenderer.invoke('office:request', `/transport/${route}`, body),
+    settings: () => ipcRenderer.invoke('office:settings'),
+    configure: (value: unknown) => ipcRenderer.invoke('office:configure', value),
+    folder: () => ipcRenderer.invoke('office:folder'),
+    request: (route: string, body?: unknown) => ipcRenderer.invoke('office:request', route, body),
+    export: (data: unknown) => ipcRenderer.invoke('office:export', data),
+    onChanged: (callback: () => void) => {
+      ipcRenderer.on('office:changed', callback)
+      return () => {
+        ipcRenderer.removeListener('office:changed', callback)
+      }
+    }
+  },
   windowControls: {
     minimize: (): void => {
       ipcRenderer.send('window:minimize')
@@ -35,6 +78,9 @@ const api = {
     }
   },
   content: {
+    mediaCheck: (kind: string, filename: string) =>
+      ipcRenderer.invoke('content:media-check', kind, filename),
+    migrateMedia: (data: unknown) => ipcRenderer.invoke('content:migrate-media', data),
     importVideo: (): Promise<string | null> => ipcRenderer.invoke('content:import-video'),
     importImage: (): Promise<string | null> => ipcRenderer.invoke('content:import-image'),
     load: (): Promise<unknown> => {

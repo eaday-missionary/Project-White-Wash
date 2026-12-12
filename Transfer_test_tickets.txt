@@ -1,0 +1,1353 @@
+Testing:
+
+---경기---
+------------------------- 수지 Tech E -------------------------
+Elder August Talbot
+
+화이팅!!!
+
+---------------
+Elder Woestman
+
+화이팅!!!
+
+---------------
+------------------------- 수지 E -------------------------
+Elder Hyomin Lee
+
+Travel to 성남종합버스터미널 with Elder Coder.
+
+Departure Location: 성남종합버스터미널
+Departure Time: 09:30
+
+Arrival Time: 12:14
+Arrival Location: 전주고속버스터미널
+
+WARNING You need to travel to 전주시외버스공용터미널 for your second leg of travel.
+
+Second leg of travel:
+
+WARNING - You must purchase the 전주시외버스공용터미널 ticket in person. 
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: 12:47
+
+Arrival Time: 13:48
+Arrival Location: 남원공용버스터미널
+
+Notes: Your companion Elder Rocque will be waiting for you.
+
+---------------
+Elder Coder
+
+Drop off Elder Hyomin Lee at 성남종합버스터미널. Wait at 성남종합버스터미널 until your new companion, Elder Colver, arrives there at 09:33.
+
+---------------
+------------------------- 수지 S -------------------------
+Sister Overmyer
+
+Travel to 성남종합버스터미널 with Sister Holland. Wait at 성남종합버스터미널 until your new companion, Sister Davis, arrives there at 12:11.
+
+---------------
+Sister Holland
+
+Travel to 성남종합버스터미널 with Sister Overmyer. 
+
+Then travel to the 수지 church building where your new companion, a trainee, will be waiting for you.
+
+---------------
+------------------------- 신갈 S -------------------------
+Sister van der Put
+
+Travel to 성남종합버스터미널 with Sister Tria Clark.
+
+Then travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+Sister Tria Clark
+
+Travel to 성남종합버스터미널 with Sister van der Put.
+
+Departure Location: 성남종합버스터미널
+Departure Time: 08:35
+
+Arrival Time: 09:42
+Arrival Location: 천안시외버스터미널
+
+Elder Nivera is on your bus to 천안.
+
+Second leg of travel:
+
+WARNING - You must purchase the 천안시외버스터미널 ticket in person. 
+
+Departure Location: 천안시외버스터미널
+Departure Time: 10:20
+
+Arrival Time: 10:59
+Arrival Location: 평택시외버스터미널
+
+Notes: Upon arrival, your new companion Sister Hanah Park will be waiting for you.
+
+---------------
+------------------------- 신갈 E -------------------------
+Elder Nivera
+
+Travel to 성남종합버스터미널 with Elder Richeson.
+
+Departure Location: 성남종합버스터미널
+Departure Time: 08:35
+
+Arrival Time: 09:42
+Arrival Location: 천안시외버스터미널
+
+Sister Tria Clark is on your bus to 천안.
+
+Notes: Upon arrival, your companion Elder Heal will be waiting for you.
+
+
+---------------
+Elder Richeson
+
+Just be chilling
+
+---------------
+Elder William Carlson
+
+Just be chilling
+
+---------------
+------------------------- 신갈 E -------------------------
+Elder Pugmire
+
+Wait at 기흥역 until your new companion, Elder Farr.
+He will arrive at TBD.
+
+---------------
+------------------------- 신갈 E2 E -------------------------
+Elder Squires
+
+화이팅!!!
+
+---------------
+Elder Weeks
+
+화이팅!!!
+
+---------------
+------------------------- 이천 S -------------------------
+Sister Davis
+
+Travel to 이천종합터미널 with Sister Portuguez.
+
+Departure Location: 이천종합터미널
+Departure Time: 11:20
+
+Arrival Time: 12:11
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, your companion Sister Overmyer will be waiting for you.
+
+
+---------------
+Sister Portuguez
+
+Drop off Sister Davis at 이천종합터미널. Your new companion, Sister Akester, will be waiting.
+
+---------------
+------------------------- 이천 E -------------------------
+Elder McClung
+
+Drop off Elder Owens at 이천종합터미널. Wait at 이천종합터미널 until your new companion, Elder Smedley, arrives there at 09:30.
+
+---------------
+Elder Owens
+
+Travel to 이천종합터미널 with Elder McClung.
+
+Departure Location: 이천종합터미널
+Departure Time: 07:40
+
+Arrival Time: 09:18
+Arrival Location: 대전복합터미널
+
+Second leg of travel:
+
+Departure Location: 대전복합터미널
+Departure Time: 09:45
+
+Arrival Time: 10:59
+Arrival Location: 공주종합버스터미널
+
+Notes: Your companion Elder Benjamin Johnson will be waiting for you.
+
+---------------
+------------------------- 분당 E -------------------------
+Elder Chase Johnson
+
+Drop off Elder Farr at 야탑역 then walk to 성남종합버스터미널 and wait until your new companion, Elder Chappell, arrives there at 12:25.
+
+---------------
+Elder Farr
+
+WARNING - You must purchase the 야탑역 ticket in person
+
+Travel to 야탑역 with Elder Chase Johnson.
+
+Departure Location: 야탑역
+Departure Time: TBD
+
+Arrival Time: TBD
+Arrival Location: 기흥역
+
+Notes: Upon arrival, your companion Elder Pugmire will be waiting for you.
+
+
+---------------
+------------------------- 분당 S -------------------------
+Sister Maples
+
+화이팅!!!
+
+---------------
+Sister Rindlisbacher
+
+화이팅!!!
+
+---------------
+------------------------- 분당 S -------------------------
+
+Sister Jaemi Smith
+
+Drop off Sister Moore at 성남종합버스터미널. 
+
+Then travel to the 수지 church building where your new companion, a trainee, will be waiting for you.
+
+
+---------------
+Sister Moore
+
+WARNING - You must purchase the 전주시외버스공용터미널 ticket in person
+
+Travel to 성남종합버스터미널 with Sister Jaemi Smith.
+
+Departure Location: 성남종합버스터미널
+Departure Time: 10:50
+
+Arrival Time: 13:34
+Arrival Location: 전주고속버스터미널
+
+WARNING You need to travel to 전주시외버스공용터미널 for your second leg of travel.
+
+Second leg of travel:
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: TBD (buy your ticket at the terminal)
+
+Arrival Time: TBD
+Arrival Location: 정읍고속버스터미널
+
+Notes: Upon arrival, your new companion Sister Necosia will be waiting for you.
+Notes: “Elder Keate is on your bus from 성남. Meet at 전주고속; then go to 전주시외 together.”
+
+---------------
+
+
+---청주---
+------------------------- 제천 S -------------------------
+Sister Ashton
+
+Travel to 제천버스터미널 with Sister Hatfield.
+
+Departure Location: 제천버스터미널
+Departure Time: 08:00
+
+Arrival Time: 09:42
+Arrival Location: 성남종합버스터미널
+
+Elder Keate is on your bus to 성남.
+
+Second leg of travel:
+
+Departure Location: 성남종합버스터미널
+Departure Time: 10:35
+
+Arrival Time: 13:01
+Arrival Location: 군산시외버스터미널
+
+Notes: Your companion Sister Sangbin Park will be waiting for you.
+
+---------------
+Sister Hatfield
+
+Drop off Sister Ashton at 제천버스터미널. Wait at 제천버스터미널 until your new companion, Sister Harding, arrives there at 09:46.
+
+---------------
+------------------------- 제천 E -------------------------
+Elder Nielson
+
+Drop off Elder Keate at 제천버스터미널. Your new companion, Elder Ulm, will be waiting.
+
+---------------
+Elder Keate
+
+Travel to 제천버스터미널 with Elder Nielson & Elder Ulm.
+
+Departure Location: 제천버스터미널
+Departure Time: 08:00
+
+Arrival Time: 09:42
+Arrival Location: 성남종합버스터미널
+
+Sister Ashton is on your bus to 성남.
+
+Second leg of travel:
+
+Departure Location: 성남종합버스터미널
+Departure Time: 10:50
+
+Arrival Time: 13:34
+Arrival Location: 전주고속버스터미널
+
+“WARNING You need to travel to 전주시외버스공용터미널 for your third leg of travel.”
+
+Third leg of travel
+
+Departure Location: 전주시외버스공용터미널.
+Departure Time: TBD (buy your ticket at the terminal)
+
+Arrival Time: TBD
+Arrival Location: 정읍고속버스터미널
+
+Notes: “Sister Moore is on your bus from 성남. Meet at 전주고속; then go to 전주시외 together.”
+
+---------------
+Elder Ulm
+
+Drop off Elder Keate at 제천버스터미널. Your new companion, Elder Nielson, will be waiting.
+
+---------------
+------------------------- 천안 E -------------------------
+Elder Bae
+
+Travel to 천안시외버스터미널 with Elder Knight and Elder Heal. After Elder Knight's bus leaves at 08:20, wait at 천안시외버스터미널 until your bus departs.
+
+Sister Wi arrives at 08:24 and will wait with you until her 09:00 bus.
+
+WARNING - You must purchase the 천안시외버스터미널 ticket in person. 
+
+Departure Location: 천안시외버스터미널
+Departure Time: 09:00
+
+Arrival Time: 09:32
+Arrival Location: 아산시외버스터미널
+
+Notes: Upon arrival, wait for your new companion Elder Dastrup, who will arrive at 09:47.
+---------------
+------------------------- 천안 S -------------------------
+Sister Parrott 
+
+Your new companion, Sister Togia'i, will arrive at 천안시외버스터미널 at 11:12. 
+
+---------------
+Sister Hall
+
+Your new companion, Sister Kemp, will arrive at 천안시외버스터미널 at 09:51.
+
+---------------
+------------------------- 천안 E -------------------------
+Elder Knight
+
+Travel to 천안시외버스터미널 with Elder Heal and Elder Bae.
+
+WARNING - You must purchase the 천안시외버스터미널 ticket in person. 
+
+Departure Location: 천안시외버스터미널
+Departure Time: 08:20
+
+Arrival Time: 08:59
+Arrival Location: 평택시외버스터미널
+
+Notes: Upon arrival, your new companion Elder Leishman will be waiting for you.
+
+---------------
+
+---------------
+Elder Heal
+
+Travel to 천안시외버스터미널 with Elder Knight and Elder Bae.
+
+After Elder Knight's bus leaves at 08:20 and Elder Bae's bus leaves at 09:00, wait at 천안시외버스터미널 until your new companion, Elder Nivera, arrives there at 09:42.
+
+Sister Wi arrives at 08:24 and will wait with you and Elder Bae until her 09:00 bus.
+
+---------------
+------------------------- 상당 S -------------------------
+Sister Cheung
+
+Travel to 청주시외버스터미널 with Sister Harding and Sister Fu. After their buses leave at 07:30 and 08:40, wait at 청주시외버스터미널 until your new companion, Sister Serencio, arrives there at 10:41. 
+
+---------------
+------------------------- 상당 S -------------------------
+Sister Harding
+
+Travel to 청주시외버스터미널 with Sister Fu and Sister Cheung.
+
+Departure Location: 청주시외버스터미널
+Departure Time: 07:30
+
+Arrival Time: 09:46
+Arrival Location: 제천버스터미널
+
+Notes: Upon arrival, your new companion Sister Hatfield will be waiting for you.
+
+---------------
+Sister Fu
+
+Travel to 청주시외버스터미널 with Sister Harding and Sister Cheung. After Sister Harding's bus leaves at 07:30, wait at 청주시외버스터미널 until your bus departs.
+
+Departure Location: 청주시외버스터미널
+Departure Time: 08:40
+
+Arrival Time: 10:32
+Arrival Location: 성남종합버스터미널
+
+Then travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+
+
+------------------------- 상당 E -------------------------
+Elder Limburg
+
+Drop off Elder Smedley at 청주시외버스터미널. Wait at 청주시외버스터미널 until your new companion, Elder Galligao, arrives there at 13:03.
+
+---------------
+Elder Smedley
+
+Travel to 청주시외버스터미널 with Elder Limburg.
+
+Departure Location: 청주시외버스터미널
+Departure Time: 08:20
+
+Arrival Time: 09:30
+Arrival Location: 이천종합터미널
+
+Notes: Upon arrival, your companion Elder McClung will be waiting for you.
+
+
+---------------
+------------------------- 흥덕 E -------------------------
+Elder Dastrup
+
+Travel to 청주시외버스터미널 with Elder Domingo.
+
+Departure Location: 청주시외버스터미널
+Departure Time: 08:25
+
+Arrival Time: 09:47
+Arrival Location: 아산시외버스터미널
+
+Notes: Upon arrival, your companion Elder Bae will be waiting for you.
+
+
+---------------
+Elder Domingo
+
+Drop off Elder Dastrup at 청주시외버스터미널. Wait at 청주시외버스터미널 until your new companion, Elder Pratt, arrives there at 10:28.
+
+---------------
+------------------------- 충주 E -------------------------
+Elder Fenton
+
+화이팅!!!
+
+---------------
+Elder Spendlove
+
+화이팅!!!
+
+---------------
+------------------------- 충주 S -------------------------
+Sister Knudsen
+
+화이팅!!!
+
+---------------
+Sister Vi
+
+화이팅!!!
+
+---------------
+------------------------- 온양 S -------------------------
+Sister George
+
+Drop off Sister Larson at 아산시외버스터미널. Then wait at 아산시외버스터미널 until your new companion, Sister Boyd, arrives there at 14:07.
+
+---------------
+
+
+---------------
+Sister Larson
+
+Travel to 아산시외버스터미널 with Sister George.
+
+Departure Location: 아산시외버스터미널
+Departure Time: 08:45
+
+Arrival Time: 09:51
+Arrival Location: 대전복합터미널
+
+Second leg of travel:
+
+Departure Location: 대전복합터미널
+Departure Time: 10:00
+
+Arrival Time: 11:22
+Arrival Location: 전주고속버스터미널
+
+Elder Faux joins your 10:00 bus at 대전복합터미널.
+
+Notes: Your new companion Sister Merkley will be waiting for you.
+
+---------------
+
+
+---전주---
+------------------------- 덕진 S -------------------------
+Sister Arnold
+
+Travel to 전주고속버스터미널 with Sister Brinton and Sister Merkley. Wait with Sister Merkley at 전주고속버스터미널 until Sister Larson arrives at 11:22.
+
+화이팅!!!
+
+---------------
+Sister Brinton
+
+Travel to 전주고속버스터미널 with Sister Arnold and Sister Merkley. Wait with Sister Merkley at 전주고속버스터미널 until Sister Larson arrives at 11:22.
+
+화이팅!!!
+
+---------------
+------------------------- 덕진 E -------------------------
+Elder Ratsachak
+
+화이팅!!!
+
+---------------
+Elder Beck
+
+화이팅!!!
+
+---------------
+------------------------- 덕진 S -------------------------
+Sister Merkley
+
+Travel to 전주고속버스터미널 with Sister Arnold and Sister Brinton. Wait at 전주고속버스터미널 until your new companion, Sister Larson, arrives there at 11:22.
+
+---------------
+
+------------------------- 익산 S -------------------------
+Sister Stromberg
+
+Travel to 세종 the day before with Sister Bowen and arrive at the 세종 S apartment by Thursday night.
+
+Travel to 세종고속시외버스터미널 with Sister Bowen, Sister Fosburg and Sister Serencio.
+WARNING - You must purchase the  세종고속시외버스터미널 ticket in person. 
+
+Departure Location: 세종고속시외버스터미널
+Departure Time: 08:27
+
+Arrival Time: 09:13
+Arrival Location: 대전복합터미널
+
+Sister Wright is waiting at 대전복합터미널 and Sister Roessner arrives at 10:42. Wait with them until your 11:40 bus.
+
+Second leg of travel:
+
+Departure Location: 대전복합터미널
+Departure Time: 11:40
+
+Arrival Time: 13:47
+Arrival Location: 수원버스터미널
+
+Notes: Upon arrival, your new companion Sister Eden Smith will be waiting for you.
+
+---------------
+
+Sister Bowen
+
+Travel to 세종 the day before with Sister Stromberg and arrive at the 세종 S apartment by Thursday night.
+
+Travel to 세종고속시외버스터미널 with Sister Stromberg, Sister Fosburg and Sister Serencio.
+
+Departure Location: 세종고속시외버스터미널
+Departure Time: 06:50
+
+Arrival Time: 09:21
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+
+------------------------- 익산 E -------------------------
+Elder Pulsipher
+
+Drop off Elder Delos Santos at 익산시외버스터미널. Wait at 익산시외버스터미널 until your new companion, Elder Koo, arrives there at 11:41.
+
+---------------
+Elder Delos Santos
+
+Travel to 익산시외버스터미널 with Elder Pulsipher.
+
+Departure Location: 익산시외버스터미널
+Departure Time: 08:00
+
+Arrival Time: 09:12
+Arrival Location: 유성시외버스정류소
+
+Second leg of travel:
+
+Departure Location: 유성시외버스정류소
+Departure Time: 10:20
+
+Arrival Time: 11:22
+Arrival Location: 논산버스터미널
+
+Notes: Upon arrival, your new companion Elder Grawrock will be waiting for you.
+
+---------------
+------------------------- 정읍 S -------------------------
+Sister Necosia
+
+Travel to 정읍시외버스터미널 with Sister Boyd. After her bus leaves at 07:20, go to 정읍고속버스터미널 and wait there until your new companion, Sister Moore, arrives at TBD.
+
+---------------
+Sister Boyd
+
+Travel to 정읍시외버스터미널 with Sister Necosia.
+
+WARNING - You must purchase the 정읍시외버스터미널 ticket in person. 
+
+Departure Location: 정읍시외버스터미널
+Departure Time: 07:20
+
+Arrival Time: 08:25
+Arrival Location: 전주시외버스공용터미널
+
+Elder Matildo is waiting at 전주시외버스공용터미널. Wait with him until your 11:10 bus.
+
+Second leg of travel:
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: 11:10
+
+Arrival Time: 12:56
+Arrival Location: 천안시외버스터미널
+
+Third leg of travel:
+
+WARNING - You must purchase the 천안시외버스터미널 ticket in person.
+
+Departure Location: 천안시외버스터미널
+Departure Time: 13:30
+
+Arrival Time: 14:07
+Arrival Location: 아산시외버스터미널
+
+
+Notes: Upon arrival, your new companion Sister George will be waiting for you.
+
+---------------
+------------------------- 정읍 E -------------------------
+Elder Jinha Park
+
+Drop off Elder Logan Lee at 정읍시외버스터미널. Wait at 정읍시외버스터미널 until your new companion, Elder Keate, arrives there at TBD Sister Moore will arrive with him.
+---------------
+Elder Logan Lee
+
+Travel to 정읍시외버스터미널 with Elder Jinha Park then travel to 전주시외버스공용터미널.
+
+WARNING - You must purchase the 정읍시외버스터미널 ticket in person. 
+
+Departure Location: 정읍시외버스터미널
+Departure Time: 06:50
+
+Arrival Time: 07:55
+Arrival Location: 전주시외버스공용터미널
+
+Second leg of travel:
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: 08:05
+
+Arrival Time: 09:25
+Arrival Location: 세종고속시외버스터미널
+
+Notes: Upon arrival, your new companion Elder Curtis will be waiting for you.
+
+---------------
+------------------------- 남원 E -------------------------
+Elder Rocque
+
+Drop off Elder Chappell at 남원공용버스터미널. Wait at 남원공용버스터미널 until your new companion, Elder Hyomin Lee, arrives there at 13:48.
+
+---------------
+Elder Chappell
+
+Travel to 남원공용버스터미널 with Elder Rocque.
+
+WARNING - You must purchase the 남원공용버스터미널 ticket in person.
+
+Departure Location: 남원공용버스터미널
+Departure Time: 07:50
+
+Arrival Time: 08:53
+Arrival Location: 전주시외버스공용터미널
+
+WARNING You need to travel to 전주고속버스터미널 for your second leg of travel.
+
+Second leg of travel:
+
+Departure Location: 전주고속버스터미널
+Departure Time: 09:30
+
+Arrival Time: 12:25
+Arrival Location: 성남종합버스터미널
+
+Notes: Your companion Elder Chase Johnson will be waiting for you.
+
+---------------
+------------------------- 군산 E -------------------------
+Elder Day
+
+Travel to 군산시외버스터미널 with Elder Jett Clark.
+
+Departure Location: 군산시외버스터미널
+Departure Time: 10:40
+
+Arrival Time: 13:22
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, your companions Elder Woestman & Elder Auguste Talbot will be waiting for you (at the 수지 building probably)
+
+---------------
+
+
+
+---------------
+Elder Jett Clark
+
+Drop off Elder Day at 군산시외버스터미널. Your new companion, Elder Wooters, will be waiting.
+
+Sister Sangbin Park will wait with you at 군산시외버스터미널 until Elder Day's bus leaves at 10:40.
+
+---------------
+------------------------- 군산 S -------------------------
+Sister Togia'i
+
+Travel to 군산시외버스터미널 with Sister Sangbin Park.
+
+Departure Location: 군산시외버스터미널
+Departure Time: 08:50
+
+Arrival Time: 11:12
+Arrival Location: 천안시외버스터미널
+
+Notes: Upon arrival, your companion Sister Parrott will be waiting for you.
+
+
+---------------
+Sister Sangbin Park
+
+Drop off Sister Togia'i at 군산시외버스터미널. Elder Wooters arrives at 09:08, and Elder Jett Clark and Elder Day will be there too. Wait with them at 군산시외버스터미널 until Elder Day's bus leaves at 10:40. 
+
+Then keep waiting at 군산시외버스터미널 until your new companion, Sister Ashton, arrives there at 13:01.
+
+---------------
+------------------------- 김제 E -------------------------
+Elder Krantz
+
+WARNING - You must purchase the 김제역 ticket in person
+
+Travel to 김제역 with Elder Sasagi.
+
+Departure Location: 김제역
+Departure Time: TBD
+
+Arrival Time: TBD
+Arrival Location: 서대전역
+
+If you can, choose a train that arrives after 11:15.
+
+Notes: Upon arrival, your companion Elder Wood will be waiting for you.
+
+
+---------------
+Elder Sasagi
+
+Drop off Elder Krantz at 김제역. Then travel to 김제종합버스터미널 Wait until your new companion, Elder Faux, arrives there at TBD.
+
+---------------
+------------------------- 완산 E -------------------------
+Elder Matildo
+
+Drop off Elder Wooters at 전주시외버스공용터미널. Wait at 전주시외버스공용터미널 until your new companion, Elder Lewis, arrives there at 13:00.
+
+Sister Boyd arrives at 08:25 and will wait with you at 전주시외버스공용터미널 until her 11:10 bus.
+
+---------------
+Elder Wooters
+
+Travel to 전주시외버스공용터미널 with Elder Matildo.
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: 08:15
+
+Arrival Time: 09:08
+Arrival Location: 군산시외버스터미널
+
+Notes: Upon arrival, your new companion Elder Jett Clark will be waiting for you.
+
+
+---------------
+
+
+---수원---
+------------------------- 신풍 S -------------------------
+Sister Akester
+
+WARNING - You must leave the 신풍 apartment early enough to arrive at 수원버스터미널 by 07:10.
+
+Travel to 수원버스터미널 with Sister Willardson and Sister Jang.
+
+Departure Location: 수원버스터미널
+Departure Time: 10:30
+
+Arrival Time: 12:00
+Arrival Location: 이천종합터미널
+
+Notes: Sister Portuguez will be waiting for you 
+
+---------------
+
+------------------------- 신풍 E -------------------------
+Elder Bingham
+
+화이팅!!!
+
+---------------
+Elder May
+
+화이팅!!!
+
+---------------
+------------------------- 신풍 S -------------------------
+Sister Willardson
+
+WARNING - You must leave the 신풍 apartment early enough to arrive at 수원버스터미널 by 07:10.
+
+WARNING - You must purchase the 매교역 ticket in person
+
+Travel to 수원버스터미널 with Sister Akester and Sister Jang. After dropping off Sister Akester at 07:10, travel to 매교역.
+
+Departure Location: 매교역
+Departure Time: TBD
+
+Arrival Time: ~10:00
+Arrival Location: 죽전역
+
+Notes: Upon arrival travel to the 수지 church building where your new companion, a trainee, will be waiting for you.
+
+---------------
+
+Sister Jang
+
+WARNING - You must leave the 신풍 apartment early enough to arrive at 수원버스터미널 by 07:10.
+
+Travel to 수원버스터미널 with Sister Akester and Sister Willardson. After Sister Akester's bus leaves, wait at 수원버스터미널 until your bus departs.
+
+Sister Eden Smith will wait with you at 수원버스터미널 until your bus leaves at 10:00.
+
+Departure Location: 수원버스터미널
+Departure Time: 10:00
+
+Arrival Time: 11:44
+Arrival Location: 공주종합버스터미널
+
+Second leg of travel:
+
+WARNING - You must purchase the 공주종합버스터미널 ticket in person. 
+
+Departure Location: 공주종합버스터미널
+Departure Time: 12:05
+
+Arrival Time: 12:51
+Arrival Location: 논산버스터미널
+
+Notes: Upon arrival in 공주, your new companion Sister Sorensen will be waiting for you. Travel to 논산 together.
+
+---------------
+
+------------------------- 오산 E -------------------------
+Elder Baxter
+
+화이팅!!! Invite all those friends that came to church to be baptized ㅋㅋ
+
+---------------
+Elder Shearer
+
+화이팅!!! Invite all those friends that came to church to be baptized ㅋㅋ
+
+---------------
+------------------------- 험프리즈 E -------------------------
+Elder Christensen
+
+화이팅!!!
+
+---------------
+Elder Ko
+
+화이팅!!!
+
+---------------
+------------------------- 험프리즈 S -------------------------
+Sister Hanah Park
+
+Drop off Sister Wi at 평택시외버스터미널. Wait at 평택시외버스터미널 until your new companion, Sister Tria Clark, arrives there at 10:59.
+
+---------------
+Sister Wi
+
+Travel to 평택시외버스터미널 with Sister Hanah Park.
+
+WARNING - You must purchase the 평택시외버스터미널 ticket in person.
+
+Departure Location: 평택시외버스터미널
+Departure Time: 07:50
+
+Arrival Time: 08:24
+Arrival Location: 천안시외버스터미널
+
+Elder Bae and Elder Heal are at 천안시외버스터미널. Wait with them until your 09:00 bus.
+
+Second leg of travel:
+
+Departure Location: 천안시외버스터미널
+Departure Time: 09:00
+
+Arrival Time: 10:47
+Arrival Location: 서산공용버스터미널
+
+Notes: Your companion Sister Perez will be waiting for you.
+
+---------------
+------------------------- 평택 S -------------------------
+Sister Dussalt
+
+WARNING - You must purchase the 매교역 ticket in person
+
+Travel to 매교역 with Sister Rachel Lee and meet Sister Willardson there.
+
+Departure Location: TBD
+Departure Time: TBD
+
+Arrival Location: 매교역
+
+Then ride with Sister Willardson to 죽전역.
+
+Departure Location: 매교역
+Departure Time: TBD (buy your ticket at the station)
+
+Arrival Time: ~10:00
+Arrival Location: 죽전역
+
+Notes: Upon arrival, travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+Sister Rachel Lee
+
+WARNING - You must purchase the 매교역 ticket in person
+
+Travel to 매교역 with Sister Dussalt and meet Sister Willardson there.
+
+Departure Location: TBD
+Departure Time: TBD
+
+Arrival Location: 매교역
+
+Then ride with Sister Willardson to 죽전역.
+
+Departure Location: 매교역
+Departure Time: TBD (buy your ticket at the station)
+
+Arrival Time: ~10:00
+Arrival Location: 죽전역
+
+Notes: Upon arrival, travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+------------------------- 평택 E -------------------------
+Elder Leishman
+
+Drop off Elder Pratt at 평택시외버스터미널. Your new companion, Elder Knight, will be waiting.
+
+---------------
+Elder Pratt
+
+Travel to 평택시외버스터미널 with Elder Leishman.
+
+Departure Location: 평택시외버스터미널
+Departure Time: 09:25
+
+Arrival Time: 10:28
+Arrival Location: 청주시외버스터미널
+
+Notes: Upon arrival, your companion Elder Domingo will be waiting for you.
+
+
+---------------
+------------------------- 곡반정 E -------------------------
+Elder Salo
+
+화이팅!!!
+
+---------------
+Elder Evans
+
+화이팅!!!
+
+---------------
+------------------------- 곡반정 S -------------------------
+Sister Eden Smith
+
+Drop off Sister Vang at 수원버스터미널. Wait at 수원버스터미널 with Sister Jang until her bus leaves at 10:00. 
+
+Then keep waiting at 수원버스터미널 until your new companion, Sister Stromberg, arrives there at 13:47.
+---------------
+Sister Vang
+
+Travel to 수원버스터미널 with Sister Eden Smith.
+
+Departure Location: 수원버스터미널
+Departure Time: 07:00
+
+Arrival Time: 08:50
+Arrival Location: 대전복합터미널
+
+Notes: Upon arrival, your companion Sister Anderson will be waiting for you.
+
+
+---------------
+
+
+---대전---
+------------------------- 대전2 S -------------------------
+Sister Wright
+
+Your new companion, Sister Roessner, will arrive at 대전복합터미널 at 10:42. Sister Stromberg will wait with you until her 11:40 bus.
+
+---------------
+Sister Anderson
+
+Your new companion, Sister Vang, will arrive at 대전복합터미널  at 08:50.
+
+---------------
+------------------------- 대전1 E -------------------------
+Elder Astle
+
+화이팅!!!
+
+---------------
+Elder Moser
+
+화이팅!!!
+
+---------------
+------------------------- 대전1 S -------------------------
+Sister Kemp
+
+Travel to 유성시외버스정류소 with Sister Kim and Sister Richardson. After their bus leaves at 07:30, wait at 유성시외버스정류소 until your bus departs.
+
+Departure Location: 유성시외버스정류소
+Departure Time: 08:50
+
+Arrival Time: 09:51
+Arrival Location: 천안시외버스터미널
+
+Notes: Upon arrival, your new companion Sister Hall will be waiting for you.
+
+---------------
+
+
+Sister Kim
+
+
+Travel to 유성시외버스정류소 with Sister Kemp and Sister Richardson.
+
+Departure Location: 유성시외버스정류소
+Departure Time: 07:30
+
+Arrival Time: 09:48
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival travel to 수지 church building where your new companion, a trainee, will be waiting for you.
+
+
+---------------
+------------------------- 대전2 E -------------------------
+Elder Wood
+
+Drop off Elder Koo at 유성복합터미널. Then travel to 서대전역 (you can take a bus) and wait there until your new companion, Elder Krantz, arrives at TBD.
+
+
+---------------
+Elder Koo
+
+Travel to 유성복합터미널 with Elder Wood.
+
+WARNING - You must purchase the 유성복합터미널 ticket in person. 
+
+Departure Location: 유성복합터미널
+Departure Time: 10:35
+
+Arrival Time: 11:41
+Arrival Location: 익산시외버스터미널
+
+Notes: Upon arrival, your companion Elder Pulsipher will be waiting for you.
+
+
+---------------
+------------------------- 대전1 E -------------------------
+Elder Richards
+
+화이팅!!!
+
+---------------
+Elder Osmond
+
+화이팅!!!
+
+---------------
+------------------------- 서산 E -------------------------
+Elder Buckwalter
+
+Travel to 서산공용버스터미널 with Elder Colver.
+
+Departure Location: 서산공용버스터미널
+Departure Time: 07:10
+
+Arrival Time: 09:33
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+
+---------------
+
+
+Elder Colver
+
+Travel to 서산공용버스터미널 with Elder Buckwalter.
+
+Departure Location: 서산공용버스터미널
+Departure Time: 07:10
+
+Arrival Time: 09:33
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, your new companion Elder Coder will be waiting for you.
+
+---------------
+
+
+------------------------- 서산 S -------------------------
+Sister Shepherd
+
+Travel to 서산공용버스터미널 with Sister Perez.
+
+“WARNING - You must purchase the 서산공용버스터미널 ticket in person.”
+
+Departure Location: 서산공용버스터미널
+Departure Time: 07:25
+
+Arrival Time: 10:08
+Arrival Location: 공주종합버스터미널
+
+Sister Sorensen is at 공주종합버스터미널. Wait with her until your 11:00 bus.
+
+Second leg of travel:
+
+WARNING - You must purchase the 공주종합버스터미널 ticket in person.
+
+Departure Location: 공주종합버스터미널
+Departure Time: 11:00
+
+Arrival Time: 11:20
+Arrival Location: 세종고속시외버스터미널
+
+Notes: Your new companion Sister Fosburg will be waiting for you.
+
+---------------
+Sister Perez
+
+Drop off Sister Shepherd at 서산공용버스터미널. Wait at 서산공용버스터미널 until your new companion, Sister Wi, arrives there at 10:47.
+
+---------------
+------------------------- 세종 E -------------------------
+Elder Curtis
+
+Drop off Elder Lewis at 세종고속시외버스터미널. Wait at 세종고속시외버스터미널 until your new companion, Elder Logan Lee, arrives at 09:25. Then wait with Elder Lewis until his bus leaves at 11:45.
+
+---------------
+Elder Lewis
+
+Travel to 세종고속시외버스터미널 with Elder Curtis.
+
+Departure Location: 세종고속시외버스터미널
+Departure Time: 11:45
+
+Arrival Time: 13:00
+Arrival Location: 전주시외버스공용터미널
+
+Notes: Upon arrival, your companion Elder Matildo will be waiting for you.
+
+
+---------------
+------------------------- 세종 S -------------------------
+Sister Fosburg
+
+Travel to 세종고속시외버스터미널 with Sister Bowen, Sister Stromberg and Sister Serencio. After their buses leave at 06:50, 08:27 and 09:35, wait at 세종고속시외버스터미널 until your new companion, Sister Shepherd, arrives there at 11:20.
+
+---------------
+Sister Serencio
+
+Travel to 세종고속시외버스터미널 with Sister Fosburg, Sister Bowen and Sister Stromberg. After the buses of Sister Bowen (06:50) and Sister Stromberg (08:27) leave, wait at 세종고속시외버스터미널 until your bus departs.
+
+Departure Location: 세종고속시외버스터미널
+Departure Time: 09:35
+
+Arrival Time: 10:41
+Arrival Location: 청주시외버스터미널
+
+Notes: Upon arrival, your new companion Sister Cheung will be waiting for you.
+
+---------------
+
+------------------------- 공주 E -------------------------
+Elder Faux
+
+Travel to 공주종합버스터미널 with Elder Benjamin Johnson.
+
+WARNING - You must purchase the 공주종합버스터미널 ticket in person. 
+
+Departure Location: 공주종합버스터미널
+Departure Time: 08:19
+
+Arrival Time: 09:22
+Arrival Location: 대전복합터미널
+
+Second leg of travel:
+
+Departure Location: 대전복합터미널
+Departure Time: 10:00
+
+Arrival Time: 11:22
+Arrival Location: 전주고속버스터미널
+
+Sister Larson joins your 10:00 bus at 대전복합터미널 (she arrives at 09:51).
+
+WARNING You need to travel to 전주시외버스공용터미널 for your third leg of travel.
+
+Third leg of travel:
+
+Departure Location: 전주시외버스공용터미널
+Departure Time: TBD
+
+Arrival Time: TBD
+Arrival Location: 김제종합버스터미널
+
+Notes: Upon arrival, your new companion Elder Sasagi will be waiting for you.
+
+---------------
+Elder Benjamin Johnson
+
+Drop off Elder Faux at 공주종합버스터미널. Wait at 공주종합버스터미널 until your new companion, Elder Owens, arrives there at 10:59.
+
+---------------
+------------------------- 공주 S -------------------------
+Sister Richardson
+
+Travel to 대전 by yourself the day before and arrive at the 대전1 S apartment by Thursday night.
+
+Travel to 유성시외버스정류소 with Sister Kim and Sister Kemp.
+
+Departure Location: 유성시외버스정류소
+Departure Time: 07:30
+
+Arrival Time: 09:48
+Arrival Location: 성남종합버스터미널
+
+Notes: Upon arrival, travel to the 수지 church building, where your new companion, a trainee, will be waiting for you.
+---------------
+
+
+
+---------------
+Sister Roessner
+
+Travel to 공주종합버스터미널 with Sister Sorensen.
+
+WARNING - You must purchase the  공주종합버스터미널 ticket in person. 
+
+Departure Location: 공주종합버스터미널
+Departure Time: 09:39
+
+Arrival Time: 10:42
+Arrival Location: 대전복합터미널
+
+Notes: Upon arrival, your new companion Sister Wright will be waiting for you.
+
+---------------
+
+------------------------- 공주 S -------------------------
+Sister Sorensen
+
+Drop off Sister Roessner at 공주종합버스터미널. Wait at 공주종합버스터미널 until your new companion, Sister Jang, arrives there at 11:44. Then travel to 논산버스터미널 together.
+
+Sister Shepherd arrives at 10:08 and will wait with you until her 11:00 bus.
+
+WARNING - You must purchase the 공주종합버스터미널 ticket in person. 
+
+Departure Location: 공주종합버스터미널
+Departure Time: 12:05
+
+Arrival Time: 12:51
+Arrival Location: 논산버스터미널
+
+---------------
+
+------------------------- 논산 E -------------------------
+Elder Grawrock
+
+Drop off Elder Galligao at 논산버스터미널. Your new companion, Elder Delos Santos, will be waiting.
+
+---------------
+Elder Galligao
+
+Travel to 논산버스터미널 with Elder Grawrock.
+
+WARNING - You must purchase the 논산버스터미널 ticket in person. 
+
+Departure Location: 논산버스터미널
+Departure Time: 12:00
+
+Arrival Time: 13:03
+Arrival Location: 청주시외버스터미널
+
+Notes: Upon arrival, your companion Elder Limburg will be waiting for you.
+
+
+---------------
+
+
+

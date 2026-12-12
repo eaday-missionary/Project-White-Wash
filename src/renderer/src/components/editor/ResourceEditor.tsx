@@ -1,3 +1,5 @@
+import { useDraft, useEditorSave, clearDraft } from '../../data/editors'
+import { officeClient } from '../../data/officeClient'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { AppContent, Tutorial, SoftwareResource } from '../../types/resources'
 import { hasRequiredTutorialFields, isWebsite } from '../../utils/resources'
@@ -26,34 +28,55 @@ export default function ResourceEditor({
     editorRef.current?.scrollIntoView({ block: 'start' })
     editorRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }, [])
-  const [tutorial, setTutorial] = useState<Tutorial | null>(() =>
-    kind === 'tutorials'
-      ? (structuredClone(item as Tutorial | null) ?? {
-          id: crypto.randomUUID(),
-          title: '',
-          category: 'Getting Started',
-          summary: '',
-          estimatedMinutes: 5,
-          steps: [{ title: '', body: '' }]
-        })
-      : null
+  const draftKey = `resource:${kind}:${item?.id ?? 'new'}`
+  const [tutorial, setTutorial, tutorialBase] = useDraft<Tutorial | null>(
+    draftKey + ':tutorial',
+    () =>
+      kind === 'tutorials'
+        ? (structuredClone(item as Tutorial | null) ?? {
+            id: crypto.randomUUID(),
+            title: '',
+            category: 'Getting Started',
+            summary: '',
+            estimatedMinutes: 5,
+            steps: [{ title: '', body: '' }]
+          })
+        : null
   )
-  const [software, setSoftware] = useState<SoftwareResource | null>(() =>
-    kind === 'software'
-      ? (structuredClone(item as SoftwareResource | null) ?? {
-          id: crypto.randomUUID(),
-          name: '',
-          category: '',
-          description: '',
-          url: 'https://'
-        })
-      : null
+  const [software, setSoftware, softwareBase] = useDraft<SoftwareResource | null>(
+    draftKey + ':software',
+    () =>
+      kind === 'software'
+        ? (structuredClone(item as SoftwareResource | null) ?? {
+            id: crypto.randomUUID(),
+            name: '',
+            category: '',
+            description: '',
+            url: 'https://'
+          })
+        : null
   )
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  async function persist(remove = false): Promise<void> {
+  function close(): void {
+    try {
+      const draft = tutorial ?? software
+      if (officeClient && draft)
+        officeClient.discard([`${tutorial ? 'tutorial' : 'software'}:${draft.id}`])
+    } catch (e) {
+      setNotice((e as Error).message)
+      return
+    }
+    clearDraft(draftKey + ':tutorial')
+    clearDraft(draftKey + ':software')
+    onClose()
+  }
+  useEditorSave(async () => {
+    await persist(false, true)
+  }, close)
+  async function persist(remove = false, auto = false): Promise<void> {
     if (saving) return
     const draft = kind === 'tutorials' ? tutorial : software
     if (!draft) return
@@ -64,7 +87,13 @@ export default function ResourceEditor({
         (tutorial && !hasRequiredTutorialFields(tutorial)) ||
         (software && !software.name.trim())
       ) {
-        setNotice('Fill in the name or title, category, duration, and every step.')
+        setNotice(
+          'Local draft only: fill in the name or title, category, duration, and every step.'
+        )
+        if (auto)
+          throw Error(
+            'An open resource editor has incomplete fields; its draft is preserved locally.'
+          )
         return
       }
       const linkLists = tutorial
@@ -77,24 +106,33 @@ export default function ResourceEditor({
         setNotice(
           'Use valid http:// or https:// links (up to 10). Software needs at least one link.'
         )
+        if (auto)
+          throw Error('An open resource editor has invalid links; its draft is preserved locally.')
         return
       }
     }
     setSaving(true)
     try {
+      const submit = async (next: AppContent): Promise<void> => {
+        let result: Promise<void> | undefined
+        if (officeClient)
+          officeClient.withBase(tutorial ? tutorialBase : softwareBase, () => {
+            result = onSave(next)
+          })
+        else result = onSave(next)
+        await result
+      }
       if (tutorial) {
         const updated = {
           ...tutorial,
           title: tutorial.title.trim(),
           category: tutorial.category.trim()
         }
-        await onSave({
+        await submit({
           ...content,
           tutorials: remove
             ? content.tutorials.filter((entry) => entry.id !== draft.id)
-            : item
-              ? content.tutorials.map((entry) => (entry.id === draft.id ? updated : entry))
-              : [...content.tutorials, updated]
+            : [...content.tutorials.filter((entry) => entry.id !== draft.id), updated]
         })
       } else if (software) {
         const updated = {
@@ -103,18 +141,23 @@ export default function ResourceEditor({
           category: software.category.trim(),
           url: (software.links ?? [software.url])[0]
         }
-        await onSave({
+        await submit({
           ...content,
           software: remove
             ? content.software.filter((entry) => entry.id !== draft.id)
-            : item
-              ? content.software.map((entry) => (entry.id === draft.id ? updated : entry))
-              : [...content.software, updated]
+            : [...content.software.filter((entry) => entry.id !== draft.id), updated]
         })
       }
-      onClose()
+      if (auto)
+        setNotice(
+          officeClient
+            ? `Autosave confirmed by server at ${officeClient.lastSaved}. Cancel does not undo this save.`
+            : 'Autosaved on this computer. Cancel does not undo this save.'
+        )
+      else close()
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Save failed.')
+      if (auto) throw error
     } finally {
       setSaving(false)
     }
@@ -127,7 +170,7 @@ export default function ResourceEditor({
         {tutorial && (
           <TutorialForm
             tutorialDraft={tutorial}
-            setTutorialDraft={(draft) => (draft ? setTutorial(draft) : onClose())}
+            setTutorialDraft={(draft) => (draft ? setTutorial(draft) : close())}
             saveTutorial={() => persist()}
             saving={saving}
           />
@@ -135,7 +178,7 @@ export default function ResourceEditor({
         {software && (
           <SoftwareForm
             softwareDraft={software}
-            setSoftwareDraft={(draft) => (draft ? setSoftware(draft) : onClose())}
+            setSoftwareDraft={(draft) => (draft ? setSoftware(draft) : close())}
             saveSoftware={() => persist()}
             saving={saving}
           />

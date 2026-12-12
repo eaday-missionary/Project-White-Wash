@@ -1,3 +1,4 @@
+import { SharedImage, SharedVideo } from '../SharedMedia'
 import { useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import { imageSource, videoSource } from '../../utils/resources'
@@ -49,9 +50,9 @@ export default function MediaFields({
       {files.map((file, index) => (
         <div className="editor-form" key={`${file}-${index}`}>
           {kind === 'image' ? (
-            <img className="tutorial-image" src={imageSource(file)} alt={file} />
+            <SharedImage className="tutorial-image" src={imageSource(file)} alt={file} />
           ) : (
-            <video
+            <SharedVideo
               key={revision}
               className="tutorial-video"
               src={`${videoSource(file)}?revision=${revision}`}

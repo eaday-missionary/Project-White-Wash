@@ -1,4 +1,3 @@
-
 /* ===================================
    PROJECT WHITE WASH — UI LIBRARY
 =================================== */
@@ -16,35 +15,40 @@
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
-  transition: background 0.15s, border-color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
 }
 
 .ui-button--primary {
-  background: #416bb0;
-  color: white;
+  background: var(--action);
+  border-color: var(--border-strong);
+  color: var(--text-emphasis);
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: #527ec7;
+  background: var(--action-hover);
 }
 
 .ui-button--secondary {
   background: transparent;
-  border-color: #526784;
+  border-color: var(--border);
   color: var(--text-primary);
 }
 
 .ui-button--secondary:hover:not(:disabled) {
   background: var(--surface-hover);
+  color: var(--text-emphasis);
 }
 
 .ui-button--danger {
-  background: #983641;
-  color: white;
+  background: var(--danger-background);
+  border-color: var(--danger-border);
+  color: var(--danger);
 }
 
 .ui-button--danger:hover:not(:disabled) {
-  background: #b54550;
+  background: var(--danger-hover);
 }
 
 .ui-button:disabled {
@@ -107,10 +111,10 @@
   min-height: 42px;
   padding: 10px 13px;
 
-  background: #0b1423;
+  background: var(--input-background);
   color: var(--text-primary);
 
-  border: 1px solid #3a4f6c;
+  border: 1px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
   font-size: 13px;
@@ -119,12 +123,12 @@
 }
 
 .ui-input::placeholder {
-  color: #7b8da8;
+  color: var(--text-muted);
 }
 
 .ui-input:focus,
 .ui-select:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -140,7 +144,7 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 5px;
-  background: #0b1423;
+  background: var(--input-background);
   border-radius: 9px;
 }
 
@@ -157,8 +161,8 @@
   background: var(--surface-hover);
 }
 
-.ui-tabs-list button[aria-selected="true"] {
-  background: #2c456d;
+.ui-tabs-list button[aria-selected='true'] {
+  background: var(--selected-background);
   color: white;
 }
 
@@ -177,16 +181,16 @@
   max-height: calc(100vh - 32px);
   padding: 26px;
 
-  background: #17253a;
+  background: var(--surface);
   color: var(--text-primary);
-  border: 1px solid #455d7e;
+  border: 1px solid var(--border-strong);
   border-radius: 14px;
 
   box-shadow: 0 20px 70px #0008;
 }
 
 .ui-modal::backdrop {
-  background: rgba(0, 0, 0, 0.72);
+  background: var(--backdrop);
 }
 
 .ui-modal-header {
@@ -215,7 +219,7 @@
 }
 
 .ui-modal-close:hover {
-  background: #a13542;
+  background: var(--danger-hover);
   color: white;
 }
 

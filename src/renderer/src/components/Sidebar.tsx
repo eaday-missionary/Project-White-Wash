@@ -1,8 +1,14 @@
 import { useRef, useState, type JSX } from 'react'
 import { additionalPages } from '../data/placeholderPages'
+import { brushUrls } from './RadialMenu/brushImages'
 
 export type PageId =
-  'dashboard' | 'planner' | 'software' | 'playground' | keyof typeof additionalPages
+  | 'dashboard'
+  | 'planner'
+  | 'software'
+  | 'media-repository'
+  | 'playground'
+  | keyof typeof additionalPages
 
 type SidebarProps = {
   currentPage: PageId
@@ -13,6 +19,7 @@ const menuItems: { id: PageId; label: string }[] = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'planner', label: 'Transfer Planner' },
   { id: 'software', label: 'Software' },
+  { id: 'media-repository', label: 'Media Repository' },
   { id: 'playground', label: 'UI Playground' },
   ...Object.entries(additionalPages).map(([id, label]) => ({ id: id as PageId, label }))
 ]
@@ -92,8 +99,14 @@ export default function Sidebar({ currentPage, onNavigate }: SidebarProps): JSX.
                 onNavigate(item.id)
               }}
             >
+              <img
+                className="nav-brush"
+                src={brushUrls[index % brushUrls.length]}
+                alt=""
+                aria-hidden="true"
+              />
               <span className="nav-number">{String(index + 1).padStart(2, '0')}</span>
-              {item.label}
+              <span className="nav-label">{item.label}</span>
             </button>
           ))}
         </nav>

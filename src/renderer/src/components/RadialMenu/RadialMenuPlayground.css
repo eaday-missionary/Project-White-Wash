@@ -2,7 +2,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #202020;
+  background: var(--surface);
 }
 .radial-playground-controls {
   display: flex;
@@ -10,10 +10,19 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  color: #ddd;
+  color: var(--text-primary);
 }
 .radial-playground-controls button {
   padding: 6px 12px;
+  background: var(--action);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.radial-playground-controls button:hover {
+  background: var(--action-hover);
+}
+.radial-playground-controls input {
+  accent-color: var(--accent);
 }
 .radial-playground-preview {
   flex: 1;
@@ -21,5 +30,5 @@
   width: 100%;
   resize: both;
   overflow: hidden;
-  border: 1px solid #666;
+  border: 1px solid var(--border);
 }

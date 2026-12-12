@@ -1,3 +1,4 @@
+import { officeClient } from '../../data/officeClient'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   SkillTreeEngine,
@@ -184,6 +185,12 @@ export function useSkillTreeEngine(
   const [activeId, setActiveId] = useState<string | null>(null)
   const [hovered, setHovered] = useState<SkillNode | null>(null)
   const activeIdRef = useRef<string | null>(null)
+  const savedCamera = useRef<{
+    context: string | null
+    search?: string
+    pan: Position
+    zoom: number
+  } | null>(null)
   const engineRef = useRef<SkillTreeEngine | null>(null)
   const hoverTimer = useRef<number | undefined>(undefined)
 
@@ -244,6 +251,14 @@ export function useSkillTreeEngine(
       navigation.pop()
       path.slice(1).forEach((entry) => navigation.push(entry))
     }
+    if (
+      officeClient &&
+      savedCamera.current?.context === id &&
+      savedCamera.current.search === searchNodeId
+    ) {
+      const { zoom, pan } = savedCamera.current
+      camera.resetToCenter(zoom, pan.x, pan.y)
+    }
     const unbindCamera = bindCamera(canvas, camera)
     const hideHover = (): void => {
       keepHover()
@@ -267,6 +282,12 @@ export function useSkillTreeEngine(
       canvas.removeEventListener('pointermove', trackHover)
       canvas.removeEventListener('pointerdown', hideHover)
       keepHover()
+      savedCamera.current = {
+        context: activeIdRef.current,
+        search: searchNodeId,
+        pan: { ...camera.state.pan },
+        zoom: camera.state.zoom
+      }
       unbindCamera()
       engine.dispose()
       restoreHangingTree()

@@ -14,18 +14,17 @@ Development and installed builds use the same OneDrive media library:
 
 Images imported through any tutorial or timeline editor are copied to `images/App-content/`;
 videos are copied to `videos/App-content/`. Saved attachments contain relative references
-such as `App-content/example.png`. Playback reads from this library directly. There is no
-project-local media folder or bundled-media fallback. The Media Repository page is currently
-a placeholder on this branch.
+such as `App-content/example.png`. New files use content hashes to avoid overwriting different
+files with the same name; identical imports reuse existing media. Playback reads from this
+library directly. The Media Repository page from main remains available.
 
 Set `WHITE_WASH_MEDIA_ROOT` before starting the app to use another local library location
-(including an isolated test folder). The default follows the current Windows user's home folder.
+(including an isolated test folder). Office mode uses its configured shared media folder;
+otherwise, the default follows the current Windows user's home folder.
 
-On first loading existing content after this change, tutorials with image/video attachments
-are deleted. Tree tutorials/timelines with attachments are cleared while retaining the nodes
-and their children. Text-only content and software records are retained. Separate migration
-markers in the content JSON and tree local storage ensure newly imported content survives
-subsequent launches. Tree cleanup runs when Tree of Wisdom is opened.
+Existing tutorials and tree information are retained. The tree uses the application's shared
+save flow in office mode and local storage in standalone mode. Existing filename references
+and `App-content/` references are supported; their files must be present in the selected library.
 
 ## Recommended IDE Setup
 
@@ -57,3 +56,27 @@ $ npm run build:mac
 # For Linux
 $ npm run build:linux
 ```
+
+## Office shared storage
+
+See [Windows office setup, migration, recovery, acceptance tests and developer guide](docs/office-sync.md). Build the independent portable server with `npm.cmd run build:server`; run automated sync tests with `npm.cmd run test:office`. Standalone mode remains available.
+
+## Transfer Planner
+
+Open Transfer Planner from the dashboard or sidebar. The four diagonal menu bars open the missionary workbook, Route Planner, ticket schedules, and ticket generator workspace. Workbook cells are editable, with controls for adding/deleting missionaries and adding custom columns. Schedule services support bus, train, and subway routes with multiple departure/arrival times.
+
+Route Planner has two sections: **Route connectivity** manages stations and connections, and **Area routes** assigns the stations each area may use. Every connection applies in both directions, including walking transfers. Add, edit, and delete stations, connections, and areas. Deleting a station removes its connections and area assignments. Areas left without stations are marked for review. Starting area assignments are suggestions to review, and no onward connections are assumed. These records define the network used by the ticket generator.
+
+In office mode, planner edits and generated tickets use the shared server, Save all, autosave, and existing conflict handling. Run the updated server build to accept the new `planner-tickets` records. Standalone workbook, schedules, and generated tickets stay on the current computer; Route Planner records carry their local changes into office mode as described below.
+
+In the workbook, enter companion names exactly as they appear in the workbook (separate two companions with commas). The optional **Preferred departure range** defaults to 08:30–19:00 and applies to every bus/train departure, not arrival. **Generate tickets** searches area-access stations and bidirectional connections, prioritizing fewest legs, then buses, subways, and trains across mixed transportation. Up to three alternatives can be selected per missionary; changing plans updates all companion and waiting notes. Each scheduled leg uses the existing Asamaru scraper, with a 30-minute connection buffer. Subway/walking legs require a saved duration for a complete timeline. Tickets include drop-off instructions, off-vehicle overlaps, companion pickups, and review notes for unresolved timing or names. The second current companion column supports trios. Trainers have editable arrival deadlines, training location, and training end time beneath the workbook. Entire stationary companionships receive `화이팅!`. Changes to workbook or route inputs mark saved tickets out of date until regenerated. See [ticket planning details](docs/ticket-generation.md).
+
+After `npm.cmd run build`, run `node tests/transferPlanner.electron.cjs` for the hidden Electron planner UI checks.
+
+Route connections are grouped into **Intercity Bus Terminal**, **Train Station**, **Subway Station**, and **Within Walking/Bus Distance**. A route's saved name preserves its original text and separator (`-`, `#`, `+`, or `=`). The supplied route list is saved in `data/route-planner-connections.json`, with its original lines in `data/route-connections.txt`. Neither file is bundled as a default or loaded automatically. **Import routes** merges a chosen JSON file into ordinary editable planner records, preserving exact station names and avoiding duplicate connections. **Export routes** saves the current stations and connections as a portable file.
+
+Route Planner keeps a local `route-planner-records.json` file in the app's user-data folder, plus its browser draft cache. Standalone route edits carry a durable pending queue into office mode and sync automatically once the office is available and Route Planner has loaded. Shared edits retain their original revision for conflict checks; a newer office edit is not silently overwritten. Office snapshots and acknowledged saves are mirrored locally, including deletions. Station, connection and area records all use this storage path. When switching offices, pending edits from a different office require review instead of automatic upload.
+
+**Add station** opens a searchable directory picker for intercity buses, express buses and trains. Only a selected directory entry can be added; its official name, source ID and URL are saved with the station. The directory is never bulk-added. Station names and types are read-only in the station editor to preserve these links; notes remain editable. Existing subway stations are retained, but new subway entries await a supported subway directory.
+
+For an explicit one-time import on the server computer, build the server and preview with `node scripts/import-route-planner.cjs data/route-planner-connections.json C:\WhiteWashConfig\office-config.json`. Add `--apply` to back up and save through the office record transaction. For a standalone profile use `node scripts/import-route-planner.cjs data/route-planner-connections.json --local-profile "C:\path\to\app-profile" --apply`. Restart the app after a profile-file import. These tools do not install defaults or run on startup.

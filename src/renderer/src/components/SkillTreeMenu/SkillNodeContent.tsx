@@ -1,3 +1,7 @@
+import { SharedImage, SharedVideo } from '../SharedMedia'
+import { useDraft, useEditorSave, clearDraft } from '../../data/editors'
+import { officeClient } from '../../data/officeClient'
+import { validValue } from '../../../../shared/office'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import TutorialDetails from '../TutorialDetails'
 import TutorialForm from '../editor/TutorialForm'
@@ -5,12 +9,7 @@ import MediaFields from '../editor/MediaFields'
 import LinkFields from '../editor/LinkFields'
 import Button from '../ui/Button'
 import SelectField from '../ui/SelectField'
-import {
-  hasRequiredTutorialFields,
-  isWebsite,
-  imageSource,
-  videoSource
-} from '../../utils/resources'
+import { imageSource, videoSource } from '../../utils/resources'
 import type { Tutorial } from '../../types/resources'
 import {
   timelineStep,
@@ -23,7 +22,7 @@ interface SkillNodeContentProps {
   node: SkillTreeNode
   editing: boolean
   onEdit?: () => void
-  onSave: (information: SkillNodeInformation) => void
+  onSave: (information: SkillNodeInformation, auto?: boolean) => Promise<void>
   onCancel: () => void
   onClose: () => void
 }
@@ -34,10 +33,12 @@ function ContentEditor({
   onCancel
 }: Pick<SkillNodeContentProps, 'node' | 'onSave' | 'onCancel'>): JSX.Element {
   const content = node.information
-  const [format, setFormat] = useState<SkillNodeInformation['format']>(
-    content?.format ?? 'tutorial'
+  const key = `information:${node.id}`
+  const [format, setFormat, base] = useDraft<SkillNodeInformation['format']>(
+    key + ':format',
+    () => content?.format ?? 'tutorial'
   )
-  const [tutorial, setTutorial] = useState<Tutorial>(() =>
+  const [tutorial, setTutorial] = useDraft<Tutorial>(key + ':tutorial', () =>
     content?.format === 'tutorial'
       ? content.tutorial
       : {
@@ -49,7 +50,7 @@ function ContentEditor({
           steps: [{ title: '', body: '' }]
         }
   )
-  const [steps, setSteps] = useState<TimelineStep[]>(() =>
+  const [steps, setSteps] = useDraft<TimelineStep[]>(key + ':steps', () =>
     content?.format === 'timeline' ? content.steps.map(timelineStep) : [{ body: '' }]
   )
   const [notice, setNotice] = useState('')
@@ -59,22 +60,66 @@ function ContentEditor({
     setSteps((current) => current.map((step, i) => (i === index ? { ...step, ...patch } : step)))
   }
 
-  function saveTutorial(): Promise<void> {
-    if (!hasRequiredTutorialFields(tutorial)) {
-      setNotice('Fill in the title, category, duration, and every step.')
-    } else if (
-      tutorial.steps.some(
-        ({ links = [] }) => links.length > 10 || links.some((link) => !isWebsite(link))
-      )
-    ) {
-      setNotice('Use valid http:// or https:// links (up to 10 per step).')
-    } else {
-      onSave({
-        format: 'tutorial',
-        tutorial: { ...tutorial, title: tutorial.title.trim(), category: tutorial.category.trim() }
-      })
+  function cancel(): void {
+    try {
+      officeClient?.discard([`node:${node.id}`])
+    } catch (e) {
+      setNotice((e as Error).message)
+      return
     }
-    return Promise.resolve()
+    for (const part of ['format', 'tutorial', 'steps']) clearDraft(key + ':' + part)
+    onCancel()
+  }
+  async function submit(auto = false): Promise<void> {
+    try {
+      if (importing) throw Error('An attachment is still importing. The editor remains pending.')
+      const information: SkillNodeInformation =
+        format === 'tutorial' ? { format, tutorial } : { format, steps }
+      if (!validValue('node', { id: node.id, label: node.label, children: [], information })) {
+        const message =
+          'Local draft only: complete every required field and use valid links before saving.'
+        setNotice(message)
+        if (auto) throw Error(message)
+        return
+      }
+      const action = async (): Promise<void> => {
+        // A remote deletion must conflict with the editor's opening revision rather than
+        // making its unchanged parent projection silently drop the edit.
+        const original = base.find((r) => r.id === `node:${node.id}`)
+        if (
+          officeClient &&
+          original &&
+          !officeClient.snapshot.records.find((r) => r.id === original.id)?.value
+        ) {
+          officeClient.stage(
+            [original],
+            [{ ...original, value: { ...original.value, information } }]
+          )
+          await officeClient.save()
+        } else await onSave(information, auto)
+      }
+      let saving: Promise<void> | undefined
+      if (officeClient)
+        officeClient.withBase(base, () => {
+          saving = action()
+        })
+      else saving = action()
+      await saving
+      if (auto)
+        setNotice(
+          'Autosave submitted. See the office status for server confirmation. Cancel does not undo confirmed saves.'
+        )
+      else for (const part of ['format', 'tutorial', 'steps']) clearDraft(key + ':' + part)
+    } catch (e) {
+      setNotice((e as Error).message)
+      if (auto) throw e
+    }
+  }
+  useEditorSave(async () => {
+    await submit(true)
+  }, cancel)
+  function saveTutorial(): Promise<void> {
+    return submit()
   }
 
   return (
@@ -98,7 +143,7 @@ function ContentEditor({
         <TutorialForm
           allowImages
           tutorialDraft={tutorial}
-          setTutorialDraft={(draft) => (draft ? setTutorial(draft) : onCancel())}
+          setTutorialDraft={(draft) => (draft ? setTutorial(draft) : cancel())}
           saveTutorial={saveTutorial}
           saving={false}
           onBusyChange={setImporting}
@@ -108,23 +153,7 @@ function ContentEditor({
           className="editor-form"
           onSubmit={(event) => {
             event.preventDefault()
-            if (importing) return
-            if (steps.some((step) => !step.body.trim())) {
-              setNotice('Enter text for each timeline step.')
-              return
-            }
-            if (
-              steps.some(
-                ({ links = [] }) => links.length > 10 || links.some((link) => !isWebsite(link))
-              )
-            ) {
-              setNotice('Use valid http:// or https:// links (up to 10 per step).')
-              return
-            }
-            onSave({
-              format: 'timeline',
-              steps: steps.map((step) => ({ ...step, body: step.body.trim() }))
-            })
+            void submit()
           }}
         >
           <fieldset className="resource-editor editor-form" disabled={importing}>
@@ -176,7 +205,7 @@ function ContentEditor({
                 + Add Step
               </Button>
               <Button type="submit">Save Timeline</Button>
-              <Button variant="secondary" onClick={onCancel}>
+              <Button variant="secondary" onClick={cancel}>
                 Cancel
               </Button>
             </div>
@@ -250,7 +279,7 @@ export default function SkillNodeContent({
                       </a>
                     ))}
                     {(step.videoFiles ?? []).map((file, i) => (
-                      <video
+                      <SharedVideo
                         key={`${file}-${i}`}
                         className="tutorial-video"
                         controls
@@ -259,7 +288,7 @@ export default function SkillNodeContent({
                       />
                     ))}
                     {(step.imageFiles ?? []).map((file, i) => (
-                      <img
+                      <SharedImage
                         key={`${file}-${i}`}
                         className="tutorial-image"
                         src={imageSource(file)}

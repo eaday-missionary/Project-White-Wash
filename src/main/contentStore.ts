@@ -8,17 +8,17 @@ import {
   type IpcMainInvokeEvent
 } from 'electron'
 
-import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises'
-import { constants, createReadStream } from 'node:fs'
-import { createHash } from 'node:crypto'
+import { access, mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { importMediaFile } from './mediaFiles'
 import { Readable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 
-import { basename, dirname, extname, join } from 'node:path'
+import { officeSettings } from './officeBridge'
+import { basename, dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { imageExtensions, isImageFilename } from '../shared/imageFiles'
 import { isImageReference, isVideoFilename, isVideoReference } from '../shared/mediaFiles'
-import { hasMediaAttachments } from '../shared/mediaMigration'
-import { getMediaDirectory, getImportDirectory } from './mediaStorage'
+import { getMediaRoot, getMediaDirectory, getImportDirectory } from './mediaStorage'
 const isWebsite = (value: string): boolean => {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol)
@@ -38,35 +38,22 @@ protocol.registerSchemesAsPrivileged([
   }
 ])
 
-async function mediaHash(path: string): Promise<string> {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
-  return hash.digest('hex')
+function getImageDirectory(): string {
+  return getMediaDirectory('images')
 }
 
-async function importMediaFile(
-  source: string,
-  directory: string,
-  validate: (filename: string) => boolean
-): Promise<string> {
-  const filename = basename(source)
-  await mkdir(directory, { recursive: true })
-  const files = await readdir(directory, { withFileTypes: true })
-  const sameName = files.find(
-    (file) => file.isFile() && file.name.toLowerCase() === filename.toLowerCase()
-  )
-  if (sameName) return sameName.name
-  const sourceSize = (await stat(source)).size
-  let sourceHash: string | undefined
-  for (const file of files) {
-    if (!file.isFile() || !validate(file.name)) continue
-    const existing = join(directory, file.name)
-    if ((await stat(existing)).size !== sourceSize) continue
-    sourceHash ??= await mediaHash(source)
-    if ((await mediaHash(existing)) === sourceHash) return file.name
-  }
-  await copyFile(source, join(directory, filename), constants.COPYFILE_EXCL)
-  return filename
+async function containedMediaPath(directory: string, filename = ''): Promise<string> {
+  const target = join(directory, filename)
+  const root = await realpath(getMediaRoot())
+  const resolved = await realpath(target)
+  const rel = relative(root, resolved)
+  if (isAbsolute(rel) || rel.startsWith('..') || resolve(root, rel) !== resolved)
+    throw Error('Media must stay inside the shared folder.')
+  return target
+}
+
+function getVideoDirectory(): string {
+  return getMediaDirectory('videos')
 }
 
 function isList(value: unknown, validate: (item: string) => boolean): boolean {
@@ -152,7 +139,11 @@ export function registerContentHandlers(): void {
     directory: string,
     validate: (filename: string) => boolean
   ): Promise<string> {
-    const result = mediaImportQueue.then(() => importMediaFile(source, directory, validate))
+    const result = mediaImportQueue.then(async () => {
+      await mkdir(directory, { recursive: true })
+      await containedMediaPath(directory)
+      return importMediaFile(source, directory, validate)
+    })
     mediaImportQueue = result.then(
       () => {},
       () => {}
@@ -165,7 +156,9 @@ export function registerContentHandlers(): void {
       const filename = decodeURIComponent(url.pathname.slice(1))
       if (url.host !== 'local' || !isImageReference(filename))
         return new Response(null, { status: 400 })
-      return await net.fetch(pathToFileURL(join(getMediaDirectory('images'), filename)).href)
+      return await net.fetch(
+        pathToFileURL(await containedMediaPath(getImageDirectory(), filename)).href
+      )
     } catch {
       return new Response(null, { status: 404 })
     }
@@ -181,7 +174,12 @@ export function registerContentHandlers(): void {
     } catch {
       return new Response(null, { status: 400 })
     }
-    const filePath = join(getMediaDirectory('videos'), filename)
+    let filePath: string
+    try {
+      filePath = await containedMediaPath(getVideoDirectory(), filename)
+    } catch {
+      return new Response(null, { status: 404 })
+    }
     try {
       const { size } = await stat(filePath)
       const headers = new Headers({
@@ -244,6 +242,70 @@ export function registerContentHandlers(): void {
     return `App-content/${await importMedia(source, getImportDirectory('images'), isImageFilename)}`
   })
 
+  ipcMain.handle('content:media-check', async (event, kind: string, filename: string) => {
+    checkSender(event)
+    if (
+      !(kind === 'image'
+        ? isImageReference(filename)
+        : kind === 'video' && isVideoReference(filename))
+    )
+      throw Error('Invalid media reference.')
+    try {
+      const path = await containedMediaPath(
+        kind === 'image' ? getImageDirectory() : getVideoDirectory(),
+        filename
+      )
+      const handle = await import('node:fs/promises').then((fs) => fs.open(path, 'r'))
+      try {
+        await handle.read(Buffer.alloc(1), 0, 1, 0)
+      } finally {
+        await handle.close()
+      }
+      return 'ready'
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'pending'
+    }
+  })
+
+  ipcMain.handle('content:migrate-media', async (event, data: unknown) => {
+    checkSender(event)
+    if (officeSettings().mode !== 'office') throw Error('Configure office mode first.')
+    async function visit(v: unknown): Promise<unknown> {
+      if (Array.isArray(v)) return Promise.all(v.map(visit))
+      if (!isObject(v)) return v
+      const result = { ...v }
+      for (const [key, value] of Object.entries(v)) {
+        if (['videoFile', 'videoFiles', 'imageFiles'].includes(key) && value !== undefined) {
+          const image = key === 'imageFiles'
+          const oldDirectory = app.isPackaged
+            ? join(app.getPath('userData'), image ? 'images' : 'videos')
+            : join(app.getAppPath(), 'src/renderer/public', image ? 'images' : 'videos')
+          const convert = async (name: string): Promise<string> => {
+            if (!(image ? isImageFilename(name) : isVideoFilename(name)))
+              throw Error('Invalid legacy media name.')
+            let source = join(oldDirectory, name)
+            try {
+              await access(source)
+            } catch {
+              if (app.isPackaged)
+                source = join(__dirname, '../renderer', image ? 'images' : 'videos', name)
+            }
+            return `App-content/${await importMedia(
+              source,
+              getImportDirectory(image ? 'images' : 'videos'),
+              image ? isImageFilename : isVideoFilename
+            )}`
+          }
+          result[key] = Array.isArray(value)
+            ? await Promise.all(value.map(convert))
+            : await convert(value as string)
+        } else result[key] = await visit(value)
+      }
+      return result
+    }
+    return visit(data)
+  })
+
   ipcMain.handle('content:load', async (event) => {
     checkSender(event)
 
@@ -256,13 +318,7 @@ export function registerContentHandlers(): void {
         throw new Error('Saved content has an invalid format.')
       }
 
-      const saved = content as { tutorials: unknown[]; mediaStorageVersion?: number }
-      if (saved.mediaStorageVersion !== 1) {
-        saved.tutorials = saved.tutorials.filter((tutorial) => !hasMediaAttachments(tutorial))
-        saved.mediaStorageVersion = 1
-        await saveContent(saved)
-      }
-      return saved
+      return content
     } catch (error) {
       if (
         error !== null &&
@@ -284,19 +340,15 @@ export function registerContentHandlers(): void {
       throw new Error('Cannot save invalid content.')
     }
 
-    await saveContent({ ...(content as Record<string, unknown>), mediaStorageVersion: 1 })
+    const filePath = getContentPath()
+    const temporaryPath = `${filePath}.tmp`
+
+    await mkdir(dirname(filePath), {
+      recursive: true
+    })
+
+    await writeFile(temporaryPath, JSON.stringify(content, null, 2), 'utf8')
+
+    await rename(temporaryPath, filePath)
   })
-}
-
-async function saveContent(content: unknown): Promise<void> {
-  const filePath = getContentPath()
-  const temporaryPath = `${filePath}.tmp`
-
-  await mkdir(dirname(filePath), {
-    recursive: true
-  })
-
-  await writeFile(temporaryPath, JSON.stringify(content, null, 2), 'utf8')
-
-  await rename(temporaryPath, filePath)
 }

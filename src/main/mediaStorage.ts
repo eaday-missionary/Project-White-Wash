@@ -1,9 +1,11 @@
 import { app } from 'electron'
 import { join } from 'node:path'
+import { officeSettings } from './officeBridge'
 
 export function getMediaRoot(): string {
   return (
     process.env.WHITE_WASH_MEDIA_ROOT ||
+    (officeSettings().mode === 'office' && officeSettings().mediaFolder) ||
     join(
       app.getPath('home'),
       'OneDrive - Church of Jesus Christ',
