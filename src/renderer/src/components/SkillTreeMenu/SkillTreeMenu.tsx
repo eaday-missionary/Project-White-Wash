@@ -1,9 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react'
-import {
-  BUBBLE_WORLD_RADIUS,
-  defaultTheme as expertreeTheme,
-  type ThemeInput
-} from '@expertrees/core'
+import { defaultTheme as expertreeTheme, type ThemeInput } from '@expertrees/core'
+import { NODE_RADIUS } from './nodeCutouts'
 import Button from '../ui/Button'
 import SkillNodeContent from './SkillNodeContent'
 import TreeSearchField from './TreeSearchField'
@@ -134,7 +131,7 @@ export default function SkillTreeMenu({
         return {
           element,
           id: node.id,
-          radius: node.childIds?.length ? BUBBLE_WORLD_RADIUS : (node.style?.size ?? 10),
+          radius: NODE_RADIUS,
           badge: element.classList.contains('skill-tree-menu__info')
         }
       }

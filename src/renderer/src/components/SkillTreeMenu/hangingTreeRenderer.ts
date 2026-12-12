@@ -15,6 +15,7 @@ import vine3 from '../../../program_media/vines/vines3.png'
 import vine4 from '../../../program_media/vines/vines4.png'
 import vine5 from '../../../program_media/vines/vines5.png'
 import { hangingTreeLayout, type HangingLayout } from './hangingTreeLayout'
+import { NODE_RADIUS, NODE_SIZE, nodeCutout, nodeLabelLines } from './nodeCutouts'
 
 interface HangingEngine {
   _layout: ForceLayout
@@ -74,7 +75,7 @@ function drawVine(
 }
 
 // Expertrees 1.0.0 has no custom layout/decoration hooks. Keep the adapter here;
-// its renderer, camera, pointer navigation and node styling remain in use.
+// its camera and pointer navigation remain in use; node artwork is drawn here.
 export function installHangingTree(engine: HangingEngine): () => void {
   const { _layout: physics, _renderer: renderer, _interaction: camera } = engine
   const background = renderer as unknown as BackgroundRenderer
@@ -101,7 +102,7 @@ export function installHangingTree(engine: HangingEngine): () => void {
 
   physics.stop()
   physics.run = () => {}
-  nodeRenderer._drawNode = (context, node, position, state, alpha, zoom, bubble, time) => {
+  nodeRenderer._drawNode = (context, node, position, state, alpha) => {
     const targetScale = pointerInside && camera.state.hoveredNodeId === node.id ? 1.08 : 1
     const previousScale = hoverScales.get(node.id) ?? 1
     const scale = reducedMotion.matches
@@ -111,45 +112,21 @@ export function installHangingTree(engine: HangingEngine): () => void {
     context.save()
     context.translate(position.x, position.y)
     context.scale(scale, scale)
-    context.translate(-position.x, -position.y)
-    // Use a consistent, subtle hover scale for both large and small nodes.
-    // Keep the engine's existing selected states, glow and orbiting particles.
-    const stroke = context.stroke
-    context.stroke = function (
-      this: CanvasRenderingContext2D,
-      ...args: Parameters<CanvasRenderingContext2D['stroke']>
-    ) {
-      this.save()
-      this.strokeStyle = '#ffffff'
-      this.lineWidth = 2.5 / zoom
-      this.globalAlpha = alpha
-      stroke.apply(this, args)
-      this.restore()
-    } as CanvasRenderingContext2D['stroke']
-    try {
-      originalDrawNode.call(
-        renderer,
-        context,
-        node,
-        position,
-        state === 'hovered' ? 'idle' : state,
-        alpha,
-        zoom,
-        bubble,
-        time
-      )
-      if (!bubble) {
-        context.globalAlpha = alpha
-        context.strokeStyle = '#ffffff'
-        context.lineWidth = 2.5 / zoom
-        context.beginPath()
-        context.arc(position.x, position.y, node.style?.size ?? 8, 0, Math.PI * 2)
-        context.stroke()
-      }
-    } finally {
-      context.stroke = stroke
-      context.restore()
+    context.globalAlpha = alpha
+    const image = nodeCutout(node.id)
+    if (image.complete && image.naturalWidth) {
+      context.shadowColor = state === 'selected' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.3)'
+      context.shadowBlur = state === 'selected' ? 12 : 3
+      context.drawImage(image, 40, 40, 1174, 1174, -NODE_RADIUS, -NODE_RADIUS, NODE_SIZE, NODE_SIZE)
     }
+    context.shadowColor = 'transparent'
+    context.fillStyle = '#242628'
+    context.font = '600 9.5px "Segoe UI", sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    const lines = nodeLabelLines(context, node.label)
+    lines.forEach((line, index) => context.fillText(line, 0, (index - (lines.length - 1) / 2) * 11))
+    context.restore()
   }
   renderer.render = (nodes, edges, state) => {
     const anchor = nodes.find((node) => node.id.startsWith('["anchor",'))
@@ -162,7 +139,12 @@ export function installHangingTree(engine: HangingEngine): () => void {
     )
     state.positions.clear()
     layout.positions.forEach((position, id) => state.positions.set(id, position))
-    camera.updateNodes(nodes, state.positions, 8)
+    // Use the same compact hit area for every node, including branch nodes.
+    camera.updateNodes(
+      nodes.map((node) => ({ ...node, childIds: [] })),
+      state.positions,
+      NODE_RADIUS / 4
+    )
     frameState = state
     frameNodes = nodes
     frameEdges = edges
@@ -183,11 +165,10 @@ export function installHangingTree(engine: HangingEngine): () => void {
         context.drawImage(treeImage, tree.x, tree.y, tree.width, tree.height)
       }
       for (const [id, from] of layout.attachments) {
-        const node = frameNodes.find((node) => node.id === id)!
         const to = layout.positions.get(id)!
         drawVine(context, `canopy:${id}`, from, {
           x: to.x,
-          y: to.y - (node.childIds?.length ? 40 : (node.style?.size ?? 10))
+          y: to.y - NODE_RADIUS * 0.76
         })
       }
     } else {
@@ -197,21 +178,20 @@ export function installHangingTree(engine: HangingEngine): () => void {
         context,
         `ceiling:${anchor.id}`,
         { x: to.x, y: Math.min((-pan.y - 60) / zoom, to.y - 120) },
-        { x: to.x, y: to.y - 20 }
+        { x: to.x, y: to.y - NODE_RADIUS * 0.76 }
       )
       for (const edge of frameEdges) {
         const from = layout.positions.get(edge.source)
         const to = layout.positions.get(edge.target)
         if (!from || !to) continue
-        const node = frameNodes.find((node) => node.id === edge.target)!
         const dx = to.x - from.x
         const dy = to.y - from.y
         const length = Math.hypot(dx, dy)
-        const radius = node.childIds?.length ? 40 : (node.style?.size ?? 10)
+        const radius = NODE_RADIUS * 0.76
         drawVine(
           context,
           edge.id,
-          { x: from.x + (dx / length) * 18, y: from.y + (dy / length) * 18 },
+          { x: from.x + (dx / length) * radius, y: from.y + (dy / length) * radius },
           { x: to.x - (dx / length) * radius, y: to.y - (dy / length) * radius }
         )
       }

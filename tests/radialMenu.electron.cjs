@@ -207,8 +207,11 @@ if (!process.versions.electron) {
                 const stroke = ctx.stroke;
                 const drawImage = ctx.drawImage;
                 const artwork = [];
-                let whiteRadius;
-                let hasWhiteBranch = false;
+                let nodeCenter;
+                let nodeArtwork;
+                let nodeGlow;
+                let cameraPanX;
+                let renderedLabel = '';
                 const label = ${JSON.stringify(label)};
                 const restore = () => {
                   ctx.fillText = fillText;
@@ -221,35 +224,40 @@ if (!process.versions.electron) {
                   reject(new Error(label + ' canvas label did not render'));
                 }, 3000);
                 ctx.arc = function(x, y, radius, ...rest) {
-                  if (this.fillStyle === '#ffffff') whiteRadius = radius;
                   arc.call(this, x, y, radius, ...rest);
                 };
                 ctx.stroke = function(...args) {
-                  if (this.strokeStyle === '#ffffff' && this.getLineDash().length === 0) hasWhiteBranch = true;
                   stroke.apply(this, args);
                 };
                 ctx.drawImage = function(image, ...args) {
                   artwork.push(image.src.split('/').pop());
+                  if (image.src.split('/').pop().startsWith('Tree')) cameraPanX = this.getTransform().e;
+                  if (image.naturalWidth === 1254) {
+                    nodeCenter = {x: args[4] + args[6] / 2, y: args[5] + args[7] / 2};
+                    nodeArtwork = image.src;
+                    nodeGlow = this.shadowBlur;
+                    renderedLabel = '';
+                  }
                   drawImage.call(this, image, ...args);
                 };
                 ctx.fillText = function(text, x, y, ...rest) {
                   fillText.call(this, text, x, y, ...rest);
-                  if (text !== label) return;
+                  renderedLabel += text;
+                  if (renderedLabel.replaceAll(' ', '') !== label.replaceAll(' ', '') || !nodeCenter) return;
                   clearTimeout(timeout);
                   restore();
                   const r = canvas.getBoundingClientRect();
                   const transform = this.getTransform();
-                  const p = transform.transformPoint({x, y});
+                  const p = transform.transformPoint(nodeCenter);
                   const starRadius = label === 'Setup order' ? 24 : 20;
                   const offset = this.textBaseline === 'top'
                     ? starRadius * transform.d * r.height / canvas.height + 4
                     : 0;
                   resolve({x: Math.round(r.x + p.x * r.width / canvas.width),
                            y: Math.round(r.y + p.y * r.height / canvas.height - offset),
-                           panX: transform.e * r.width / canvas.width,
+                           panX: cameraPanX * r.width / canvas.width,
                            zoom: transform.a * r.width / canvas.width,
-                           strokeColor: this.strokeStyle,
-                           whiteRadius, hasWhiteBranch, artwork});
+                           nodeGlow, nodeArtwork, artwork});
                 };
               })`)
             const clickPoint = ({ x, y }) => {
@@ -278,6 +286,8 @@ if (!process.versions.electron) {
             const rootNode = await canvasNode('Foundations')
             assert.ok(rootNode.artwork.some((name) => name.startsWith('Tree')))
             assert.equal(rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 2)
+            assert.ok(rootNode.nodeArtwork)
+            await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
             await require('node:fs/promises').writeFile(
               path.join(require('node:os').tmpdir(), 'white-wash-tree-roots.png'),
               (await win.webContents.capturePage()).toPNG()
@@ -356,11 +366,10 @@ if (!process.versions.electron) {
             assert.ok((await canvasNode('Foundations')).zoom >= 0.449)
             await searchNode('Foundations')
             await searchNode('')
-            assert.ok(rootNode.whiteRadius > 1 && rootNode.whiteRadius < 4)
             await clickCanvasNode('Foundations')
             await waitForBranch('Foundations')
             const workstation = await canvasNode('Workstation')
-            assert.equal(workstation.hasWhiteBranch, true) // White node outlines now use solid strokes.
+            assert.ok(workstation.nodeArtwork)
             assert.equal(
               workstation.artwork.some((name) => name.startsWith('Tree')),
               false
@@ -372,7 +381,7 @@ if (!process.versions.electron) {
               path.join(require('node:os').tmpdir(), 'white-wash-tree-branch.png'),
               (await win.webContents.capturePage()).toPNG()
             )
-            assert.equal((await canvasNode('Foundations')).whiteRadius, 20)
+            assert.equal((await canvasNode('Foundations')).nodeArtwork, rootNode.nodeArtwork)
             assert.deepEqual(
               await evaluate(
                 `[...document.querySelectorAll('${nodes}')].map(node => node.textContent)`
@@ -566,10 +575,10 @@ if (!process.versions.electron) {
             )
             await waitForBranch('Foundations')
             await new Promise((resolve) => setTimeout(resolve, 300))
-            assert.equal((await canvasNode('Setup order')).strokeColor, '#b0b0b0')
+            assert.equal((await canvasNode('Setup order')).nodeGlow, 12)
             await clickNamed(pane, 'Close')
             await waitFor(`!document.querySelector('${pane}')`)
-            assert.notEqual((await canvasNode('Setup order')).strokeColor, '#b0b0b0')
+            assert.equal((await canvasNode('Setup order')).nodeGlow, 3)
             await new Promise((resolve) => setTimeout(resolve, 300))
             await clickCanvasNode('Setup order')
             await waitFor(`!!document.querySelector('${pane}')`)
