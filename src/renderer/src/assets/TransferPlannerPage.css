@@ -67,14 +67,14 @@
   width: calc((100% - var(--bar-slant-space)) * 0.18);
   height: calc(100% + 60px);
   padding: 0;
-  border: 1px solid #48617f;
-  border-left: 5px solid #e97642;
-  background: linear-gradient(110deg, #223650, #162336);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--selected-border);
+  background: var(--surface);
   color: var(--text-primary);
   transform: skewX(calc(-1 * var(--bar-lean)));
   transform-origin: bottom left;
   text-align: center;
-  box-shadow: 6px 8px 0 #050910;
+  box-shadow: 6px 8px 0 #0003;
   transition:
     transform 180ms ease,
     box-shadow 180ms ease,
@@ -82,19 +82,19 @@
 }
 .planner-bar--routes {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.2);
-  border-left-color: #d3bf76;
+  border-left-color: var(--border-strong);
 }
 .planner-bar--schedules {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.4);
-  border-left-color: #80b4b1;
+  border-left-color: var(--border-strong);
 }
 .planner-bar--tickets {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.6);
-  border-left-color: #b1a2d2;
+  border-left-color: var(--border-strong);
 }
 .planner-bar--output {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.8);
-  border-left-color: #a8c790;
+  border-left-color: var(--border-strong);
 }
 .planner-final-output textarea {
   box-sizing: border-box;
@@ -110,8 +110,8 @@
 .planner-bar:hover,
 .planner-bar:focus-visible {
   transform: translate(16px, calc(-1 * var(--bar-rise))) skewX(calc(-1 * var(--bar-lean)));
-  box-shadow: 10px 14px 0 #050910;
-  border-color: #a8bbd2;
+  box-shadow: 10px 14px 0 #0003;
+  border-color: var(--selected-border);
   z-index: 1;
 }
 .planner-bar-content {
@@ -127,7 +127,7 @@
 }
 .planner-bar-number {
   font-size: 14px;
-  color: #b5c7df;
+  color: var(--text-secondary);
 }
 .planner-bar-copy {
   display: grid;
@@ -139,7 +139,7 @@
 }
 .planner-bar-copy > span {
   font-size: 14px;
-  color: #b5c7df;
+  color: var(--text-secondary);
 }
 .planner-bar-arrow {
   position: absolute;
@@ -166,11 +166,14 @@
   cursor: default;
 }
 .planner-page button.planner-primary {
-  background: #a93b0b;
-  border-color: #e97642;
+  background: var(--action);
+  border-color: var(--selected-border);
+}
+.planner-page button.planner-primary:hover {
+  background: var(--action-hover);
 }
 .planner-page button.planner-delete {
-  color: #ffb9ad;
+  color: var(--danger);
 }
 .planner-nav,
 .planner-toolbar {
@@ -191,8 +194,8 @@
   box-shadow: 0 6px 16px #0003;
 }
 .planner-nav button[aria-current='page'] {
-  border-color: #e97642;
-  background: #3b2b26;
+  border-color: var(--selected-border);
+  background: var(--selected-background);
 }
 .planner-section-heading h2 {
   font-size: 23px;
@@ -217,7 +220,7 @@
   box-shadow: 0 2px 6px #0003;
 }
 .planner-page .workbook-files > .planner-toolbar > button:hover:not(:disabled) {
-  border-color: #e97642;
+  border-color: var(--selected-border);
 }
 .planner-page input,
 .planner-page select,
@@ -226,7 +229,7 @@
   padding: 9px 10px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  background: #0c1625;
+  background: var(--input-background);
   color: var(--text-primary);
   font: inherit;
   color-scheme: dark;
@@ -235,7 +238,7 @@
 .planner-page textarea:focus-visible,
 .planner-page select:focus-visible,
 .planner-sheet:focus-visible {
-  outline: 2px solid #e97642;
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 .planner-sheet {
@@ -243,7 +246,7 @@
   max-height: 65vh;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0c1625;
+  background: var(--input-background);
 }
 .planner-sheet table {
   border-collapse: separate;
@@ -280,10 +283,10 @@
   padding: 13px 14px;
 }
 .planner-sheet tbody tr:nth-child(even) {
-  background: #121f31;
+  background: var(--background);
 }
 .planner-sheet td:focus-within {
-  background: #223653;
+  background: var(--surface-hover);
 }
 .planner-sheet td:last-child {
   padding: 0 8px;
@@ -305,8 +308,8 @@
   margin-top: 20px;
 }
 .planner-workbook-tabs button[aria-selected='true'] {
-  border-color: #e97642;
-  background: #3b2b26;
+  border-color: var(--selected-border);
+  background: var(--selected-background);
 }
 .planner-sheet--full table {
   table-layout: fixed;
@@ -396,7 +399,7 @@
 }
 .planner-service,
 .planner-ticket {
-  background: #111d2e;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 22px;
@@ -451,7 +454,7 @@
   margin-top: 24px;
 }
 .planner-ticket {
-  border-top: 3px solid #b1a2d2;
+  border-top: 3px solid var(--border-strong);
 }
 .planner-ticket dl {
   display: grid;
@@ -517,15 +520,15 @@
   max-height: 260px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: var(--text-primary, #edf2f7);
-  background: #17263b;
+  color: var(--text-primary);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
   margin: 4px 0 0;
   padding: 4px;
   list-style: none;
   box-shadow: 0 10px 24px #0006;
-  scrollbar-color: #52657f #17263b;
+  scrollbar-color: var(--text-secondary) var(--surface);
 }
 .planner-terminal-options li {
   padding: 10px 12px;
@@ -533,7 +536,7 @@
 }
 .planner-terminal-options li:hover,
 .planner-terminal-options li[aria-selected='true'] {
-  background: #304664;
+  background: var(--surface-hover);
 }
 .planner-search-actions {
   display: flex;
@@ -543,7 +546,7 @@
 }
 
 .planner-search a {
-  color: var(--color-primary, #7dd3fc);
+  color: var(--accent);
 }
 .route-planner > .planner-service-heading {
   margin-top: 24px;
@@ -561,8 +564,8 @@
   overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0c1625;
-  scrollbar-color: #52657f #17263b;
+  background: var(--input-background);
+  scrollbar-color: var(--text-secondary) var(--surface);
 }
 .route-directory-row {
   display: flex;
@@ -590,10 +593,10 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text-primary);
-  background: #111d2e;
+  background: var(--surface);
 }
 .route-delete-dialog::backdrop {
-  background: #0009;
+  background: var(--backdrop);
 }
 .route-delete-dialog h3 {
   margin-top: 0;
@@ -602,7 +605,7 @@
   line-height: 1.6;
 }
 .ticket-purchase-warning {
-  color: #ffd18b;
+  color: var(--warning);
   font-weight: 600;
 }
 .route-editor {
@@ -648,7 +651,7 @@
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #0c1625;
+  background: var(--input-background);
 }
 .route-connection-section h4 {
   overflow-wrap: anywhere;
@@ -725,7 +728,7 @@
 }
 .ticket-meetups {
   padding: 12px;
-  background: #30554455;
+  background: var(--success-background);
   border-radius: 6px;
 }
 .ticket-meetups summary {
@@ -737,26 +740,26 @@
 }
 .ticket-warning {
   padding: 14px;
-  background: #70532a44;
-  border: 1px solid #a58046;
+  background: var(--warning-background);
+  border: 1px solid var(--warning-border);
   border-radius: 6px;
   line-height: 1.6;
 }
 .ticket--blocked,
 .ticket--review {
-  border-top-color: #d9b16e;
+  border-top-color: var(--warning);
 }
 .planner-ticket .ticket-fighting {
   font-size: 28px;
 }
 .ticket-generator a {
-  color: var(--color-primary, #7dd3fc);
+  color: var(--accent);
 }
 
 .planner-trainer-settings {
   margin-top: 1.5rem;
   padding: 1rem;
-  border: 1px solid #40516b;
+  border: 1px solid var(--border);
   border-radius: 12px;
 }
 .workbook-import-dialog {
@@ -764,11 +767,11 @@
   padding: 24px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--bg-secondary, #18202e);
-  color: var(--text-primary, #f2f4f8);
+  background: var(--surface);
+  color: var(--text-primary);
 }
 .workbook-import-dialog::backdrop {
-  background: #0009;
+  background: var(--backdrop);
 }
 .workbook-import-dialog fieldset {
   display: grid;
@@ -806,6 +809,6 @@
 .ticket-training {
   margin: 1rem 0;
   padding: 1rem;
-  border-left: 3px solid #d8b86a;
-  background: #d8b86a12;
+  border-left: 3px solid var(--warning-border);
+  background: var(--warning-background);
 }

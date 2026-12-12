@@ -35,7 +35,7 @@ export function createWebRenderer(
   dispose: () => void
 } {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
-  renderer.setClearColor(0x000000)
+  renderer.setClearColor(0x272727)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   const canvas = renderer.domElement
   canvas.setAttribute(

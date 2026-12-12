@@ -346,7 +346,7 @@ if (!process.versions.electron) {
           await evaluate(
             `(() => { const style = getComputedStyle(document.querySelector('.planner-terminal-options')); return [style.overflowY, style.maxHeight, style.backgroundColor] })()`
           ),
-          ['auto', '260px', 'rgb(23, 38, 59)']
+          ['auto', '260px', 'rgb(32, 32, 32)']
         )
         assert.equal(
           await evaluate(`document.querySelectorAll('.planner-search select').length`),

@@ -6,15 +6,37 @@
 :root {
   font-family: Arial, Helvetica, sans-serif;
 
-  --background: #090e18;
-  --sidebar: #111c2e;
-  --surface: #17253a;
-  --surface-hover: #223653;
-  --border: #293a54;
+  /* Shared charcoal palette from the dashboard and sidebar. */
+  --background: #272727;
+  --sidebar: #272727;
+  --surface: #202020;
+  --surface-hover: #353535;
+  --border: #484848;
+  --border-strong: #777;
 
-  --text-primary: #f2f5fc;
-  --text-secondary: #99aac5;
-  --accent: #de4c09;
+  --text-primary: #ddd;
+  --text-secondary: #aaa;
+  --text-muted: #999;
+  --text-emphasis: #fff;
+  --accent: #ddd;
+  --focus: #fff;
+  --input-background: #202020;
+  --action: #353535;
+  --action-hover: #484848;
+  --selected-background: #353535;
+  --selected-border: #ccc;
+
+  --danger: #e4a3a3;
+  --danger-background: #382828;
+  --danger-hover: #4b3030;
+  --danger-border: #946262;
+  --warning: #e0c391;
+  --warning-background: #332e25;
+  --warning-border: #8c7957;
+  --success: #b5ccb9;
+  --success-background: #29322c;
+  --overlay: #202020ed;
+  --backdrop: #000b;
 }
 
 *,
@@ -73,8 +95,33 @@ button {
 }
 
 button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
+}
+
+.main-content a:not([class]) {
+  color: var(--accent);
+}
+
+.main-content a:not([class]):hover {
+  color: var(--text-emphasis);
+}
+
+.main-content a:not([class]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.main-content input,
+.main-content select,
+.main-content textarea {
+  accent-color: var(--accent);
+  color-scheme: dark;
+}
+
+.main-content input::placeholder,
+.main-content textarea::placeholder {
+  color: var(--text-muted);
 }
 
 /* ===================================
@@ -514,7 +561,7 @@ button:focus-visible {
   height: 44px;
   flex-shrink: 0;
 
-  background: #111b2d;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 
   user-select: none;
@@ -538,15 +585,15 @@ button:focus-visible {
   height: 25px;
 
   border-radius: 6px;
-  background: #304d78;
-  color: white;
+  background: var(--surface-hover);
+  color: var(--text-primary);
 
   font-size: 13px;
   font-weight: bold;
 }
 
 .titlebar-name {
-  color: #dfe8fa;
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.3px;
@@ -574,7 +621,7 @@ button:focus-visible {
   border-radius: 0;
 
   background: transparent;
-  color: #dae4f5;
+  color: var(--text-primary);
 
   font-size: 19px;
   line-height: 1;
@@ -583,15 +630,15 @@ button:focus-visible {
 }
 
 .titlebar-button:hover {
-  background: #293d5d;
+  background: var(--surface-hover);
 }
 
 .titlebar-button:active {
-  background: #355178;
+  background: var(--action-hover);
 }
 
 .titlebar-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
 
@@ -602,4 +649,53 @@ button:focus-visible {
 
 .titlebar-close:active {
   background: #a9232c;
+}
+
+/* Office status and connection settings retain their compact layout. */
+.office-bar {
+  padding: 6px 16px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.office-bar button {
+  background: var(--action);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+
+.office-bar button:hover:not(:disabled) {
+  background: var(--action-hover);
+  color: var(--text-emphasis);
+}
+
+.office-bar input,
+.office-bar select {
+  background: var(--input-background);
+  border-color: var(--border);
+  color: var(--text-primary);
+  color-scheme: dark;
+}
+
+.office-bar input::placeholder {
+  color: var(--text-muted);
+}
+
+.office-bar input:focus-visible,
+.office-bar select:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.office-bar section {
+  color: var(--text-secondary);
+}
+
+.office-bar pre {
+  background: var(--background);
+  color: var(--text-primary);
+}
+
+.office-bar [role='alert'] {
+  color: var(--warning);
 }

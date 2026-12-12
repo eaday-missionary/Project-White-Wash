@@ -172,6 +172,8 @@ if (!process.versions.electron) {
           'Edited color survives graph rebuilds'
         )
         await run(`document.querySelector('[aria-label="Cancel rename"]').click()`)
+        await wait(`!document.querySelector('input[aria-label="Node color"]')`)
+        await pause(100) // Let the closed editor reach the captured frame.
         // The focused center should stay large even with distant connected nodes.
         const image = await win.webContents.capturePage()
         fs.writeFileSync(path.join(os.tmpdir(), 'white-wash-the-web-colors.png'), image.toPNG())

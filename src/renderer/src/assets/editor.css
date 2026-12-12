@@ -21,7 +21,7 @@
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #101b2d;
+  background: var(--surface);
 }
 
 .editor-row strong {
@@ -65,10 +65,10 @@
   resize: vertical;
 
   padding: 12px;
-  border: 1px solid #3a4f6c;
+  border: 1px solid var(--border);
   border-radius: 8px;
 
-  background: #0b1423;
+  background: var(--input-background);
   color: var(--text-primary);
   font: inherit;
   font-weight: 400;
@@ -76,7 +76,7 @@
 }
 
 .editor-field textarea:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -88,7 +88,7 @@
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #101b2d;
+  background: var(--surface);
 }
 
 .editor-step > strong {
@@ -103,11 +103,11 @@
 .editor-notice {
   margin: 0 0 20px;
   padding: 12px 16px;
-  border: 1px solid #456080;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
 
-  background: #1b304c;
-  color: #e1eaff;
+  background: var(--surface-hover);
+  color: var(--text-primary);
   font-size: 13px;
   line-height: 1.6;
 
