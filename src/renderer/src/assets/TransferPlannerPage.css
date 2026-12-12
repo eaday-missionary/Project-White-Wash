@@ -170,6 +170,7 @@
 }
 .planner-switch[aria-checked='true'] .planner-switch-track::after {
   transform: translateY(18px);
+  background: var(--accent-rust);
 }
 .planner-sheet--full .workbook-column--title {
   width: 76px;
@@ -195,6 +196,7 @@
   transform: translate(16px, calc(-1 * var(--bar-rise))) skewX(calc(-1 * var(--bar-lean)));
   box-shadow: 10px 14px 0 #0003;
   border-color: var(--selected-border);
+  border-left-color: var(--accent-rust);
   z-index: 1;
 }
 .planner-bar-content {
@@ -276,9 +278,11 @@
   background: var(--surface);
   box-shadow: 0 6px 16px #0003;
 }
-.planner-nav button[aria-current='page'] {
+.planner-nav button[aria-current='page'],
+.planner-nav button[aria-current='page']:hover {
   border-color: var(--selected-border);
-  background: var(--selected-background);
+  background: var(--selected-button-background);
+  color: var(--text-emphasis);
 }
 .planner-section-heading h2 {
   font-size: 23px;
@@ -390,9 +394,11 @@
   gap: 8px;
   margin-top: 20px;
 }
-.planner-workbook-tabs button[aria-selected='true'] {
+.planner-workbook-tabs button[aria-selected='true'],
+.planner-workbook-tabs button[aria-selected='true']:hover {
   border-color: var(--selected-border);
-  background: var(--selected-background);
+  background: var(--selected-button-background);
+  color: var(--text-emphasis);
 }
 .planner-sheet--full table {
   table-layout: fixed;
@@ -537,7 +543,7 @@
   margin-top: 24px;
 }
 .planner-ticket {
-  border-top: 3px solid var(--border-strong);
+  border-top: 3px solid var(--accent-line);
 }
 .planner-ticket dl {
   display: grid;
@@ -853,6 +859,7 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--text-primary);
+  border-top-color: var(--accent-line);
 }
 .workbook-import-dialog::backdrop {
   background: var(--backdrop);
@@ -897,4 +904,10 @@
   padding: 1rem;
   border-left: 3px solid var(--warning-border);
   background: var(--warning-background);
+}
+
+.planner-general-settings,
+.planner-trainer-settings,
+.route-delete-dialog {
+  border-top-color: var(--accent-line);
 }

@@ -10,6 +10,7 @@
   margin: 0.6em 0;
 }
 .dashboard-hub-copy p:first-child {
+  color: var(--accent-label);
   font-size: 0.75em;
   letter-spacing: 0.12em;
 }
@@ -35,4 +36,13 @@
 .dashboard-brush-toggle:focus-visible {
   outline: 2px solid white;
   outline-offset: 2px;
+}
+
+.dashboard-brush-toggle:is(:hover, [aria-pressed='true']) {
+  border-color: var(--accent-line);
+}
+
+.dashboard-brush-toggle[aria-pressed='true'] {
+  background: var(--selected-button-background);
+  color: var(--text-emphasis);
 }
