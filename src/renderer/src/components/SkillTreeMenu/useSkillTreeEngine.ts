@@ -23,36 +23,17 @@ interface EngineInternals {
 
 function styleTreeCanvas(canvas: HTMLCanvasElement): () => void {
   const context = canvas.getContext('2d')
-  const style = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'fillStyle')
-  if (!context || !style?.set) return () => {}
-
-  // Expertrees paints only the orbiting particles with a hex fill ending in 90.
-  // Override that fill on this canvas and retain the context transition fade.
-  Object.defineProperty(context, 'fillStyle', {
-    ...style,
-    set(value: string | CanvasGradient | CanvasPattern) {
-      if (typeof value === 'string' && /^#[0-9a-f]{6}90$/i.test(value)) {
-        context.globalAlpha = Math.min(1, context.globalAlpha / 0.6)
-        value = '#ffffff'
-      }
-      style.set?.call(context, value)
-    }
-  })
+  if (!context) return () => {}
 
   const fillText = context.fillText
   const pixelRatio = window.devicePixelRatio || 1
   context.fillText = (...args) => {
     context.save()
-    // Expertrees uses a top baseline for connector labels and centers the larger labels.
-    if (context.textBaseline === 'top') {
-      const font = context.font.replace(/^[\d.]+(?=px )/, (size) => String(Number(size) * 1.2))
-      context.font = `bold ${font}`
-    }
     const transform = context.getTransform()
     const scale = Math.hypot(transform.a, transform.b) / pixelRatio
     const metrics = context.measureText(args[0])
-    const paddingX = 6 / scale
-    const paddingY = 4 / scale
+    const paddingX = 3
+    const paddingY = 2
     context.save()
     context.shadowColor = 'transparent'
     context.fillStyle = 'rgba(160, 164, 170, 0.10)'
@@ -62,19 +43,16 @@ function styleTreeCanvas(canvas: HTMLCanvasElement): () => void {
       args[2] - metrics.actualBoundingBoxAscent - paddingY,
       metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight + paddingX * 2,
       metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent + paddingY * 2,
-      5 / scale
+      Math.min(3, 5 / scale)
     )
     context.fill()
     context.restore()
-    context.shadowColor = 'rgba(0, 0, 0, 0.8)'
-    context.shadowBlur = 3 * pixelRatio
-    context.shadowOffsetY = pixelRatio
+    context.shadowColor = 'transparent'
     fillText.apply(context, args)
     context.restore()
   }
 
   return () => {
-    Reflect.deleteProperty(context, 'fillStyle')
     context.fillText = fillText
   }
 }
@@ -91,7 +69,11 @@ function getNavigationPath(graph: SkillGraph, nodeId: string | null): Navigation
   return path.reverse()
 }
 
-function bindCamera(canvas: HTMLCanvasElement, camera: InteractionController): () => void {
+function bindCamera(
+  canvas: HTMLCanvasElement,
+  camera: InteractionController,
+  positions: Map<string, Position>
+): () => void {
   let frame = 0
   let crossedBoundary = false
 
@@ -108,8 +90,16 @@ function bindCamera(canvas: HTMLCanvasElement, camera: InteractionController): (
     if (event.type !== 'pan:change') return
     const centerX = canvas.clientWidth / 2
     const centerY = canvas.clientHeight / 2
-    const limitX = centerX * 0.7
-    const limitY = centerY * 0.7
+    // Expanded root rows must remain reachable with pan at every zoom level.
+    const points = [...positions.values()]
+    const limitX = Math.max(
+      centerX * 0.7,
+      ...points.map((p) => Math.abs(p.x) * camera.state.zoom - centerX + 80)
+    )
+    const limitY = Math.max(
+      centerY * 0.7,
+      ...points.map((p) => Math.abs(p.y) * camera.state.zoom - centerY + 80)
+    )
     const dx = event.pan.x - centerX
     const dy = event.pan.y - centerY
     if (Math.abs(dx) <= limitX && Math.abs(dy) <= limitY) return
@@ -259,7 +249,11 @@ export function useSkillTreeEngine(
       const { zoom, pan } = savedCamera.current
       camera.resetToCenter(zoom, pan.x, pan.y)
     }
-    const unbindCamera = bindCamera(canvas, camera)
+    const unbindCamera = bindCamera(
+      canvas,
+      camera,
+      (engine as unknown as EngineInternals)._positions
+    )
     const hideHover = (): void => {
       keepHover()
       setHovered(null)
