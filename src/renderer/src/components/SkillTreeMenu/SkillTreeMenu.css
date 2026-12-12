@@ -349,7 +349,7 @@
 }
 
 .skill-tree-menu__mini-tree [aria-current] {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--surface-hover);
   font-weight: bold;
 }
@@ -499,6 +499,7 @@
   outline: 1px solid var(--focus);
   outline-offset: -1px;
   background: var(--surface-hover);
+  box-shadow: inset 0 0 0 1px var(--accent-rust);
 }
 
 @media (max-width: 700px) {
@@ -594,6 +595,10 @@
   font-weight: 600;
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+
+.skill-tree-menu__path [aria-current] {
+  color: var(--accent-label);
 }
 
 .tree-items__category-body,
