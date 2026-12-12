@@ -163,7 +163,7 @@ if (!process.versions.electron) {
         await evaluate(
           `document.querySelector('.radial-segment-path').dispatchEvent(new MouseEvent('click', {bubbles:true}))`
         )
-        await waitFor(`document.querySelectorAll('.planner-bar').length === 5`)
+        await waitFor(`document.querySelectorAll('.planner-bar').length === 4`)
         await evaluate(`document.querySelector('.planner-bar--workbook').click()`)
         await click('+ Add missionary')
         await waitFor(`document.querySelectorAll('tbody tr').length === 1`)
@@ -199,7 +199,7 @@ if (!process.versions.electron) {
         assert.equal(compact.overflow, 'ellipsis')
         assert.equal(compact.value, longNote)
         assert.equal(compact.title, longNote)
-        assert.equal(compact.columns, 13)
+        assert.equal(compact.columns, 14)
         assert.equal(compact.selected, 'true')
         await evaluate(
           `document.querySelector('#workbook-full-tab').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}))`
@@ -215,7 +215,7 @@ if (!process.versions.electron) {
         await waitFor(`!!document.querySelector('.planner-sheet--full')`)
         await input('[aria-label="Notes, row 1"]', 'Travel together')
         win.setSize(1400, 950)
-        await click('Ticket schedules')
+        await click('Scheduler')
         await click('+ Add service')
         await waitFor(
           `document.querySelectorAll('.planner-services .planner-service').length === 1`
@@ -243,7 +243,7 @@ if (!process.versions.electron) {
         await waitFor(`document.querySelectorAll('.planner-time').length === 1`)
         await input('input[type="time"]', '08:00')
         await click('+ Add departure time')
-        await click('Ticket generator')
+        await click('Tickets')
         await waitFor(`document.querySelector('.planner-ticket h3')?.textContent === '민수'`)
         assert.equal(
           await evaluate(`document.querySelector('.planner-tickets').textContent.includes('수지')`),
@@ -327,7 +327,7 @@ if (!process.versions.electron) {
         )
         await click('Delete')
         await waitFor(`document.querySelectorAll('tbody tr').length === 0`)
-        await click('Ticket schedules')
+        await click('Scheduler')
         await click('Remove time')
         await waitFor(`document.querySelectorAll('.planner-time').length === 1`)
         await click('Delete service')
@@ -454,18 +454,12 @@ if (!process.versions.electron) {
           true
         )
         await click('← Main menu')
-        await waitFor(`document.querySelectorAll('.planner-bar').length === 5`)
+        await waitFor(`document.querySelectorAll('.planner-bar').length === 4`)
         assert.deepEqual(
           await evaluate(
             `[...document.querySelectorAll('.planner-bar-copy strong')].map(el => el.textContent)`
           ),
-          [
-            'Missionary workbook',
-            'Route Planner',
-            'Ticket schedules',
-            'Ticket generator',
-            'Final Output'
-          ]
+          ['Missionary workbook', 'Route Planner', 'Scheduler', 'Tickets']
         )
         await evaluate(`document.querySelector('.planner-bar--routes').click()`)
         await waitFor(`!!document.querySelector('[aria-label="Station directory"]')`)
@@ -840,6 +834,7 @@ if (!process.versions.electron) {
         await click('Missionary workbook')
         await click('+ Add missionary')
         await waitFor(`document.querySelectorAll('.planner-sheet tbody tr').length === 1`)
+        await evaluate(`document.querySelector('[aria-label="Elder/Sister, row 1"]').click()`)
         await input('[aria-label="First name, row 1"]', '김민수')
         await input('[aria-label="Current area, row 1"]', '수지')
         await input('[aria-label="New area, row 1"]', '수지')
@@ -854,6 +849,7 @@ if (!process.versions.electron) {
         assert.ok(
           exportedWorkbook.includes('Preferred departure from,Preferred departure until,CSV Notes')
         )
+        assert.ok(exportedWorkbook.includes('Sister,김민수'))
         assert.ok(exportedWorkbook.includes('08:45,18:00'))
         assert.equal(exportedWorkbook.includes('Test scenario'), false)
         assert.ok(exportedWorkbook.includes('"함께, ""travel"""'))

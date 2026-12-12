@@ -1,3 +1,4 @@
+import VerticalSwitch from '../components/VerticalSwitch'
 import { useMemo, useState, type JSX } from 'react'
 import { useTransferPlanner, type Schedule } from '../data/transferPlanner'
 import { serviceNames, stationGroups } from '../data/transportOptions'
@@ -7,9 +8,10 @@ import RoutePlanner from '../components/RoutePlanner'
 import TicketGenerator from '../components/TicketGenerator'
 import WorkbookFiles from '../components/WorkbookFiles'
 import FinalOutput from '../components/FinalOutput'
-import { finalTicketOutput } from '../../../shared/ticketOutput'
+import GeneralSettings from '../components/GeneralSettings'
+import { finalTicketOutput, ticketList } from '../../../shared/ticketOutput'
 
-type Menu = 'workbook' | 'routes' | 'schedules' | 'tickets' | 'output'
+type Menu = 'workbook' | 'routes' | 'schedules' | 'tickets'
 type WorkbookView = 'detailed' | 'full'
 
 const stationNames = stationGroups.flatMap((group) => group.stations)
@@ -33,9 +35,8 @@ function StationOptions(): JSX.Element {
 const menus: { id: Menu; title: string; description: string }[] = [
   { id: 'workbook', title: 'Missionary workbook', description: 'People, companions, and areas' },
   { id: 'routes', title: 'Route Planner', description: 'Station connections and area access' },
-  { id: 'schedules', title: 'Ticket schedules', description: 'Bus, train, and subway services' },
-  { id: 'tickets', title: 'Ticket generator', description: 'Individual travel plans' },
-  { id: 'output', title: 'Final Output', description: 'Travel tickets as plain text' }
+  { id: 'schedules', title: 'Scheduler', description: 'Bus, train, and subway services' },
+  { id: 'tickets', title: 'Tickets', description: 'Individual travel plans' }
 ]
 
 export default function TransferPlannerPage(): JSX.Element {
@@ -45,9 +46,17 @@ export default function TransferPlannerPage(): JSX.Element {
     localStorage.getItem('transfer-planner:workbook-view') === 'full' ? 'full' : 'detailed'
   )
   const planner = useTransferPlanner()
+  const [tab, setTab] = useState('Travel plans')
+  const general = planner.generalSettings
   const finalText = useMemo(
-    () => finalTicketOutput(planner.ticketBatch, planner.stations),
-    [planner.ticketBatch, planner.stations]
+    () =>
+      finalTicketOutput(
+        planner.ticketBatch,
+        planner.stations,
+        planner.missionaries,
+        general.stayingMessage
+      ),
+    [planner.ticketBatch, planner.stations, planner.missionaries, general.stayingMessage]
   )
   const { columns, missionaries, schedules, shared, error, write } = planner
   const title = menus.find((item) => item.id === menu)?.title
@@ -121,7 +130,6 @@ export default function TransferPlannerPage(): JSX.Element {
               <h2>{title}</h2>
             </div>
 
-            {menu === 'output' && <FinalOutput text={finalText} />}
             {menu === 'workbook' && (
               <>
                 <div className="planner-toolbar">
@@ -175,7 +183,8 @@ export default function TransferPlannerPage(): JSX.Element {
                 <p className="planner-hint">
                   Edit any cell directly. Use Tab to move between cells. Use full workbook names for
                   companions. Use the second companion columns for trios. Default departures:
-                  08:30–19:00, or 06:00–10:00 before training.
+                  {general.from}–{general.until}, or 06:00–{planner.trainerSettings.arrivalBy}{' '}
+                  before training.
                 </p>
                 <div
                   className={`planner-sheet planner-sheet--${workbookView}`}
@@ -209,7 +218,23 @@ export default function TransferPlannerPage(): JSX.Element {
                           <th scope="row">{index + 1}</th>
                           {columns.map((column) => (
                             <td key={column.id}>
-                              {column.id === 'currentArea' || column.id === 'newArea' ? (
+                              {column.id === 'title' ? (
+                                <VerticalSwitch
+                                  label={'Elder/Sister, row ' + (index + 1)}
+                                  up="Elder"
+                                  down="Sister"
+                                  checked={missionary.cells.title === 'Sister'}
+                                  onChange={(sister) =>
+                                    write('missionary', missionary.id, {
+                                      ...missionary,
+                                      cells: {
+                                        ...missionary.cells,
+                                        title: sister ? 'Sister' : 'Elder'
+                                      }
+                                    })
+                                  }
+                                />
+                              ) : column.id === 'currentArea' || column.id === 'newArea' ? (
                                 <select
                                   aria-label={`${column.label}, row ${index + 1}`}
                                   title={missionary.cells[column.id] || 'Select an area'}
@@ -259,14 +284,14 @@ export default function TransferPlannerPage(): JSX.Element {
                                     [
                                       'preferredDepartureStart',
                                       'From',
-                                      missionary.cells.training === 'true' ? '06:00' : '08:30'
+                                      missionary.cells.training === 'true' ? '06:00' : general.from
                                     ],
                                     [
                                       'preferredDepartureEnd',
                                       'Until',
                                       missionary.cells.training === 'true'
                                         ? planner.trainerSettings.arrivalBy
-                                        : '19:00'
+                                        : general.until
                                     ]
                                   ].map(([key, label, fallback]) => (
                                     <label key={key}>
@@ -320,6 +345,13 @@ export default function TransferPlannerPage(): JSX.Element {
                     </p>
                   )}
                 </div>
+                <details className="planner-general-settings">
+                  <summary>General settings</summary>
+                  <GeneralSettings
+                    settings={general}
+                    save={(value) => write('planner-settings', 'general', value)}
+                  />
+                </details>
                 <details className="planner-trainer-settings">
                   <summary>Trainer settings</summary>
                   {settingsError && <p role="alert">{settingsError}</p>}
@@ -585,7 +617,37 @@ export default function TransferPlannerPage(): JSX.Element {
               </>
             )}
 
-            {menu === 'tickets' && <TicketGenerator planner={planner} />}
+            {menu === 'tickets' && (
+              <>
+                <div className="planner-workbook-tabs" role="tablist" aria-label="Ticket view">
+                  {['Travel plans', 'Final Output', 'Ticket text'].map((name) => (
+                    <button
+                      key={name}
+                      role="tab"
+                      aria-selected={tab === name}
+                      onClick={() => setTab(name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <div hidden={tab !== 'Travel plans'}>
+                  <TicketGenerator planner={planner} />
+                </div>
+                {tab === 'Final Output' && <FinalOutput text={finalText} />}
+                {tab === 'Ticket text' && (
+                  <FinalOutput
+                    label="Ticket text"
+                    text={ticketList(planner.ticketBatch, planner.stations)}
+                    empty={
+                      planner.ticketBatch
+                        ? 'No intercity bus or train tickets.'
+                        : 'Generate tickets to see ticket text.'
+                    }
+                  />
+                )}
+              </>
+            )}
           </section>
         </>
       )}

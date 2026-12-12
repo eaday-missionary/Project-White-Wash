@@ -64,7 +64,7 @@
   position: absolute;
   bottom: calc(-1 * var(--bar-overhang));
   left: 3%;
-  width: calc((100% - var(--bar-slant-space)) * 0.18);
+  width: calc((100% - var(--bar-slant-space)) * 0.23);
   height: calc(100% + 60px);
   padding: 0;
   border: 1px solid var(--border);
@@ -81,20 +81,103 @@
     border-color 180ms ease;
 }
 .planner-bar--routes {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.2);
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.25);
   border-left-color: var(--border-strong);
 }
 .planner-bar--schedules {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.4);
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.5);
   border-left-color: var(--border-strong);
 }
 .planner-bar--tickets {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.6);
+  left: calc(3% + (100% - var(--bar-slant-space)) * 0.75);
   border-left-color: var(--border-strong);
 }
-.planner-bar--output {
-  left: calc(3% + (100% - var(--bar-slant-space)) * 0.8);
-  border-left-color: var(--border-strong);
+.planner-general {
+  display: grid;
+  gap: 18px;
+  max-width: 520px;
+  margin-top: 18px;
+}
+.planner-general ol {
+  margin: 4px 0;
+  padding-left: 26px;
+}
+.planner-general li button {
+  margin: 3px 4px;
+}
+.planner-general li span {
+  display: inline-block;
+  width: 140px;
+}
+.planner-general .planner-setting {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  border-radius: 8px;
+}
+.planner-general .planner-preferred-range {
+  min-width: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+.planner-page button.planner-switch {
+  display: grid;
+  grid-template-columns: 18px auto;
+  grid-template-rows: repeat(2, 19px);
+  align-items: center;
+  column-gap: 7px;
+  width: fit-content;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.planner-sheet .planner-switch {
+  margin: auto;
+}
+.planner-switch .active {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.planner-switch-track {
+  grid-row: 1 / 3;
+  height: 36px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--background);
+  border: 1px solid var(--border-strong);
+}
+.planner-switch:hover .planner-switch-track {
+  border-color: var(--selected-border);
+}
+.planner-switch-track::after {
+  content: '';
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 2px;
+  background: var(--text-primary);
+  border-radius: 50%;
+  transition: transform 150ms ease;
+}
+.planner-switch[aria-checked='true'] .planner-switch-track::after {
+  transform: translateY(18px);
+}
+.planner-sheet--full .workbook-column--title {
+  width: 76px;
+}
+.planner-page .planner-sheet--full button.planner-switch {
+  justify-content: center;
+  column-gap: 4px;
+  font-size: 11px;
 }
 .planner-final-output textarea {
   box-sizing: border-box;
@@ -756,6 +839,7 @@
   color: var(--accent);
 }
 
+.planner-general-settings,
 .planner-trainer-settings {
   margin-top: 1.5rem;
   padding: 1rem;
@@ -791,6 +875,7 @@
 .workbook-import-dialog p {
   line-height: 1.5;
 }
+.planner-general-settings summary,
 .planner-trainer-settings summary {
   cursor: pointer;
   font-weight: 600;
@@ -802,6 +887,7 @@
   padding-top: 1rem;
   align-items: end;
 }
+.planner-general-settings label,
 .planner-trainer-settings label {
   display: grid;
   gap: 0.4rem;

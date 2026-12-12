@@ -1,5 +1,5 @@
 import type { RouteStation } from './routes'
-import type { TicketBatch, TicketLeg, TravelTicket } from './tickets'
+import type { TicketBatch, TicketLeg, TravelTicket, TicketPerson } from './tickets'
 import { ticketTime } from './ticketPlanner'
 
 const normalize = (name: string): string => name.normalize('NFC').replace(/\s+/g, '').toLowerCase()
@@ -68,7 +68,9 @@ function travelText(notes: string[]): string[] {
 
 export function finalTicketOutput(
   batch: TicketBatch | undefined,
-  stations: RouteStation[]
+  stations: RouteStation[],
+  people: TicketPerson[] = [],
+  stayingMessage = '화이팅!'
 ): string {
   if (!batch) return ''
   const directory = new Map(stations.map((station) => [station.id, station]))
@@ -77,12 +79,35 @@ export function finalTicketOutput(
     leg.method === 'subway' ||
     (leg.untimed &&
       [leg.origin, leg.destination].some((id) => directory.get(id)?.mode === 'subway'))
+  const rows = new Map(people.map((p) => [p.id, p.cells]))
+  const names = new Map<string, string>()
+  const displayName = (ticket: TravelTicket): string => {
+    const cells = rows.get(ticket.id)
+    return cells?.lastName?.trim()
+      ? (cells.title === 'Sister' ? 'Sister' : 'Elder') + ' ' + cells.lastName.trim()
+      : ticket.name
+  }
+  for (const ticket of batch.tickets) {
+    const name = displayName(ticket)
+    names.set(
+      ticket.name,
+      names.has(ticket.name) && names.get(ticket.name) !== name ? ticket.name : name
+    )
+  }
+  const pattern = [...names.keys()]
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map((n) => n.replace(/[.*+?^$()|[\]\\]/g, '\\$&'))
+    .join('|')
+  const references = new RegExp('(?<![\\p{L}\\p{N}])(?:' + pattern + ')(?![\\p{L}\\p{N}])', 'gu')
+  const dialogue = (notes: string[]): string[] =>
+    travelText(notes).map((line) => line.replace(references, (n) => names.get(n) ?? n))
   function ticketText(ticket: TravelTicket): string {
-    const sections = [ticket.name]
+    const sections = [displayName(ticket)]
     if (ticket.legs.some((leg) => leg.method === 'subway'))
       sections[0] += '\nWARNING! Please make sure your bus card is charged before you travel!'
-    if (ticket.status === 'fighting') return [...sections, '화이팅!'].join('\n\n')
-    sections.push(...travelText(ticket.instructions))
+    if (ticket.status === 'fighting') return [...sections, stayingMessage].join('\n\n')
+    sections.push(...dialogue(ticket.instructions))
     function training(index: number): void {
       if (ticket.training?.afterLeg !== index) return
       sections.push(
@@ -114,10 +139,10 @@ export function finalTicketOutput(
     training(ticket.legs.length)
     if (ticket.status === 'blocked' && !ticket.legs.length)
       sections.push('Travel schedule unavailable.')
-    sections.push(...travelText(ticket.reunion))
+    sections.push(...dialogue(ticket.reunion))
     // Retain travel instructions from warnings, without copying diagnostic/review messages.
     sections.push(
-      ...travelText(
+      ...dialogue(
         ticket.issues.filter(
           (issue) =>
             issue === 'departure time is different from your current companion' ||
@@ -143,4 +168,51 @@ export function finalTicketOutput(
         companionOrder(area.tickets).map(ticketText).join('\n\n---------------\n\n')
     )
     .join('\n\n\n')
+}
+
+export function ticketList(batch: TicketBatch | undefined, stations: RouteStation[]): string {
+  if (!batch) return ''
+  const directory = new Map(stations.map((s) => [s.id, s.name]))
+  const groups = new Map<string, { leg: TicketLeg; count: number }>()
+  for (const ticket of batch.tickets)
+    for (const leg of ticket.legs) {
+      if (leg.method !== 'intercity' && leg.method !== 'train') continue
+      const key = JSON.stringify([
+        leg.method,
+        leg.origin,
+        leg.departure,
+        leg.destination,
+        leg.arrival
+      ])
+      const group = groups.get(key)
+      if (group) group.count++
+      else groups.set(key, { leg, count: 1 })
+    }
+  const name = (id: string): string => directory.get(id) ?? 'Removed station'
+  return ['intercity', 'train']
+    .map((mode) => {
+      const lines = [...groups.values()]
+        .filter((g) => g.leg.method === mode)
+        .sort(
+          ({ leg: a }, { leg: b }) =>
+            (a.departure ?? Infinity) - (b.departure ?? Infinity) ||
+            compare(name(a.origin), name(b.origin)) ||
+            compare(name(a.destination), name(b.destination)) ||
+            (a.arrival ?? Infinity) - (b.arrival ?? Infinity)
+        )
+        .map(
+          ({ leg, count }) =>
+            ticketTime(leg.departure) +
+            '  ' +
+            name(leg.origin) +
+            '  →  ' +
+            ticketTime(leg.arrival) +
+            '  ' +
+            name(leg.destination) +
+            (count > 1 ? '  × ' + count : '')
+        )
+      return lines.length ? [mode === 'train' ? 'Train' : 'Intercity Bus', ...lines].join('\n') : ''
+    })
+    .filter(Boolean)
+    .join('\n\n')
 }

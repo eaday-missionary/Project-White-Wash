@@ -91,6 +91,20 @@ export function tutorial(v: unknown): boolean {
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'planner-settings' && v.id === 'general') {
+    const modes = v.priority
+    return (
+      Array.isArray(modes) &&
+      modes.length === 3 &&
+      ['intercity', 'subway', 'train'].every((mode) => modes.includes(mode)) &&
+      typeof v.shortest === 'boolean' &&
+      required(v.stayingMessage) &&
+      [v.from, v.until].every(
+        (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
+      ) &&
+      String(v.from) <= String(v.until)
+    )
+  }
   if (kind === 'planner-settings')
     return (
       required(v.id) &&

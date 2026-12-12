@@ -5,9 +5,11 @@ import type {
   TransportResult,
   TransportStation
 } from './transport'
+import { defaultGeneralSettings } from './tickets.js'
 import type { TicketBatch, TicketLeg, TicketPerson, TravelTicket, TrainerSettings } from './tickets'
 
 export type TicketInputs = {
+  generalSettings?: import('./tickets').GeneralSettings
   trainerSettings?: TrainerSettings
   missionaries: TicketPerson[]
   stations: RouteStation[]
@@ -48,10 +50,15 @@ export function ticketTime(value: number | null): string {
 }
 function departureWindow(person: TicketPerson, input: TicketInputs): [number, number] | null {
   const trainer = person.cells.training === 'true'
-  const from = timeMinutes(person.cells.preferredDepartureStart || (trainer ? '06:00' : '08:30'))
+  const from = timeMinutes(
+    person.cells.preferredDepartureStart ||
+      (trainer ? '06:00' : (input.generalSettings?.from ?? defaultGeneralSettings.from))
+  )
   const until = timeMinutes(
     person.cells.preferredDepartureEnd ||
-      (trainer ? input.trainerSettings?.arrivalBy || '10:00' : '19:00')
+      (trainer
+        ? input.trainerSettings?.arrivalBy || '10:00'
+        : (input.generalSettings?.until ?? defaultGeneralSettings.until))
   )
   return from === null || until === null || from > until ? null : [from, until]
 }
@@ -107,6 +114,19 @@ export function ticketInputKey(input: TicketInputs, bufferMinutes: number): stri
   // Store the exact input snapshot, avoiding hash collisions and array-order false positives.
   return JSON.stringify({
     version: 6,
+    routing:
+      input.generalSettings &&
+      (input.generalSettings.shortest ||
+        input.generalSettings.priority.join() !== defaultGeneralSettings.priority.join() ||
+        input.generalSettings.from !== defaultGeneralSettings.from ||
+        input.generalSettings.until !== defaultGeneralSettings.until)
+        ? [
+            input.generalSettings.priority,
+            input.generalSettings.shortest,
+            input.generalSettings.from,
+            input.generalSettings.until
+          ]
+        : undefined,
     trainerSettings: input.trainerSettings,
     bufferMinutes,
     missionaries: sorted(input.missionaries).map((p) => ({
@@ -261,12 +281,23 @@ export async function generateTickets(
       )
     return edgeResults.get(key)!
   }
-  const penalty = (e: Edge): number =>
-    e.method === 'train'
-      ? 1000
-      : e.method === 'subway' || (untimed(e, stations) && !['walk', 'other'].includes(e.method))
-        ? 1
+  const onwardEnd = timeMinutes(input.generalSettings?.until ?? defaultGeneralSettings.until)!
+  const priority = input.generalSettings?.priority ?? defaultGeneralSettings.priority
+  const shortest = input.generalSettings?.shortest
+  const penalty = (e: Edge): number => {
+    if (e.method === 'walk' || e.method === 'other') return 0
+    const mode = e.method === 'train' ? 'train' : untimed(e, stations) ? 'subway' : 'intercity'
+    return [0, 1, 1000][priority.indexOf(mode)]
+  }
+  // Elapsed time is a lower bound for every continuation, including local
+  // prefixes shifted backwards from the first available service.
+  const elapsed = (state: State): number =>
+    state.ready === null
+      ? Infinity
+      : state.legs.length
+        ? state.ready - (state.legs[0].departure ?? 0)
         : 0
+  const durationOrder = (a: State, b: State): number => (shortest ? elapsed(a) - elapsed(b) : 0)
 
   async function searchRoutes(
     starts: string[],
@@ -316,6 +347,8 @@ export async function generateTickets(
         )
       if (prior.some((p) => signature(p) === signature(state))) return
       const dominates = (a: State, b: State): boolean =>
+        (!shortest ||
+          ((a.legs[0].departure ?? 0) >= (b.legs[0].departure ?? 0) && elapsed(a) <= elapsed(b))) &&
         a.legs.length <= b.legs.length &&
         a.penalty <= b.penalty &&
         (a.ready ?? Infinity) <= (b.ready ?? Infinity) &&
@@ -329,6 +362,7 @@ export async function generateTickets(
       check()
       frontier.sort(
         (a, b) =>
+          durationOrder(a, b) ||
           a.legs.length + distance.get(a.node)! - b.legs.length - distance.get(b.node)! ||
           a.penalty - b.penalty ||
           a.legs.length - b.legs.length ||
@@ -612,7 +646,7 @@ export async function generateTickets(
         [location],
         ends,
         trainingEnd + 45,
-        19 * 60,
+        onwardEnd,
         trainingEnd + 45
       )
       for (const before of inbound)
@@ -631,7 +665,11 @@ export async function generateTickets(
           })
         }
       plans.sort(
-        (a, b) => a.legs.length - b.legs.length || a.penalty - b.penalty || compareTimes(a, b)
+        (a, b) =>
+          durationOrder(a, b) ||
+          a.legs.length - b.legs.length ||
+          a.penalty - b.penalty ||
+          compareTimes(a, b)
       )
       plans = plans.slice(0, 3)
       t.training = {
@@ -773,16 +811,12 @@ export async function generateTickets(
         const starts = departure ? [target] : start.stations,
           ends = departure ? end.stations : [target]
         const trainer = c.plans[0].training
-        const from = timeMinutes(
-          person.cells.preferredDepartureStart || (trainer ? '06:00' : '08:30')
-        )
-        const until = timeMinutes(
-          person.cells.preferredDepartureEnd || (trainer ? ticketTime(trainer.arrivalBy) : '19:00')
-        )
-        if (from === null || until === null) {
+        const window = departureWindow(person, input)
+        if (!window) {
           possible = false
           break
         }
+        const [from, until] = window
         let planned: State | undefined,
           training = trainer
         if (trainer) {
@@ -803,7 +837,7 @@ export async function generateTickets(
               [trainer.location],
               ends,
               trainer.ends + 45,
-              19 * 60,
+              onwardEnd,
               true,
               false,
               trainer.ends + 45

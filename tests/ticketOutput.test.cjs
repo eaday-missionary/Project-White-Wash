@@ -22,7 +22,7 @@ function load(entry) {
   )
   return mod.exports
 }
-const { finalTicketOutput } = load('src/shared/ticketOutput.ts')
+const { finalTicketOutput, ticketList } = load('src/shared/ticketOutput.ts')
 const stations = [
   { id: 'a', name: '출발터미널', mode: 'intercity' },
   { id: 'b', name: '도착터미널', mode: 'intercity' },
@@ -229,4 +229,35 @@ test('reflects changed selected tickets and companion pickup notes, without muta
   assert.match(next, /Departure time: 14:00/)
   assert.match(next, /Meet Traveler at 도착터미널 at 15:00\./)
   assert.doesNotMatch(next, /10:00/)
+})
+
+test('ticket list counts selected rides across legs and excludes other travel', () => {
+  const list = ticketList(
+    batch(
+      ticket('A', { legs: [leg(), leg({ method: 'train' }), leg({ method: 'subway' })] }),
+      ticket('B')
+    ),
+    stations
+  )
+  assert.equal(
+    list,
+    'Intercity Bus\n09:00  출발터미널  →  10:00  도착터미널  × 2\n\nTrain\n09:00  출발터미널  →  10:00  도착터미널'
+  )
+})
+test('titles apply to headings and pickup notes, with custom staying message', () => {
+  const text = finalTicketOutput(
+    batch(
+      ticket('Ann Lane', { reunion: ['Meet Ethan Day.'] }),
+      ticket('Ethan Day', { status: 'fighting' })
+    ),
+    stations,
+    [
+      { id: 'Ann Lane', cells: { title: 'Sister', lastName: 'Lane' } },
+      { id: 'Ethan Day', cells: { lastName: 'Day' } }
+    ],
+    'Stay here!'
+  )
+  assert.match(text, /Sister Lane/)
+  assert.match(text, /Meet Elder Day/)
+  assert.match(text, /Elder Day\n\nStay here!/)
 })
