@@ -1051,3 +1051,35 @@ test('trainers retain individual feasible inbound trips when the shared window h
   assert.equal(batch.tickets[0].legs[0].departure, 390)
   assert.equal(batch.tickets[1].legs[0].departure, 510)
 })
+
+test('settings reorder travel modes, minimize elapsed time and respect individual windows', async () => {
+  const f = fixture(
+    [station('A'), station('B'), station('S', 'subway')],
+    [edge('A', 'B'), edge('A', 'S', 'subway', 10), edge('S', 'B', 'subway', 10)],
+    [area('Home', 'A'), area('New', 'B')],
+    [person('Kim', 'Home', 'New')],
+    {
+      'intercity-A>intercity-B': [
+        row('09:00', '11:00'),
+        row('10:00', '11:00'),
+        row('11:00', '13:00'),
+        row('12:00', '12:10')
+      ]
+    }
+  )
+  const settings = (f.input.generalSettings = {
+    ...load('src/shared/tickets.ts').defaultGeneralSettings,
+    from: '10:00',
+    until: '11:00'
+  })
+  const legs = async () => (await f.run()).tickets[0].legs
+  assert.equal((await legs())[0].departure, 600)
+  settings.shortest = true
+  assert.equal((await legs()).length, 2)
+  f.input.missionaries[0].cells.preferredDepartureEnd = '13:00'
+  assert.equal((await legs())[0].departure, 720)
+  settings.shortest = false
+  f.input.connections.push(edge('A', 'B', 'subway', 120))
+  settings.priority = ['subway', 'intercity', 'train']
+  assert.equal((await legs())[0].method, 'subway')
+})

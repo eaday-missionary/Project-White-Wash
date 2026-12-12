@@ -1,6 +1,24 @@
 import type { RouteConnection } from './routes'
 import type { TransportResult } from './transport'
 
+export type TravelMode = 'intercity' | 'subway' | 'train'
+export type GeneralSettings = {
+  id: 'general'
+  stayingMessage: string
+  priority: TravelMode[]
+  shortest: boolean
+  from: string
+  until: string
+}
+export const defaultGeneralSettings: GeneralSettings = {
+  id: 'general',
+  stayingMessage: '화이팅!',
+  priority: ['intercity', 'subway', 'train'],
+  shortest: false,
+  from: '08:30',
+  until: '19:00'
+}
+
 export type TrainerSettings = {
   id: string
   arrivalBy: string

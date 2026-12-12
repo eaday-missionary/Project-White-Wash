@@ -25,9 +25,11 @@ export function exportWorkbookCsv(columns: Column[], rows: Row[]): string {
     fields.map((field) => field.label),
     ...rows.map((row) =>
       fields.map((field) =>
-        field.id === 'training'
-          ? String(row.cells.training === 'true')
-          : (row.cells[field.id] ?? '')
+        field.id === 'title'
+          ? row.cells.title || 'Elder'
+          : field.id === 'training'
+            ? String(row.cells.training === 'true')
+            : (row.cells[field.id] ?? '')
       )
     )
   ]
@@ -89,6 +91,8 @@ export function importWorkbookCsv(text: string, columns: Column[], allowedAreas:
     fields.forEach((field, i) => {
       const value = record[i]
       if (value.length > 200000) throw Error(`${line}: a cell exceeds the workbook's text limit.`)
+      if (field.id === 'title' && !['Elder', 'Sister'].includes(value))
+        throw Error(line + ' requires Elder or Sister.')
       if (field.id === 'training' && value !== 'true' && value !== 'false')
         throw Error(`${line}: Training must be true or false.`)
       if (

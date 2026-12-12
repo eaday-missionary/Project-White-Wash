@@ -70,6 +70,7 @@ if (!process.versions.electron) {
             id: 'kim',
             cells: {
               firstName: 'Kim',
+              title: 'Sister',
               lastName: 'Test',
               currentArea: 'Test Home',
               newArea: 'Test New',
@@ -219,7 +220,7 @@ if (!process.versions.electron) {
         await waitFor(
           `document.querySelector('.planner-empty')?.textContent.includes('Generate tickets')`
         )
-        await click('Ticket generator')
+        await click('Travel plans')
         await click('Generate tickets')
         await waitFor(`document.querySelectorAll('.ticket-legs > li').length === 2`)
         assert.equal(
@@ -266,17 +267,21 @@ if (!process.versions.electron) {
         )
         assert.match(
           plain,
-          /Kim Test\nWARNING! Please make sure your bus card is charged before you travel!/
+          /Sister Test\nWARNING! Please make sure your bus card is charged before you travel!/
         )
         assert.match(plain, /Departure time: 09:00/)
-        assert.match(plain, /Park Test will be waiting/)
+        assert.match(plain, /Elder Test will be waiting/)
         assert.match(plain, /WARNING! You must purchase tickets in person at 출발터미널/)
-        assert.ok(plain.indexOf('Kim Test\n') < plain.indexOf('Lee Test\n'))
+        assert.ok(plain.indexOf('Sister Test\n') < plain.indexOf('Elder Test\n'))
         assert.doesNotMatch(
           plain,
           /Needs review|Current companion|New companion|Timetable source|asamaru|우등|일반/
         )
-        await click('Ticket generator')
+        await click('Ticket text')
+        await waitFor(
+          `document.querySelector('textarea[aria-label="Ticket text"]')?.value.includes('09:00')`
+        )
+        await click('Travel plans')
         assert.equal(
           await evaluate(
             `document.querySelector('[aria-label="Travel plan for Kim Test"]').disabled`
@@ -319,7 +324,7 @@ if (!process.versions.electron) {
           1,
           'Final Output reuses the selected tickets without requests'
         )
-        await click('Ticket generator')
+        await click('Travel plans')
         await evaluate(
           `(()=>{const s=document.querySelector('[aria-label="Travel plan for Kim Test"]');s.value='0';s.dispatchEvent(new Event('change',{bubbles:true}))})()`
         )
@@ -364,7 +369,7 @@ if (!process.versions.electron) {
           await evaluate(`document.querySelector('[aria-label="Final ticket output"]').value`),
           /Visiting Test|missionary meetups|Timetable source|review/i
         )
-        await click('Ticket generator')
+        await click('Travel plans')
         assert.equal(await evaluate(`document.querySelector('.ticket-meetups').open`), false)
         assert.equal(
           await evaluate(`document.querySelector('.ticket-meetups summary').textContent`),
@@ -407,6 +412,13 @@ if (!process.versions.electron) {
             `document.querySelector('[aria-label="Training, row 1"]').type==='checkbox'`
           )
         )
+        assert.equal(
+          await evaluate(`document.querySelector('.planner-general-settings').open`),
+          false
+        )
+        await evaluate(`document.querySelector('.planner-general-settings').open=true`)
+        await evaluate(`document.querySelector('[aria-label="Move Subway up"]').click()`)
+        await click('Save general settings')
         await evaluate(`document.querySelector('.planner-trainer-settings').open=true`)
         await evaluate(
           `(()=>{const form=document.querySelector('.planner-trainer-settings form');const s=form.querySelector('select');s.value='test-A';form.requestSubmit()})()`
@@ -421,7 +433,12 @@ if (!process.versions.electron) {
           )
         )
 
-        await click('Ticket generator')
+        assert.ok(
+          snapshot.records.some(
+            (r) => r.kind === 'planner-settings' && r.value.priority?.[0] === 'subway'
+          )
+        )
+        await click('Tickets')
         await waitFor(`!!document.querySelector('.ticket-generator [role="alert"]')`)
         assert.equal(
           await evaluate(
@@ -449,7 +466,7 @@ if (!process.versions.electron) {
         await evaluate(
           `(() => {const el=document.querySelector('[aria-label="Until departure, row 1"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'08:45');el.dispatchEvent(new Event('input',{bubbles:true}))})()`
         )
-        await click('Ticket generator')
+        await click('Tickets')
         await waitFor(
           `document.querySelector('.ticket-generator [role="alert"]')?.textContent.includes('out of date')`
         )

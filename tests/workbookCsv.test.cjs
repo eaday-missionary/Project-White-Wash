@@ -98,3 +98,15 @@ test('ambiguous column headers are rejected rather than silently losing data', (
   assert.throws(() => exportWorkbookCsv(duplicates, []), /unique/)
   assert.throws(() => importWorkbookCsv(csv, duplicates, areas), /unique/)
 })
+
+test('Elder/Sister column defaults to Elder and round trips', () => {
+  const fields = [{ id: 'title', label: 'Elder/Sister' }]
+  const csv = exportWorkbookCsv(fields, [{ cells: {} }, { cells: { title: 'Sister' } }])
+  assert.deepEqual(
+    importWorkbookCsv(csv, fields, []).map((r) => r.cells.title),
+    ['Elder', 'Sister']
+  )
+  assert.throws(() =>
+    importWorkbookCsv(csv.replace('Sister\r\nElder', 'Sister\r\nOther'), fields, [])
+  )
+})

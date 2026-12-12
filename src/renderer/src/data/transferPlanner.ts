@@ -5,6 +5,8 @@ import type { AreaRoute, RouteConnection, RouteStation } from '../../../shared/r
 import { initialAreas, initialStations } from './routePlanner'
 import { parseRouteCache, type RouteCache } from '../../../shared/routeFile'
 import {
+  defaultGeneralSettings,
+  type GeneralSettings,
   defaultTrainerSettings,
   type TrainerSettings,
   type TicketBatch
@@ -26,6 +28,7 @@ export type Schedule = {
 }
 
 export const standardColumns: PlannerColumn[] = [
+  { id: 'title', label: 'Elder/Sister' },
   { id: 'firstName', label: 'First name' },
   { id: 'lastName', label: 'Last name' },
   { id: 'currentCompanion', label: 'Current companion' },
@@ -52,6 +55,7 @@ export function useTransferPlanner(): {
   removedStationIds: string[]
   connections: RouteConnection[]
   areas: AreaRoute[]
+  generalSettings: GeneralSettings
   trainerSettings: TrainerSettings
   ticketBatch: TicketBatch | undefined
   ready: boolean
@@ -297,6 +301,9 @@ export function useTransferPlanner(): {
       .map((record) => record.id.slice('route-station:'.length)),
     connections: values<RouteConnection>('route-connection'),
     areas: values<AreaRoute>('route-area'),
+    generalSettings:
+      values<GeneralSettings>('planner-settings').find((s) => s.id === 'general') ??
+      defaultGeneralSettings,
     trainerSettings: values<TrainerSettings>('planner-settings').find(
       (s) => s.id === 'trainers'
     ) ?? {
