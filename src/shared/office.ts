@@ -50,7 +50,9 @@ export const filename = (v: unknown): v is string =>
   typeof v === 'string' &&
   v.length < 240 &&
   // eslint-disable-next-line no-control-regex -- reject unsafe media filenames
-  /^[^<>:"/\\|?*\x00-\x1f]+\.(png|jpg|jpeg|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i.test(v)
+  /^[^<>:"/\\|?*\x00-\x1f]+\.(png|jpg|jpeg|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i.test(
+    v.startsWith('App-content/') ? v.slice('App-content/'.length) : v
+  )
 function attachments(v: Value): boolean {
   return (
     ['imageFiles', 'videoFiles', 'links'].every(

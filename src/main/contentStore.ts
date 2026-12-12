@@ -17,9 +17,8 @@ import { pathToFileURL } from 'node:url'
 import { officeSettings } from './officeBridge'
 import { basename, dirname, extname, join, relative, resolve, isAbsolute } from 'node:path'
 import { imageExtensions, isImageFilename } from '../shared/imageFiles'
-const isVideoFilename = (value: string): boolean =>
-  // eslint-disable-next-line no-control-regex -- Reject control characters in imported filenames.
-  /^[^<>:"/\\|?*\x00-\x1f]+\.(mp4|webm|mov|m4v|ogv)$/i.test(value)
+import { isImageReference, isVideoFilename, isVideoReference } from '../shared/mediaFiles'
+import { getMediaRoot, getMediaDirectory, getImportDirectory } from './mediaStorage'
 const isWebsite = (value: string): boolean => {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol)
@@ -40,29 +39,21 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 function getImageDirectory(): string {
-  if (officeSettings().mode === 'office') return join(officeSettings().mediaFolder, 'images')
-  return app.isPackaged
-    ? join(app.getPath('userData'), 'images')
-    : join(app.getAppPath(), 'src/renderer/public/images')
+  return getMediaDirectory('images')
 }
 
 async function containedMediaPath(directory: string, filename = ''): Promise<string> {
   const target = join(directory, filename)
-  if (officeSettings().mode === 'office') {
-    const root = await realpath(officeSettings().mediaFolder)
-    const resolved = await realpath(target)
-    const rel = relative(root, resolved)
-    if (isAbsolute(rel) || rel.startsWith('..') || resolve(root, rel) !== resolved)
-      throw Error('Media must stay inside the shared folder.')
-  }
+  const root = await realpath(getMediaRoot())
+  const resolved = await realpath(target)
+  const rel = relative(root, resolved)
+  if (isAbsolute(rel) || rel.startsWith('..') || resolve(root, rel) !== resolved)
+    throw Error('Media must stay inside the shared folder.')
   return target
 }
 
 function getVideoDirectory(): string {
-  if (officeSettings().mode === 'office') return join(officeSettings().mediaFolder, 'videos')
-  return app.isPackaged
-    ? join(app.getPath('userData'), 'videos')
-    : join(app.getAppPath(), 'src/renderer/public/videos')
+  return getMediaDirectory('videos')
 }
 
 function isList(value: unknown, validate: (item: string) => boolean): boolean {
@@ -98,13 +89,13 @@ function isTutorial(value: unknown): boolean {
         isObject(step) &&
         typeof step.title === 'string' &&
         typeof step.body === 'string' &&
-        isList(step.videoFiles, isVideoFilename) &&
-        isList(step.imageFiles, isImageFilename) &&
+        isList(step.videoFiles, isVideoReference) &&
+        isList(step.imageFiles, isImageReference) &&
         isList(step.links, isWebsite)
     ) &&
-    isList(value.imageFiles, isImageFilename) &&
+    isList(value.imageFiles, isImageReference) &&
     (value.videoFile === undefined ||
-      (typeof value.videoFile === 'string' && isVideoFilename(value.videoFile)))
+      (typeof value.videoFile === 'string' && isVideoReference(value.videoFile)))
   )
 }
 
@@ -163,7 +154,7 @@ export function registerContentHandlers(): void {
     const url = new URL(request.url)
     try {
       const filename = decodeURIComponent(url.pathname.slice(1))
-      if (url.host !== 'local' || !isImageFilename(filename))
+      if (url.host !== 'local' || !isImageReference(filename))
         return new Response(null, { status: 400 })
       return await net.fetch(
         pathToFileURL(await containedMediaPath(getImageDirectory(), filename)).href
@@ -174,21 +165,20 @@ export function registerContentHandlers(): void {
   })
 
   protocol.handle('app-video', async (request) => {
-    const filename = decodeURIComponent(new URL(request.url).pathname.slice(1))
-    if (basename(filename) !== filename || !isVideoFilename(filename))
+    let filename: string
+    try {
+      const url = new URL(request.url)
+      filename = decodeURIComponent(url.pathname.slice(1))
+      if (url.host !== 'local' || !isVideoReference(filename))
+        return new Response(null, { status: 400 })
+    } catch {
       return new Response(null, { status: 400 })
+    }
     let filePath: string
     try {
       filePath = await containedMediaPath(getVideoDirectory(), filename)
     } catch {
       return new Response(null, { status: 404 })
-    }
-    if (app.isPackaged && officeSettings().mode !== 'office') {
-      try {
-        await access(filePath)
-      } catch {
-        filePath = join(__dirname, '../renderer/videos', filename)
-      }
     }
     try {
       const { size } = await stat(filePath)
@@ -236,7 +226,7 @@ export function registerContentHandlers(): void {
     const source = result.filePaths[0]
     const filename = basename(source)
     if (!isVideoFilename(filename)) throw new Error('Choose a supported video file.')
-    return importMedia(source, getVideoDirectory(), isVideoFilename)
+    return `App-content/${await importMedia(source, getImportDirectory('videos'), isVideoFilename)}`
   })
 
   ipcMain.handle('content:import-image', async (event) => {
@@ -249,15 +239,15 @@ export function registerContentHandlers(): void {
     if (result.canceled || !source) return null
     const filename = basename(source)
     if (!isImageFilename(filename)) throw new Error('Choose a supported image file.')
-    return importMedia(source, getImageDirectory(), isImageFilename)
+    return `App-content/${await importMedia(source, getImportDirectory('images'), isImageFilename)}`
   })
 
   ipcMain.handle('content:media-check', async (event, kind: string, filename: string) => {
     checkSender(event)
     if (
       !(kind === 'image'
-        ? isImageFilename(filename)
-        : kind === 'video' && isVideoFilename(filename))
+        ? isImageReference(filename)
+        : kind === 'video' && isVideoReference(filename))
     )
       throw Error('Invalid media reference.')
     try {
@@ -300,11 +290,11 @@ export function registerContentHandlers(): void {
               if (app.isPackaged)
                 source = join(__dirname, '../renderer', image ? 'images' : 'videos', name)
             }
-            return importMedia(
+            return `App-content/${await importMedia(
               source,
-              image ? getImageDirectory() : getVideoDirectory(),
+              getImportDirectory(image ? 'images' : 'videos'),
               image ? isImageFilename : isVideoFilename
-            )
+            )}`
           }
           result[key] = Array.isArray(value)
             ? await Promise.all(value.map(convert))

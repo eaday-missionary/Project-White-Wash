@@ -14,6 +14,33 @@ const software = (id, name = id) => ({
 })
 const operation = (...changes) => ({ id: randomUUID(), changes })
 
+test('shared attachments accept App-content references without allowing nested paths', async () => {
+  const { filename, tutorial } = await import('../out-server/shared/office.js')
+  for (const value of ['image.png', 'App-content/image.png', 'App-content/video.webm']) {
+    assert.equal(filename(value), true, value)
+  }
+  for (const value of [
+    '../image.png',
+    'App-content/../image.png',
+    'App-content/sub/image.png',
+    'other/image.png'
+  ]) {
+    assert.equal(filename(value), false, value)
+  }
+  assert.equal(
+    tutorial({
+      id: 'media',
+      title: 'Media',
+      category: 'Test',
+      summary: '',
+      estimatedMinutes: 1,
+      videoFile: 'App-content/video.webm',
+      steps: [{ title: 'Step', body: 'Instructions', imageFiles: ['App-content/image.png'] }]
+    }),
+    true
+  )
+})
+
 test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
   const db = await database()
   const row = {

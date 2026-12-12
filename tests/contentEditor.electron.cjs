@@ -6,7 +6,11 @@ const os = require('node:os')
 
 if (!process.versions.electron) {
   const temp = require('node:fs').mkdtempSync(path.join(os.tmpdir(), 'white-wash-content-test-'))
-  const env = { ...process.env, WHITE_WASH_TEST_DATA: temp }
+  const env = {
+    ...process.env,
+    WHITE_WASH_TEST_DATA: temp,
+    WHITE_WASH_MEDIA_ROOT: path.join(temp, 'media')
+  }
   delete env.ELECTRON_RUN_AS_NODE
   const child = require('node:child_process').spawn(require('electron'), [__filename], {
     env,
@@ -21,6 +25,7 @@ if (!process.versions.electron) {
   const { app, BrowserWindow, dialog, ipcMain, net } = require('electron')
   app.on('window-all-closed', () => {})
   const temp = process.env.WHITE_WASH_TEST_DATA
+  process.env.WHITE_WASH_MEDIA_ROOT = path.join(temp, 'media')
   app.setPath('userData', temp)
   const Module = require('node:module')
   const ts = require('typescript')
@@ -50,10 +55,10 @@ if (!process.versions.electron) {
   app
     .whenReady()
     .then(async () => {
-      const videoDirectory = path.join(temp, 'src/renderer/public/videos')
-      const source = path.join(temp, 'test-video.mp4')
+      const videoDirectory = path.join(temp, 'media/videos/App-content')
+      const source = path.join(temp, 'test-video.webm')
       let selectedFile = source
-      const destination = path.join(videoDirectory, 'test-video.mp4')
+      const destination = path.join(videoDirectory, 'test-video.webm')
       await fs.mkdir(videoDirectory, { recursive: true })
       const fixture =
         process.env.WHITE_WASH_VIDEO_FIXTURE ??
@@ -125,29 +130,31 @@ if (!process.versions.electron) {
       }
       try {
         await win.loadFile(path.join(root, 'out/renderer/index.html'))
-        const imageDirectory = path.join(temp, 'src/renderer/public/images')
+        const imageDirectory = path.join(temp, 'media/images/App-content')
         selectedFile = path.join(root, 'src/renderer/program_media/brush1.png')
         const importImage = () =>
           win.webContents.executeJavaScript('window.api.content.importImage()')
         const importedImage = await importImage()
-        assert.match(importedImage, /^[a-f0-9]{64}\.png$/)
+        assert.match(importedImage, /^App-content\/[a-f0-9]{64}\.png$/)
         assert.equal(await importImage(), importedImage)
         await fs.copyFile(
-          path.join(imageDirectory, importedImage),
+          path.join(imageDirectory, path.basename(importedImage)),
           path.join(imageDirectory, 'brush1.png')
         )
         selectedFile = path.join(temp, 'renamed.png')
         await fs.copyFile(path.join(imageDirectory, 'brush1.png'), selectedFile)
-        assert.ok([importedImage, 'brush1.png'].includes(await importImage()))
+        assert.ok([importedImage, 'App-content/brush1.png'].includes(await importImage()))
         assert.equal((await fs.readdir(imageDirectory)).length, 2)
         assert.deepEqual(
-          Buffer.from(await (await net.fetch('app-image://local/brush1.png')).arrayBuffer()),
+          Buffer.from(
+            await (await net.fetch('app-image://local/App-content%2Fbrush1.png')).arrayBuffer()
+          ),
           await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         )
         assert.ok(
           await evaluate(`(async () => {
             const image = new Image()
-            image.src = 'app-image://local/brush1.png'
+            image.src = 'app-image://local/App-content%2Fbrush1.png'
             await image.decode()
             return image.naturalWidth
           })()`)
@@ -155,16 +162,22 @@ if (!process.versions.electron) {
         const originalImage = await fs.readFile(path.join(imageDirectory, 'brush1.png'))
         selectedFile = path.join(temp, 'brush1.png')
         await fs.writeFile(selectedFile, 'different contents')
-        assert.notEqual(await importImage(), 'brush1.png')
+        assert.notEqual(await importImage(), 'App-content/brush1.png')
         assert.deepEqual(await fs.readFile(path.join(imageDirectory, 'brush1.png')), originalImage)
-        selectedFile = path.join(temp, 'renamed-video.mp4')
+        selectedFile = path.join(temp, 'renamed-video.webm')
         await fs.copyFile(source, selectedFile)
-        assert.equal(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
-        assert.deepEqual(await fs.readdir(videoDirectory), ['test-video.mp4'])
+        assert.equal(
+          await evaluate('window.api.content.importVideo()'),
+          'App-content/test-video.webm'
+        )
+        assert.deepEqual(await fs.readdir(videoDirectory), ['test-video.webm'])
         await fs.mkdir(path.join(temp, 'other-video'))
-        selectedFile = path.join(temp, 'other-video/test-video.mp4')
+        selectedFile = path.join(temp, 'other-video/test-video.webm')
         await fs.writeFile(selectedFile, 'different video contents')
-        assert.notEqual(await evaluate('window.api.content.importVideo()'), 'test-video.mp4')
+        assert.notEqual(
+          await evaluate('window.api.content.importVideo()'),
+          'App-content/test-video.webm'
+        )
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         selectedFile = source
         await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
@@ -208,7 +221,7 @@ if (!process.versions.electron) {
         await click('New video', '.editor-step')
         await waitFor(`document.querySelector('.editor-step video')?.readyState >= 1`)
         // Check range responses and playback after seeking, not just metadata availability.
-        const response = await net.fetch('app-video://local/test-video.mp4', {
+        const response = await net.fetch('app-video://local/App-content%2Ftest-video.webm', {
           headers: { Range: 'bytes=100-199' }
         })
         const range = {
@@ -222,7 +235,7 @@ if (!process.versions.electron) {
         assert.deepEqual(range.bytes, Array.from((await fs.readFile(source)).subarray(100, 200)))
         assert.equal(
           (
-            await net.fetch('app-video://local/test-video.mp4', {
+            await net.fetch('app-video://local/App-content%2Ftest-video.webm', {
               headers: { Range: `bytes=${videoSize}-` }
             })
           ).status,
@@ -244,8 +257,8 @@ if (!process.versions.electron) {
         let saved = { tutorials: [tutorial], software: [] }
         assert.equal(tutorial.steps[0].links.length, 1)
         assert.equal(tutorial.steps[0].videoFiles.length, 1)
-        assert.equal(tutorial.videoFile, 'test-video.mp4')
-        assert.equal(tutorial.steps[0].videoFiles[0], 'test-video.mp4')
+        assert.equal(tutorial.videoFile, 'App-content/test-video.webm')
+        assert.equal(tutorial.steps[0].videoFiles[0], 'App-content/test-video.webm')
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         // Importing a file already in the destination directory is safe.
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })

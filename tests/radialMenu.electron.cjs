@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type -- This test entry point is JavaScript. */
 /* eslint-disable @typescript-eslint/no-require-imports -- Node/Electron CommonJS test entry point. */
 // Run after npm run build. A hidden Electron window exercises the real renderer.
+// Pass --tree-only to stop after the Tree of Wisdom interaction checks.
 const assert = require('node:assert/strict')
 const path = require('node:path')
 
@@ -18,10 +19,14 @@ if (!process.versions.electron) {
     const { spawn } = require('node:child_process')
     const env = { ...process.env }
     delete env.ELECTRON_RUN_AS_NODE
-    const child = spawn(require('electron'), [__filename, server.resolvedUrls.local[0]], {
-      env,
-      stdio: 'inherit'
-    })
+    const child = spawn(
+      require('electron'),
+      [__filename, server.resolvedUrls.local[0], ...process.argv.slice(2)],
+      {
+        env,
+        stdio: 'inherit'
+      }
+    )
     child.on('exit', async (code) => {
       await server.close()
       process.exitCode = code ?? 1
@@ -36,6 +41,11 @@ if (!process.versions.electron) {
     .whenReady()
     .then(async () => {
       ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
+      let routeCache = null
+      ipcMain.handle('office:route-cache', (_event, action, input) => {
+        if (action === 'save') routeCache = input
+        return action === 'load' ? routeCache : null
+      })
       ipcMain.handle('content:media-check', () => 'ready')
       ipcMain.handle('content:load', () => null)
       ipcMain.handle('repository:collections', () => ({ images: null, videos: null }))
@@ -195,6 +205,8 @@ if (!process.versions.electron) {
                 const fillText = ctx.fillText;
                 const arc = ctx.arc;
                 const stroke = ctx.stroke;
+                const drawImage = ctx.drawImage;
+                const artwork = [];
                 let whiteRadius;
                 let hasWhiteBranch = false;
                 const label = ${JSON.stringify(label)};
@@ -202,6 +214,7 @@ if (!process.versions.electron) {
                   ctx.fillText = fillText;
                   ctx.arc = arc;
                   ctx.stroke = stroke;
+                  ctx.drawImage = drawImage;
                 };
                 const timeout = setTimeout(() => {
                   restore();
@@ -214,6 +227,10 @@ if (!process.versions.electron) {
                 ctx.stroke = function(...args) {
                   if (this.strokeStyle === '#ffffff' && this.getLineDash().length === 0) hasWhiteBranch = true;
                   stroke.apply(this, args);
+                };
+                ctx.drawImage = function(image, ...args) {
+                  artwork.push(image.src.split('/').pop());
+                  drawImage.call(this, image, ...args);
                 };
                 ctx.fillText = function(text, x, y, ...rest) {
                   fillText.call(this, text, x, y, ...rest);
@@ -232,7 +249,7 @@ if (!process.versions.electron) {
                            panX: transform.e * r.width / canvas.width,
                            zoom: transform.a * r.width / canvas.width,
                            strokeColor: this.strokeStyle,
-                           whiteRadius, hasWhiteBranch});
+                           whiteRadius, hasWhiteBranch, artwork});
                 };
               })`)
             const clickPoint = ({ x, y }) => {
@@ -259,6 +276,18 @@ if (!process.versions.electron) {
             await click(`${dropdown} summary`)
             await waitFor(`!document.querySelector('${dropdown}').open`)
             const rootNode = await canvasNode('Foundations')
+            assert.ok(rootNode.artwork.some((name) => name.startsWith('Tree')))
+            assert.equal(rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 2)
+            await require('node:fs/promises').writeFile(
+              path.join(require('node:os').tmpdir(), 'white-wash-tree-roots.png'),
+              (await win.webContents.capturePage()).toPNG()
+            )
+            win.webContents.sendInputEvent({ type: 'mouseMove', x: rootNode.x, y: rootNode.y })
+            await new Promise((resolve) => setTimeout(resolve, 250))
+            assert.ok((await canvasNode('Foundations')).zoom > rootNode.zoom * 1.06)
+            win.webContents.sendInputEvent({ type: 'mouseMove', x: 10, y: 20 })
+            await new Promise((resolve) => setTimeout(resolve, 250))
+            assert.ok(Math.abs((await canvasNode('Foundations')).zoom - rootNode.zoom) < 0.01)
             const searchNode = async (value) => {
               await evaluate(`(() => {
                 const input = document.querySelector('.skill-tree-menu__search input');
@@ -330,7 +359,19 @@ if (!process.versions.electron) {
             assert.ok(rootNode.whiteRadius > 1 && rootNode.whiteRadius < 4)
             await clickCanvasNode('Foundations')
             await waitForBranch('Foundations')
-            assert.equal((await canvasNode('Workstation')).hasWhiteBranch, true)
+            const workstation = await canvasNode('Workstation')
+            assert.equal(workstation.hasWhiteBranch, true) // White node outlines now use solid strokes.
+            assert.equal(
+              workstation.artwork.some((name) => name.startsWith('Tree')),
+              false
+            )
+            assert.equal(workstation.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 3)
+            assert.ok(workstation.y > (await canvasNode('Foundations')).y + 60)
+            await new Promise((resolve) => setTimeout(resolve, 600))
+            await require('node:fs/promises').writeFile(
+              path.join(require('node:os').tmpdir(), 'white-wash-tree-branch.png'),
+              (await win.webContents.capturePage()).toPNG()
+            )
             assert.equal((await canvasNode('Foundations')).whiteRadius, 20)
             assert.deepEqual(
               await evaluate(
@@ -1019,6 +1060,14 @@ if (!process.versions.electron) {
               await waitFor(
                 `[...document.querySelectorAll('[data-tree-node]')].some(button => button.textContent === 'Library category')`
               )
+              if (process.argv.includes('--tree-only')) {
+                console.log(
+                  'Tree of Wisdom checks passed: artwork, hanging layout, navigation, search, zoom, pan, editing and information panels.'
+                )
+                win.destroy()
+                app.exit(0)
+                return
+              }
             }
             await click('.sidebar-toggle')
           }

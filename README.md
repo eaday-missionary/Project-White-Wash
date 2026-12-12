@@ -4,6 +4,28 @@ An Electron application with React and TypeScript
 A local Windows 11 application for Tech Office
 training, resources, and transfer planning.
 
+## Media storage
+
+Development and installed builds use the same OneDrive media library:
+
+```text
+%USERPROFILE%\OneDrive - Church of Jesus Christ\Korea Seoul South Mission - 서울 남 선교부 B_Hive\5 Tech & Social Media Specialist\Project White Wash Media
+```
+
+Images imported through any tutorial or timeline editor are copied to `images/App-content/`;
+videos are copied to `videos/App-content/`. Saved attachments contain relative references
+such as `App-content/example.png`. New files use content hashes to avoid overwriting different
+files with the same name; identical imports reuse existing media. Playback reads from this
+library directly. The Media Repository page from main remains available.
+
+Set `WHITE_WASH_MEDIA_ROOT` before starting the app to use another local library location
+(including an isolated test folder). Office mode uses its configured shared media folder;
+otherwise, the default follows the current Windows user's home folder.
+
+Existing tutorials and tree information are retained. The tree uses the application's shared
+save flow in office mode and local storage in standalone mode. Existing filename references
+and `App-content/` references are supported; their files must be present in the selected library.
+
 ## Recommended IDE Setup
 
 - [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
