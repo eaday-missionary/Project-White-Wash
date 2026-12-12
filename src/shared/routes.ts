@@ -7,6 +7,7 @@ export type RouteStation = {
   notes: string
   sourceId?: string
   sourceUrl?: string
+  inPersonTicket?: boolean
 }
 export type RouteConnection = {
   id: string

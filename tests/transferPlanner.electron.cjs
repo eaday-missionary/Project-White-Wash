@@ -18,9 +18,33 @@ if (!process.versions.electron) {
   app
     .whenReady()
     .then(async () => {
-      let snapshot = { cursor: 0, officeId: 'planner-test', records: [] }
+      let snapshot = {
+        cursor: 0,
+        officeId: 'planner-test',
+        records: [
+          {
+            id: 'planner-column:notes',
+            kind: 'planner-column',
+            revision: 1,
+            value: { id: 'notes', label: 'Notes' }
+          },
+          {
+            id: 'planner-column:testScenario',
+            kind: 'planner-column',
+            revision: 1,
+            value: { id: 'testScenario', label: 'Test scenario' }
+          }
+        ]
+      }
       let officeMode = 'office'
       let routeDisk = null
+      let workbookCsv = null
+      let exportedWorkbook = null
+      ipcMain.handle('workbook:export', (_event, csv) => {
+        exportedWorkbook = csv
+        return true
+      })
+      ipcMain.handle('workbook:import', () => workbookCsv)
       const scheduleRequests = []
       ipcMain.handle('office:settings', () => ({
         mode: officeMode,
@@ -130,7 +154,7 @@ if (!process.versions.electron) {
       }
       const input = async (selector, value) => {
         await evaluate(
-          `(() => { const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`
+          `(() => { const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`
         )
       }
       try {
@@ -139,17 +163,58 @@ if (!process.versions.electron) {
         await evaluate(
           `document.querySelector('.radial-segment-path').dispatchEvent(new MouseEvent('click', {bubbles:true}))`
         )
-        await waitFor(`document.querySelectorAll('.planner-bar').length === 4`)
+        await waitFor(`document.querySelectorAll('.planner-bar').length === 5`)
         await evaluate(`document.querySelector('.planner-bar--workbook').click()`)
         await click('+ Add missionary')
         await waitFor(`document.querySelectorAll('tbody tr').length === 1`)
         await input('[aria-label="First name, row 1"]', '민수')
         await input('[aria-label="Current companion, row 1"]', 'Kim')
         await input('[aria-label="New area, row 1"]', '수지')
-        await input('[aria-label="New column name"]', 'Notes')
-        await evaluate(`document.querySelector('.planner-toolbar form').requestSubmit()`)
         await waitFor(`!!document.querySelector('[aria-label="Notes, row 1"]')`)
         await input('[aria-label="Notes, row 1"]', 'Travel together')
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[role="tablist"][aria-label="Workbook view"] [role="tab"]')].map(t=>t.textContent)`
+          ),
+          ['Detailed view', 'Full view']
+        )
+        const longNote = 'Travel together with the other missionaries. '.repeat(8)
+        await input('[aria-label="Notes, row 1"]', longNote)
+        await click('Full view')
+        await waitFor(`!!document.querySelector('.planner-sheet--full')`)
+        win.setSize(900, 950)
+        await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`)
+        const compact = await evaluate(`(() => {
+          const sheet=document.querySelector('.planner-sheet--full'), input=sheet.querySelector('[aria-label="Notes, row 1"]');
+          return { fits:sheet.scrollWidth<=sheet.clientWidth+1,
+            lastVisible:sheet.querySelector('thead th:last-child').getBoundingClientRect().right<=sheet.getBoundingClientRect().right+1,
+            width:input.getBoundingClientRect().width, overflow:getComputedStyle(input).textOverflow,
+            value:input.value, title:input.title,
+            columns:sheet.querySelectorAll('thead th').length,
+            selected:document.querySelector('#workbook-full-tab').getAttribute('aria-selected') }
+        })()`)
+        assert.equal(compact.fits, true, 'Full view must fit without horizontal scrolling')
+        assert.equal(compact.lastVisible, true, 'The Actions column must remain visible')
+        assert.ok(compact.width < 175)
+        assert.equal(compact.overflow, 'ellipsis')
+        assert.equal(compact.value, longNote)
+        assert.equal(compact.title, longNote)
+        assert.equal(compact.columns, 13)
+        assert.equal(compact.selected, 'true')
+        await evaluate(
+          `document.querySelector('#workbook-full-tab').dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}))`
+        )
+        await waitFor(`!!document.querySelector('.planner-sheet--detailed')`)
+        assert.equal(
+          await evaluate(`document.querySelector('[aria-label="Notes, row 1"]').value`),
+          longNote
+        )
+        await evaluate(
+          `document.querySelector('#workbook-detailed-tab').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))`
+        )
+        await waitFor(`!!document.querySelector('.planner-sheet--full')`)
+        await input('[aria-label="Notes, row 1"]', 'Travel together')
+        win.setSize(1400, 950)
         await click('Ticket schedules')
         await click('+ Add service')
         await waitFor(
@@ -192,13 +257,17 @@ if (!process.versions.electron) {
         )
         assert.equal(
           await evaluate(`document.querySelector('.planner-toolbar button').disabled`),
-          true
+          false
         )
         await click('Save all')
         await waitFor(
           `document.querySelector('[role="status"]').textContent.includes('Office shared Saved')`
         )
         assert.equal(snapshot.records.filter((r) => r.value).length, 3)
+        assert.equal(
+          snapshot.records.find((r) => r.id === 'planner-column:testScenario').value,
+          null
+        )
         const savedSchedule = snapshot.records.find((r) => r.kind === 'schedule').value
         assert.equal(savedSchedule.name, '시외 버스')
         assert.equal(savedSchedule.origin, '공주종합버스터미널')
@@ -216,13 +285,28 @@ if (!process.versions.electron) {
               ? {
                   ...record,
                   revision: record.revision + 1,
-                  value: { ...record.value, cells: { ...record.value.cells, newArea: '대전' } }
+                  value: {
+                    ...record.value,
+                    cells: {
+                      ...record.value.cells,
+                      newArea: '대전2',
+                      testScenario: 'Old sample metadata'
+                    }
+                  }
                 }
               : record
           )
         }
         win.webContents.send('office:changed')
         await waitFor(`document.querySelector('.planner-tickets').textContent.includes('대전')`)
+        await click('Save all')
+        await waitFor(
+          `document.querySelector('[role="status"]').textContent.includes('Office shared Saved')`
+        )
+        assert.equal(
+          'testScenario' in snapshot.records.find((r) => r.kind === 'missionary').value.cells,
+          false
+        )
         await win.loadFile(path.resolve('out/renderer/index.html'))
         await waitFor(`document.querySelectorAll('.radial-segment-path').length > 0`)
         await evaluate(
@@ -232,6 +316,14 @@ if (!process.versions.electron) {
         await evaluate(`document.querySelector('.planner-bar--workbook').click()`)
         await waitFor(
           `document.querySelector('[aria-label="Notes, row 1"]')?.value === 'Travel together'`
+        )
+        assert.equal(await evaluate(`!!document.querySelector('.planner-sheet--full')`), true)
+        await click('Detailed view')
+        await waitFor(`!!document.querySelector('.planner-sheet--detailed')`)
+        assert.ok(
+          await evaluate(
+            `document.querySelector('[aria-label="Notes, row 1"]').getBoundingClientRect().width>=175`
+          )
         )
         await click('Delete')
         await waitFor(`document.querySelectorAll('tbody tr').length === 0`)
@@ -254,7 +346,7 @@ if (!process.versions.electron) {
           await evaluate(
             `(() => { const style = getComputedStyle(document.querySelector('.planner-terminal-options')); return [style.overflowY, style.maxHeight, style.backgroundColor] })()`
           ),
-          ['auto', '260px', 'rgb(23, 38, 59)']
+          ['auto', '260px', 'rgb(32, 32, 32)']
         )
         assert.equal(
           await evaluate(`document.querySelectorAll('.planner-search select').length`),
@@ -361,13 +453,19 @@ if (!process.versions.electron) {
           ),
           true
         )
-        await click('← Planner menu')
-        await waitFor(`document.querySelectorAll('.planner-bar').length === 4`)
+        await click('← Main menu')
+        await waitFor(`document.querySelectorAll('.planner-bar').length === 5`)
         assert.deepEqual(
           await evaluate(
             `[...document.querySelectorAll('.planner-bar-copy strong')].map(el => el.textContent)`
           ),
-          ['Missionary workbook', 'Route Planner', 'Ticket schedules', 'Ticket generator']
+          [
+            'Missionary workbook',
+            'Route Planner',
+            'Ticket schedules',
+            'Ticket generator',
+            'Final Output'
+          ]
         )
         await evaluate(`document.querySelector('.planner-bar--routes').click()`)
         await waitFor(`!!document.querySelector('[aria-label="Station directory"]')`)
@@ -393,7 +491,18 @@ if (!process.versions.electron) {
         )
         await input('[aria-label="Directory station"]', '연결시험역')
         await click('Add selected station')
-        await waitFor(`!!document.querySelector('[aria-label="Edit station 연결시험역"]')`)
+        await waitFor(`!!document.querySelector('[aria-label="Delete station 연결시험역"]')`)
+        assert.equal(
+          await evaluate(`document.querySelectorAll('button[aria-label^="Edit station "]').length`),
+          0
+        )
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[aria-label="In person ticket for 연결시험역"]').checked`
+          ),
+          false
+        )
+        await byLabel('In person ticket for 연결시험역')
         await click('+ Add connection')
         await choose('Connection station A', '수지구청역')
         await choose('Connection station B', '연결시험역')
@@ -456,14 +565,12 @@ if (!process.versions.electron) {
         await click('Save area')
         await waitFor(`!!document.querySelector('[aria-label="Area 수정지역"]')`)
         await click('Route connectivity')
-        await byLabel('Edit station 연결시험역')
         assert.equal(
           await evaluate(
-            `document.querySelector('[aria-label="Station editor"] label input').readOnly`
+            `document.querySelector('[aria-label="In person ticket for 연결시험역"]').checked`
           ),
           true
         )
-        await click('Save station')
         await waitFor(
           `document.querySelector('.route-connection-sections').textContent.includes('연결시험역')`
         )
@@ -476,6 +583,17 @@ if (!process.versions.electron) {
         )
         assert.equal(savedConnection.value.bidirectional, true)
         assert.equal(savedConnection.value.minutes, 25)
+        assert.equal(
+          snapshot.records.find((r) => r.kind === 'route-station' && r.value?.name === '연결시험역')
+            .value.inPersonTicket,
+          true
+        )
+        assert.equal(
+          routeDisk.records.find(
+            (r) => r.kind === 'route-station' && r.value?.name === '연결시험역'
+          ).value.inPersonTicket,
+          true
+        )
         assert.equal(
           snapshot.records.find((r) => r.kind === 'route-area' && r.value?.name === '수정지역')
             .value.stations[0],
@@ -492,6 +610,22 @@ if (!process.versions.electron) {
             `document.querySelectorAll('[aria-label="Edit station 출발터미널"]').length`
           ),
           0
+        )
+        await byLabel('Delete station 연결시험역')
+        await waitFor(`!!document.querySelector('dialog[open][role="alertdialog"]')`)
+        assert.match(await evaluate(`document.querySelector('dialog').textContent`), /연결시험역/)
+        assert.equal(
+          await evaluate(`document.querySelectorAll('[aria-label="Station connection"]').length`),
+          2
+        )
+        await click('Cancel')
+        await waitFor(`!document.querySelector('dialog[open]')`)
+        assert.ok(
+          await evaluate(`!!document.querySelector('[aria-label="Delete station 연결시험역"]')`)
+        )
+        assert.equal(
+          await evaluate(`document.querySelectorAll('[aria-label="Station connection"]').length`),
+          2
         )
         await byLabel('Delete station 연결시험역')
         await click('Delete station and links')
@@ -523,7 +657,7 @@ if (!process.versions.electron) {
         await waitFor(`!!document.querySelector('[aria-label="Station directory"]')`)
         assert.equal(
           await evaluate(
-            `document.querySelector('[aria-label="Edit station 공주종합버스터미널"]') === null`
+            `document.querySelector('[aria-label="Delete station 공주종합버스터미널"]') === null`
           ),
           true
         )
@@ -571,6 +705,7 @@ if (!process.versions.electron) {
         )
         await byLabel('Delete station 공주종합버스터미널')
         await click('Delete station and links')
+        await byLabel('In person ticket for 수지구청역')
         await win.loadFile(path.resolve('out/renderer/index.html'))
         await waitFor(`document.querySelectorAll('.radial-segment-path').length > 0`)
         await evaluate(
@@ -581,7 +716,7 @@ if (!process.versions.electron) {
         await waitFor(`!!document.querySelector('[aria-label="Station directory"]')`)
         assert.equal(
           await evaluate(
-            `document.querySelector('[aria-label="Edit station 공주종합버스터미널"]') === null`
+            `document.querySelector('[aria-label="Delete station 공주종합버스터미널"]') === null`
           ),
           true
         )
@@ -590,6 +725,12 @@ if (!process.versions.electron) {
             `document.querySelectorAll('[aria-label="Edit station 출발터미널"]').length`
           ),
           0
+        )
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[aria-label="In person ticket for 수지구청역"]').checked`
+          ),
+          true
         )
         const userRoutes = JSON.parse(
           fs.readFileSync('data/route-planner-connections.json', 'utf8')
@@ -658,7 +799,18 @@ if (!process.versions.electron) {
           `document.querySelectorAll('[aria-label="Station connection"]').length === 262`
         )
         // Enabling office mode restores and saves standalone edits automatically.
-        snapshot = { officeId: 'planner-test', cursor: 100, records: [] }
+        snapshot = {
+          officeId: 'planner-test',
+          cursor: 100,
+          records: [
+            {
+              id: 'planner-column:csv-notes',
+              kind: 'planner-column',
+              revision: 1,
+              value: { id: 'csv-notes', label: 'CSV Notes' }
+            }
+          ]
+        }
         await evaluate(`localStorage.removeItem('office-draft:v1:https://planner-test')`)
         officeMode = 'office'
         await win.loadFile(path.resolve('out/renderer/index.html'))
@@ -679,8 +831,140 @@ if (!process.versions.electron) {
           131
         )
         assert.equal(routeDisk.pending.length, 0)
+        assert.equal(
+          snapshot.records.find((r) => r.kind === 'route-station' && r.value?.name === '수지구청역')
+            .value.inPersonTicket,
+          true
+        )
+        // CSV imports use normal saved records in office and standalone modes.
+        await click('Missionary workbook')
+        await click('+ Add missionary')
+        await waitFor(`document.querySelectorAll('.planner-sheet tbody tr').length === 1`)
+        await input('[aria-label="First name, row 1"]', '김민수')
+        await input('[aria-label="Current area, row 1"]', '수지')
+        await input('[aria-label="New area, row 1"]', '수지')
+        await input('[aria-label="From departure, row 1"]', '08:45')
+        await input('[aria-label="Until departure, row 1"]', '18:00')
+        await waitFor(`!!document.querySelector('[aria-label="CSV Notes, row 1"]')`)
+        await input('[aria-label="CSV Notes, row 1"]', '함께, "travel"')
+        await click('Export workbook')
+        await waitFor(
+          `document.querySelector('.workbook-files [role="status"]')?.textContent === 'Workbook exported.'`
+        )
+        assert.ok(
+          exportedWorkbook.includes('Preferred departure from,Preferred departure until,CSV Notes')
+        )
+        assert.ok(exportedWorkbook.includes('08:45,18:00'))
+        assert.equal(exportedWorkbook.includes('Test scenario'), false)
+        assert.ok(exportedWorkbook.includes('"함께, ""travel"""'))
+        workbookCsv = exportedWorkbook
+        await click('Import workbook')
+        await waitFor(`!!document.querySelector('.workbook-import-dialog[open]')`)
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[name="workbook-import-mode"][value="append"]').checked`
+          ),
+          true
+        )
+        await click('Cancel')
+        await waitFor(`!document.querySelector('.workbook-import-dialog')`)
+        await click('Import workbook')
+        await click('Append from CSV')
+        await waitFor(`document.querySelectorAll('.planner-sheet tbody tr').length === 2`)
+        await click('Import workbook')
+        await evaluate(
+          `document.querySelector('[name="workbook-import-mode"][value="replace"]').click()`
+        )
+        workbookCsv = exportedWorkbook.replace('First name,', 'Wrong header,')
+        await click('Replace from CSV')
+        await waitFor(
+          `document.querySelector('.workbook-files [role="alert"]')?.textContent.includes('exactly match')`
+        )
+        assert.equal(
+          await evaluate(`document.querySelectorAll('.planner-sheet tbody tr').length`),
+          2
+        )
+        workbookCsv = null
+        await click('Import workbook')
+        await click('Append from CSV')
+        await waitFor(`!document.querySelector('.workbook-files button').disabled`)
+        assert.equal(
+          await evaluate(`document.querySelectorAll('.planner-sheet tbody tr').length`),
+          2
+        )
+        workbookCsv = exportedWorkbook
+        await click('Import workbook')
+        await evaluate(
+          `document.querySelector('[name="workbook-import-mode"][value="replace"]').click()`
+        )
+        await click('Replace from CSV')
+        await waitFor(`document.querySelectorAll('.planner-sheet tbody tr').length === 1`)
+        await click('Save all')
+        await waitFor(
+          `document.querySelector('[role="status"]').textContent.includes('Office shared Saved')`
+        )
+        assert.equal(snapshot.records.filter((r) => r.kind === 'missionary' && r.value).length, 1)
+        assert.equal(
+          snapshot.records.filter((r) => r.kind === 'route-connection' && r.value).length,
+          131
+        )
+        assert.equal(
+          snapshot.records.find((r) => r.kind === 'missionary' && r.value).value.cells
+            .preferredDepartureStart,
+          '08:45'
+        )
+
+        officeMode = 'standalone'
+        await win.loadFile(path.resolve('out/renderer/index.html'))
+        await waitFor(`!!document.querySelector('.radial-segment-path')`)
+        await evaluate(
+          `document.querySelector('.radial-segment-path').dispatchEvent(new MouseEvent('click', {bubbles:true}))`
+        )
+        await waitFor(`!!document.querySelector('.planner-bar--workbook')`)
+        await evaluate(`document.querySelector('.planner-bar--workbook').click()`)
+        // Standalone has a separate workbook and therefore uses its own export template.
+        await click('+ Add missionary')
+        await waitFor(`document.querySelectorAll('.planner-sheet tbody tr').length === 1`)
+        await input('[aria-label="First name, row 1"]', 'Standalone CSV')
+        await input('[aria-label="Current area, row 1"]', '수지')
+        await input('[aria-label="New area, row 1"]', '수지')
+        await click('Export workbook')
+        await waitFor(
+          `document.querySelector('.workbook-files [role="status"]')?.textContent === 'Workbook exported.'`
+        )
+        workbookCsv = exportedWorkbook
+        const beforeImport = await evaluate(
+          `document.querySelectorAll('.planner-sheet tbody tr').length`
+        )
+        await click('Import workbook')
+        await click('Append from CSV')
+        await waitFor(
+          `document.querySelectorAll('.planner-sheet tbody tr').length === ${beforeImport * 2}`
+        )
+        await click('Import workbook')
+        await evaluate(
+          `document.querySelector('[name="workbook-import-mode"][value="replace"]').click()`
+        )
+        await click('Replace from CSV')
+        await waitFor(
+          `document.querySelectorAll('.planner-sheet tbody tr').length === ${beforeImport}`
+        )
+        await win.loadFile(path.resolve('out/renderer/index.html'))
+        await waitFor(`!!document.querySelector('.radial-segment-path')`)
+        await evaluate(
+          `document.querySelector('.radial-segment-path').dispatchEvent(new MouseEvent('click', {bubbles:true}))`
+        )
+        await waitFor(`!!document.querySelector('.planner-bar--workbook')`)
+        await evaluate(`document.querySelector('.planner-bar--workbook').click()`)
+        await waitFor(
+          `document.querySelectorAll('.planner-sheet tbody tr').length === ${beforeImport}`
+        )
+        assert.equal(
+          await evaluate(`document.querySelector('[aria-label="First name, row 1"]').value`),
+          'Standalone CSV'
+        )
         console.log(
-          'Transfer Planner: workbook, schedules, tickets, route CRUD, bidirectional connections, saved-file import, deletion cleanup, office and standalone persistence passed.'
+          'Transfer Planner: workbook CSV export, append/replace imports, schedules, tickets, route CRUD, bidirectional connections, deletion cleanup, office and standalone persistence passed.'
         )
       } finally {
         win.destroy()

@@ -1,5 +1,6 @@
 import { useRef, useState, type JSX } from 'react'
 import { additionalPages } from '../data/placeholderPages'
+import { brushUrls } from './RadialMenu/brushImages'
 
 export type PageId =
   | 'dashboard'
@@ -98,8 +99,14 @@ export default function Sidebar({ currentPage, onNavigate }: SidebarProps): JSX.
                 onNavigate(item.id)
               }}
             >
+              <img
+                className="nav-brush"
+                src={brushUrls[index % brushUrls.length]}
+                alt=""
+                aria-hidden="true"
+              />
               <span className="nav-number">{String(index + 1).padStart(2, '0')}</span>
-              {item.label}
+              <span className="nav-label">{item.label}</span>
             </button>
           ))}
         </nav>

@@ -293,3 +293,69 @@ test('an unsupported crawl delay stops HTML access before fetching the directory
   )
   assert.equal(calls, 1)
 })
+
+test('verified route pages discover omitted terminals without merging renamed terminals; archived routes remain cached and labelled', async (t) => {
+  const { AsamaruTransport } = await modulePromise
+  const dir = await temporary(t),
+    calls = []
+  const url = new URL(
+    'https://transportation.asamaru.net/시외버스/시간표/유성시외버스정류소/출발/서산공용버스터미널/도착/'
+  ).href
+  const html = await fs.readFile(path.join(__dirname, 'fixtures/asamaru-archived-bus.html'), 'utf8')
+  const home = directory + terminal('유성복합터미널') + terminal('서산공용버스터미널')
+  const fake = async (value) => {
+    const u = String(value)
+    calls.push(u)
+    if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /')
+    if (u === 'https://transportation.asamaru.net/') return new Response(home)
+    if (u === url) return new Response(html)
+    if (decodeURI(u).endsWith('/시간표/유성시외버스정류소/'))
+      return new Response('<main><h1>유성시외버스정류소 시외버스 시간표</h1></main>')
+    throw Error('Unexpected fetch: ' + u)
+  }
+  let api = new AsamaruTransport(dir, fake)
+  const endpoints = await api.discoverRoute(url)
+  let list = await api.stations('intercity')
+  assert.ok(list.some((s) => s.name === '유성시외버스정류소'))
+  assert.ok(list.some((s) => s.name === '유성복합터미널'))
+  const old = list.find((s) => s.name === '유성시외버스정류소'),
+    newTerminal = list.find((s) => s.name === '유성복합터미널')
+  assert.notEqual(old.id, newTerminal.id)
+  let result = await api.search({
+    provider: 'intercity',
+    origin: endpoints[0].id,
+    destination: endpoints[1].id
+  })
+  assert.equal(result.departures.length, 5)
+  assert.equal(result.sourceUrl, url)
+  assert.match(result.warning, /may be outdated/)
+  assert.equal(result.departures[1].departure, '13:17')
+  const fetched = calls.length
+  api = new AsamaruTransport(dir, fake)
+  list = await api.stations('intercity')
+  assert.ok(list.some((s) => s.id === old.id))
+  result = await api.search({ provider: 'intercity', origin: old.id, destination: endpoints[1].id })
+  assert.equal(result.departures.length, 5)
+  assert.equal(calls.length, fetched)
+  await assert.rejects(() => api.discoverRoute('https://evil.test/시외버스/시간표/x/출발/y/도착/'))
+  await assert.rejects(
+    () =>
+      api.search({
+        provider: 'intercity',
+        origin: 'fake-id',
+        originUrl: old.url,
+        destination: endpoints[1].id
+      }),
+    /current website directory/
+  )
+  assert.equal(calls.length, fetched)
+  const bare = new AsamaruTransport(await temporary(t), fake)
+  const recovered = await bare.search({
+    provider: 'intercity',
+    origin: old.id,
+    originUrl: old.url,
+    destination: endpoints[1].id
+  })
+  assert.equal(recovered.departures.length, 5)
+  assert.ok((await bare.stations('intercity')).some((s) => s.id === old.id))
+})

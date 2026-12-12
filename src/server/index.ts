@@ -71,6 +71,8 @@ const server = createServer(
         ['/transport/stations', '/transport/search'].includes(req.url ?? '')
       ) {
         let body = ''
+        // Decode across chunk boundaries so Korean characters remain intact.
+        req.setEncoding('utf8')
         for await (const chunk of req) {
           body += chunk
           if (Buffer.byteLength(body) > 4096) {
@@ -117,6 +119,7 @@ const server = createServer(
       }
       if (req.method === 'POST' && req.url === '/commit') {
         let body = ''
+        req.setEncoding('utf8')
         for await (const chunk of req) {
           body += chunk
           if (Buffer.byteLength(body) > 8 * 1024 * 1024) {

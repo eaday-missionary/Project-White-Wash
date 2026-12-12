@@ -58,7 +58,7 @@ export default function OfficeBar({
     }
   }
   return (
-    <div style={{ padding: '6px 16px', background: '#182335', color: 'white', fontSize: 13 }}>
+    <div className="office-bar">
       <span role="status">
         {client
           ? `Office shared ${client.status}`

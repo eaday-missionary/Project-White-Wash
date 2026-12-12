@@ -90,6 +90,66 @@ test('transfer planner records share, validate, delete and reject concurrent ove
     db.db.close()
   }
 })
+test('in-person ticket preferences validate, persist and survive route-file/cache round trips', async () => {
+  const db = await database()
+  const station = {
+    id: 'route-station:terminal',
+    kind: 'route-station',
+    base: 0,
+    value: {
+      id: 'terminal',
+      name: '전주시외버스공용터미널',
+      mode: 'intercity',
+      notes: '',
+      inPersonTicket: true
+    }
+  }
+  try {
+    assert.equal(db.commit(operation(station)).status, 200)
+    const { parseRouteCache, parseRouteFile } = await import('../out-server/shared/routeFile.js')
+    const snapshot = db.snapshot()
+    const cache = parseRouteCache(
+      JSON.parse(
+        JSON.stringify({
+          version: 1,
+          records: snapshot.records,
+          pending: [],
+          officeId: snapshot.officeId,
+          savedAt: Date.now()
+        })
+      )
+    )
+    assert.equal(cache.records[0].value.inPersonTicket, true)
+    assert.equal(
+      parseRouteFile(
+        JSON.parse(
+          JSON.stringify({
+            format: 'white-wash-route-planner',
+            version: 1,
+            stations: [cache.records[0].value],
+            connections: []
+          })
+        )
+      ).stations[0].inPersonTicket,
+      true
+    )
+    for (const inPersonTicket of [null, 0, 1, 'true', 'false'])
+      assert.equal(
+        db.commit(operation({ ...station, base: 1, value: { ...station.value, inPersonTicket } }))
+          .status,
+        400
+      )
+    assert.equal(
+      db.commit(
+        operation({ ...station, base: 1, value: { ...station.value, inPersonTicket: false } })
+      ).status,
+      200
+    )
+    assert.equal(db.snapshot().records[0].value.inPersonTicket, false)
+  } finally {
+    db.db.close()
+  }
+})
 async function database() {
   const { OfficeDatabase } = await import('../out-server/server/database/store.js')
   return new OfficeDatabase(':memory:')
@@ -168,7 +228,11 @@ function loadTS(filename, globals = {}) {
   }).outputText
   const module = { exports: {} }
   const customRequire = (id) =>
-    id.endsWith('shared/office') ? loadTS('src/shared/office.ts') : require(id)
+    id.endsWith('shared/office')
+      ? loadTS('src/shared/office.ts')
+      : id === './tickets.js'
+        ? loadTS('src/shared/tickets.ts')
+        : require(id)
   vm.runInNewContext(
     source,
     {

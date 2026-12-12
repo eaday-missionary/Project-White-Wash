@@ -22,8 +22,8 @@ import { useSkillTreeEngine } from './useSkillTreeEngine'
 import './SkillTreeMenu.css'
 
 const defaultTheme: ThemeInput = {
-  background: '#0b1423',
-  node: { color: '#969696', glowColor: '#969696', labelColor: '#f2f5fc' },
+  background: '#272727',
+  node: { color: '#969696', glowColor: '#969696', labelColor: '#dddddd' },
   edge: { color: '#ffffff', width: 2, opacity: 1 },
   selectedColor: '#b0b0b0'
 }
