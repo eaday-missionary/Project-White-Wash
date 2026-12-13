@@ -17,6 +17,7 @@ out
 # Local development data
 /local-data/
 /.tmp-asamaru/
+/.transfer-work/
 
 # Local public assets
 /src/renderer/public/

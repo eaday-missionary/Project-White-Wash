@@ -7,6 +7,7 @@ import TreeSearchField from './TreeSearchField'
 import SkillTreeNodeForm, { type NodeFields } from './SkillTreeNodeForm'
 import {
   indexSkillNodes,
+  MAX_CHILDREN,
   skillNodeId,
   updateSkillLevel,
   type SkillTreeNode,
@@ -203,6 +204,7 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
       <div className="ui-inline-actions">
         <Button
           variant="secondary"
+          disabled={(node.children?.length ?? 0) >= MAX_CHILDREN}
           onClick={() => setDraft({ parentId: skillNodeId(node.id), parentLabel: node.label })}
         >
           Add Node

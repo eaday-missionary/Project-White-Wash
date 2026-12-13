@@ -42,6 +42,7 @@
 }
 .radial-segment:has(.radial-segment-path:focus-visible) .radial-label strong {
   text-decoration: underline;
+  text-decoration-color: var(--accent-rust);
   text-underline-offset: 4px;
 }
 .radial-label-brush-layer {
@@ -120,6 +121,7 @@
   border: 0;
   background: #202020;
   color: #ddd;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
   display: flex;
   flex-direction: column;
   justify-content: center;

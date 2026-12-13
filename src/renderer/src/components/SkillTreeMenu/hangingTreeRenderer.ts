@@ -15,7 +15,14 @@ import vine3 from '../../../program_media/vines/vines3.png'
 import vine4 from '../../../program_media/vines/vines4.png'
 import vine5 from '../../../program_media/vines/vines5.png'
 import { hangingTreeLayout, type HangingLayout } from './hangingTreeLayout'
-import { NODE_RADIUS, NODE_SIZE, nodeCutout, nodeLabelLines } from './nodeCutouts'
+import {
+  NODE_RADIUS,
+  NODE_SIZE,
+  nodeCutout,
+  LABEL_FONT,
+  LINE_HEIGHT,
+  measureNodeLabel
+} from './nodeCutouts'
 
 interface HangingEngine {
   _layout: ForceLayout
@@ -100,6 +107,10 @@ export function installHangingTree(engine: HangingEngine): () => void {
   let frameEdges: SkillEdge[] = []
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
+  const labels = new Map<string, ReturnType<typeof measureNodeLabel>>()
+  const metrics = document.createElement('canvas').getContext('2d')!
+  metrics.font = LABEL_FONT
+
   physics.stop()
   physics.run = () => {}
   nodeRenderer._drawNode = (context, node, position, state, alpha) => {
@@ -120,22 +131,32 @@ export function installHangingTree(engine: HangingEngine): () => void {
       context.drawImage(image, 40, 40, 1174, 1174, -NODE_RADIUS, -NODE_RADIUS, NODE_SIZE, NODE_SIZE)
     }
     context.shadowColor = 'transparent'
+    const { lines, width, height } = labels.get(node.label)!
+    context.fillStyle = '#ffffff'
+    context.beginPath()
+    context.roundRect(-width / 2, -height / 2, width, height, 6)
+    context.fill()
     context.fillStyle = '#242628'
-    context.font = '600 9.5px "Segoe UI", sans-serif'
+    context.font = LABEL_FONT
     context.textAlign = 'center'
     context.textBaseline = 'middle'
-    const lines = nodeLabelLines(context, node.label)
-    lines.forEach((line, index) => context.fillText(line, 0, (index - (lines.length - 1) / 2) * 11))
+    lines.forEach((line, index) =>
+      context.fillText(line, 0, (index - (lines.length - 1) / 2) * LINE_HEIGHT)
+    )
     context.restore()
   }
   renderer.render = (nodes, edges, state) => {
     const anchor = nodes.find((node) => node.id.startsWith('["anchor",'))
+    for (const { label } of nodes) {
+      if (!labels.has(label)) labels.set(label, measureNodeLabel(metrics, label))
+    }
     layout = hangingTreeLayout(
       nodes.map((node) => node.id),
       anchor?.id,
       renderer.canvas.clientWidth,
       renderer.canvas.clientHeight,
-      reducedMotion.matches ? 0 : performance.now() / 1000
+      reducedMotion.matches ? 0 : performance.now() / 1000,
+      nodes.map((node) => labels.get(node.label)!)
     )
     state.positions.clear()
     layout.positions.forEach((position, id) => state.positions.set(id, position))

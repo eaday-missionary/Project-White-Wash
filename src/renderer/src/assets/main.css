@@ -8,6 +8,10 @@
 
   /* Shared charcoal palette from the dashboard and sidebar. */
   --background: #272727;
+  /* Low-opacity rust accents keep the charcoal surfaces dominant. */
+  --accent-rust: #a23f0c;
+  --accent-line: color-mix(in srgb, var(--accent-rust) 45%, var(--border));
+  --accent-label: color-mix(in srgb, var(--accent-rust) 25%, var(--text-primary));
   --sidebar: #272727;
   --surface: #202020;
   --surface-hover: #353535;
@@ -24,7 +28,8 @@
   --action: #353535;
   --action-hover: #484848;
   --selected-background: #353535;
-  --selected-border: #ccc;
+  --selected-button-background: var(--accent-rust);
+  --selected-border: color-mix(in srgb, var(--accent-rust) 35%, #ccc);
 
   --danger: #e4a3a3;
   --danger-background: #382828;
@@ -105,6 +110,7 @@ button:focus-visible {
 
 .main-content a:not([class]):hover {
   color: var(--text-emphasis);
+  text-decoration-color: var(--accent-rust);
 }
 
 .main-content a:not([class]):focus-visible {
@@ -115,7 +121,7 @@ button:focus-visible {
 .main-content input,
 .main-content select,
 .main-content textarea {
-  accent-color: var(--accent);
+  accent-color: var(--accent-rust);
   color-scheme: dark;
 }
 
@@ -151,7 +157,7 @@ button:focus-visible {
 .sidebar-menu {
   --sidebar-background: #272727;
   --sidebar-inset: #202020;
-  --sidebar-hover: #353535;
+  --sidebar-hover: var(--surface-hover);
   --sidebar-border: #484848;
   --sidebar-text: #ccc;
   --sidebar-muted: #aaa;
@@ -195,11 +201,17 @@ button:focus-visible {
 .sidebar-toggle:hover,
 .sidebar-toggle[aria-expanded='true'] {
   background: var(--sidebar-hover);
+  border-color: var(--accent-line);
   color: white;
 }
 
 .sidebar-toggle:hover {
   transform: scale(1.025);
+}
+
+.sidebar-toggle[aria-expanded='true'] {
+  background: var(--selected-button-background);
+  color: var(--text-emphasis);
 }
 
 .sidebar-toggle:focus-visible,
@@ -241,7 +253,7 @@ button:focus-visible {
   height: 38px;
   border-radius: 10px;
   flex-shrink: 0;
-  border: 1px solid var(--sidebar-border);
+  border: 1px solid var(--accent-line);
   background: var(--sidebar-inset);
   color: #ddd;
   font-size: 19px;
@@ -304,7 +316,8 @@ button:focus-visible {
 }
 
 .nav-button.active {
-  color: white;
+  background: var(--selected-button-background);
+  color: var(--text-emphasis);
 }
 
 .nav-button.active::before {
@@ -314,7 +327,7 @@ button:focus-visible {
   top: 50%;
   width: 6px;
   height: 24px;
-  border: solid white;
+  border: solid var(--accent-rust);
   border-width: 2px 0 2px 2px;
   transform: translateY(-50%);
   pointer-events: none;
@@ -667,6 +680,7 @@ button:focus-visible {
 
 .office-bar button:hover:not(:disabled) {
   background: var(--action-hover);
+  border-color: var(--accent-line);
   color: var(--text-emphasis);
 }
 
@@ -698,4 +712,22 @@ button:focus-visible {
 
 .office-bar [role='alert'] {
   color: var(--warning);
+}
+
+/* Color-only focus hints; retain the existing high-contrast white outlines. */
+.main-content input:focus-visible,
+.main-content select:focus-visible,
+.main-content textarea:focus-visible,
+.office-bar input:focus-visible,
+.office-bar select:focus-visible {
+  border-color: var(--accent-rust);
+}
+
+.eyebrow,
+.placeholder-label {
+  color: var(--accent-label);
+}
+
+.placeholder-card {
+  border-top-color: var(--accent-line);
 }

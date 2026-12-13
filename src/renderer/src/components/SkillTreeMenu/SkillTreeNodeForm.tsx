@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react'
 import { useDraft, useEditorSave, clearDraft } from '../../data/editors'
 import { officeClient } from '../../data/officeClient'
+import { MAX_NODE_NAME } from './skillTreeGraph'
 import Button from '../ui/Button'
 
 export interface NodeFields {
@@ -33,6 +34,8 @@ export default function SkillTreeNodeForm({
     try {
       if (hasEmptyName)
         throw Error('A node editor has an empty name. Its draft is preserved locally.')
+      if (rows.some(({ label }) => label.trim().length > MAX_NODE_NAME))
+        throw Error(`Node names can have at most ${MAX_NODE_NAME} characters.`)
       if (officeClient && draft.parentId) {
         const parent = `node:${JSON.parse(draft.parentId)[1]}`
         if (!officeClient.records.find((r) => r.id === parent)?.value)
@@ -123,6 +126,7 @@ export default function SkillTreeNodeForm({
                 autoFocus={index === 0}
                 className="ui-input"
                 required
+                maxLength={MAX_NODE_NAME}
                 value={label}
                 onKeyDown={(event) => {
                   if (!adding || event.key !== 'Enter' || event.nativeEvent.isComposing) return

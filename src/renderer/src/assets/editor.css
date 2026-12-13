@@ -92,7 +92,7 @@
 }
 
 .editor-step > strong {
-  color: var(--accent);
+  color: var(--accent-label);
   font-size: 13px;
 }
 
@@ -103,7 +103,7 @@
 .editor-notice {
   margin: 0 0 20px;
   padding: 12px 16px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
 
   background: var(--surface-hover);

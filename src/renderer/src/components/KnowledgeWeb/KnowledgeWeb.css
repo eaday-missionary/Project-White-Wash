@@ -58,7 +58,7 @@
 
 .knowledge-web__header button:hover {
   color: var(--text-emphasis);
-  border-color: var(--border-strong);
+  border-color: var(--accent-line);
 }
 
 .knowledge-web__header button:focus-visible {
@@ -73,7 +73,7 @@
   transform: translateX(-50%);
   max-width: calc(100% - 40px);
   padding: 8px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent-line);
   border-radius: 5px;
   background: var(--overlay);
   font-size: 13px;
@@ -127,7 +127,7 @@
 }
 .knowledge-web__node-tools button:hover {
   background: var(--surface-hover);
-  border-color: var(--text-primary);
+  border-color: var(--accent-line);
 }
 .knowledge-web__node-tools button:disabled {
   opacity: 0.4;
@@ -183,6 +183,7 @@
 }
 .knowledge-web__navigate:hover {
   background: var(--surface-hover);
+  border-color: var(--accent-line);
   color: white;
 }
 .knowledge-web__navigate:focus-visible {
@@ -192,4 +193,8 @@
 .knowledge-web__navigate:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+.knowledge-web__empty:hover {
+  border-color: var(--accent-line);
 }

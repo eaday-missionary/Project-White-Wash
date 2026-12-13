@@ -73,7 +73,7 @@
   color: var(--text-secondary);
 }
 .repository-eyebrow {
-  color: var(--accent);
+  color: var(--accent-label);
   margin-bottom: 24px;
 }
 .repository-heading {
@@ -179,7 +179,7 @@
 }
 .repository-collection:hover,
 .repository-collection:focus-visible {
-  border-color: var(--border-strong);
+  border-color: var(--accent-line);
   transform: translateY(-4px);
   box-shadow:
     inset 0 1px 0 var(--border),
@@ -242,7 +242,7 @@
   width: 160px;
   height: 160px;
   border-radius: 50%;
-  background: #aaa;
+  background: var(--accent-rust);
   filter: blur(55px);
   top: 20%;
   left: 48%;
@@ -253,7 +253,7 @@
   height: 100px;
   top: 60%;
   left: 16%;
-  background: #777;
+  background: var(--accent-rust);
   animation-delay: -3s;
   animation-duration: 9s;
 }
@@ -262,13 +262,13 @@
   height: 60px;
   top: 10%;
   left: 10%;
-  background: #ddd;
+  background: var(--accent-rust);
   animation-delay: -5s;
   animation-duration: 6s;
   filter: blur(27px);
 }
 .repository-collection--videos .repository-lights i:first-child {
-  background: #aaa;
+  background: var(--accent-rust);
 }
 .repository-glass:hover .repository-lights,
 .repository-glass:focus-visible .repository-lights {
@@ -352,7 +352,7 @@
 }
 .repository-actions .repository-primary {
   background: var(--action);
-  border-color: var(--border-strong);
+  border-color: var(--accent-line);
   color: var(--text-emphasis);
 }
 .repository-actions .repository-primary:hover {
@@ -414,7 +414,7 @@
   min-width: 0;
 }
 .repository-tile:hover {
-  border-color: var(--border-strong);
+  border-color: var(--accent-line);
   transform: translateY(-3px);
 }
 .repository-thumbnail {
@@ -559,6 +559,21 @@
 .repository-viewer > p {
   color: var(--danger);
   font-size: 13px;
+}
+
+.repository-subfolder:is(:hover, :focus-visible),
+.repository-item-actions button:hover,
+.repository-actions button:hover:not(:disabled),
+.repository-folder-form button:hover:not(:disabled) {
+  border-color: var(--accent-line);
+}
+
+.repository-breadcrumbs button:hover:not(:disabled) {
+  color: var(--accent-label);
+}
+
+.repository-glass:hover .repository-collection-icon {
+  color: var(--accent-label);
 }
 @media (max-width: 850px) {
   .repository-heading {
