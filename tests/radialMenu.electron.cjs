@@ -168,7 +168,9 @@ if (!process.versions.electron) {
         ]) {
           await click(`[data-item-id="${id}"]`)
           await waitFor(
-            `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
+            id === 'tree-of-wisdom'
+              ? `!!document.querySelector('.skill-tree-menu__canvas')`
+              : `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
           )
           await waitFor(`!!document.querySelector('.sidebar-home')`)
           if (id === 'tree-of-wisdom') {
@@ -211,7 +213,7 @@ if (!process.versions.electron) {
                 let nodeArtwork;
                 let nodeGlow;
                 let cameraPanX;
-                let renderedLabel = '';
+                let renderedLabel = [];
                 const label = ${JSON.stringify(label)};
                 const restore = () => {
                   ctx.fillText = fillText;
@@ -236,14 +238,14 @@ if (!process.versions.electron) {
                     nodeCenter = {x: args[4] + args[6] / 2, y: args[5] + args[7] / 2};
                     nodeArtwork = image.src;
                     nodeGlow = this.shadowBlur;
-                    renderedLabel = '';
+                    renderedLabel = [];
                   }
                   drawImage.call(this, image, ...args);
                 };
                 ctx.fillText = function(text, x, y, ...rest) {
                   fillText.call(this, text, x, y, ...rest);
-                  renderedLabel += text;
-                  if (renderedLabel.replaceAll(' ', '') !== label.replaceAll(' ', '') || !nodeCenter) return;
+                  renderedLabel.push(text);
+                  if (renderedLabel.join(' ') !== label || !nodeCenter) return;
                   clearTimeout(timeout);
                   restore();
                   const r = canvas.getBoundingClientRect();
@@ -257,7 +259,7 @@ if (!process.versions.electron) {
                            y: Math.round(r.y + p.y * r.height / canvas.height - offset),
                            panX: cameraPanX * r.width / canvas.width,
                            zoom: transform.a * r.width / canvas.width,
-                           nodeGlow, nodeArtwork, artwork});
+                           nodeGlow, nodeArtwork, artwork, renderedLabel});
                 };
               })`)
             const clickPoint = ({ x, y }) => {
@@ -283,11 +285,21 @@ if (!process.versions.electron) {
             await waitFor(`document.querySelector('${dropdown}').open`)
             await click(`${dropdown} summary`)
             await waitFor(`!document.querySelector('${dropdown}').open`)
-            const rootNode = await canvasNode('Foundations')
+            let rootNode = await canvasNode('Foundations')
+            const deadline = Date.now() + 3000
+            while (
+              Date.now() < deadline &&
+              (!rootNode.artwork.some((name) => name.startsWith('Tree')) ||
+                rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length < 2)
+            ) {
+              rootNode = await canvasNode('Foundations')
+            }
             assert.ok(rootNode.artwork.some((name) => name.startsWith('Tree')))
             assert.equal(rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 2)
             assert.ok(rootNode.nodeArtwork)
-            await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))')
+            await evaluate(
+              'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
+            )
             await require('node:fs/promises').writeFile(
               path.join(require('node:os').tmpdir(), 'white-wash-tree-roots.png'),
               (await win.webContents.capturePage()).toPNG()
@@ -298,6 +310,15 @@ if (!process.versions.electron) {
             win.webContents.sendInputEvent({ type: 'mouseMove', x: 10, y: 20 })
             await new Promise((resolve) => setTimeout(resolve, 250))
             assert.ok(Math.abs((await canvasNode('Foundations')).zoom - rootNode.zoom) < 0.01)
+            await evaluate(`(() => {
+              const canvas = document.querySelector('.skill-tree-menu__canvas');
+              for (let i = 0; i < 12; i++) canvas.dispatchEvent(new WheelEvent('wheel', {
+                deltaY: -100, clientX: ${rootNode.x}, clientY: ${rootNode.y}, bubbles: true, cancelable: true
+              }));
+            })()`)
+            await new Promise((resolve) => setTimeout(resolve, 800))
+            assert.ok((await canvasNode('Foundations')).zoom > 2.5)
+            await waitForBranch('Starting nodes')
             const searchNode = async (value) => {
               await evaluate(`(() => {
                 const input = document.querySelector('.skill-tree-menu__search input');
@@ -323,10 +344,15 @@ if (!process.versions.electron) {
             )
             await searchNode('Foundations')
             await waitForBranch('Starting nodes')
-            await waitFor(`!!document.querySelector('.skill-tree-menu__topbar h1')`)
+            await waitFor(`!document.querySelector('.skill-tree-menu__topbar h1')`)
             assert.ok(
               await evaluate(
-                `document.querySelector('.skill-tree-menu__topbar').getBoundingClientRect().height <= 50`
+                `(() => {
+                  const tabs = document.querySelector('.ui-tabs-list').getBoundingClientRect();
+                  const path = document.querySelector('.skill-tree-menu__path').getBoundingClientRect();
+                  const canvas = document.querySelector('.skill-tree-menu__canvas').getBoundingClientRect();
+                  return path.left >= tabs.right && Math.abs(canvas.top - tabs.bottom) < 2;
+                })()`
               )
             )
             assert.ok(
@@ -449,16 +475,20 @@ if (!process.versions.electron) {
             await waitFor(`document.querySelector('${nodes}')?.textContent === 'Test branch'`)
             await click('.skill-tree-menu__actions button:last-child')
             await evaluate(`document.querySelector('${form} input').select()`)
-            await win.webContents.insertText('Renamed branch')
+            const longName = 'TroubleshootingWorkstations and network settings!!'
+            assert.equal(longName.length, 50)
+            await win.webContents.insertText(longName + ' excess')
+            assert.equal(await evaluate(`document.querySelector('${form} input').value`), longName)
             await click(`${form} button[type=submit]`)
-            await waitFor(`document.querySelector('${nodes}')?.textContent === 'Renamed branch'`)
+            await waitFor(`document.querySelector('${nodes}')?.textContent === '${longName}'`)
+            const longLabel = await canvasNode(longName)
+            assert.equal(longLabel.renderedLabel[0], 'TroubleshootingWorkstations')
+            assert.ok(longLabel.renderedLabel.length >= 3)
             assert.ok(
-              await evaluate(
-                `localStorage.getItem('tree-of-wisdom:nodes').includes('Renamed branch')`
-              )
+              await evaluate(`localStorage.getItem('tree-of-wisdom:nodes').includes('${longName}')`)
             )
             await click('.skill-tree-menu__actions button:last-child')
-            await click(`${form} button[aria-label='Delete Renamed branch']`)
+            await click(`${form} button[aria-label='Delete ${longName}']`)
             await click(`${form} button[type=submit]`)
             await waitFor(
               `document.querySelector('.skill-tree-menu__nodes p')?.textContent === 'No further branches.'`
@@ -671,7 +701,9 @@ if (!process.versions.electron) {
               `[...document.querySelectorAll('.nav-button')].find(button => button.textContent.endsWith(${JSON.stringify(title)})).click()`
             )
             await waitFor(
-              `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
+              id === 'tree-of-wisdom'
+                ? `!!document.querySelector('.skill-tree-menu__canvas')`
+                : `document.querySelector('main h1')?.textContent === ${JSON.stringify(title)}`
             )
             if (id === 'tree-of-wisdom') {
               await click('.skill-tree-menu__current-nodes summary')

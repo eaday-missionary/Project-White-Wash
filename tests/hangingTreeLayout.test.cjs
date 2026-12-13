@@ -92,3 +92,43 @@ test('roots never overlap or hang over one another, including large trees and an
     }
   }
 })
+
+test('branches fill each row of five before starting the next', () => {
+  for (const width of [400, 1000, 2400]) {
+    for (const count of [5, 6, 10, 11, 15]) {
+      const ids = Array.from({ length: count }, (_, i) => String(i))
+      const { positions } = hangingTreeLayout(['parent', ...ids], 'parent', width, 600)
+      const rows = []
+      let start = -Infinity
+      for (const id of ids) {
+        const { y } = positions.get(id)
+        if (y > start + 50) {
+          rows.push(0)
+          start = y
+        }
+        rows[rows.length - 1]++
+      }
+      assert.deepEqual(
+        rows,
+        [5, Math.min(count - 5, 5), count - 10].filter((n) => n > 0)
+      )
+    }
+  }
+})
+
+test('a full parent allows edits and deletions but rejects a sixteenth child', () => {
+  const {
+    skillNodeId,
+    updateSkillLevel
+  } = require('../src/renderer/src/components/SkillTreeMenu/skillTreeGraph.ts')
+  const children = Array.from({ length: 14 }, (_, i) => ({ id: String(i), label: String(i) }))
+  const parent = skillNodeId('parent')
+  const roots = updateSkillLevel([{ id: 'parent', children }], parent, (items) => [
+    ...items,
+    { id: '15', label: 'last' }
+  ])
+  assert.equal(roots[0].children.length, 15)
+  assert.throws(() => updateSkillLevel(roots, parent, (items) => [...items, { id: '16' }]), /15/)
+  assert.equal(updateSkillLevel(roots, parent, (items) => items.slice())[0].children.length, 15)
+  assert.equal(updateSkillLevel(roots, parent, (items) => items.slice(1))[0].children.length, 14)
+})

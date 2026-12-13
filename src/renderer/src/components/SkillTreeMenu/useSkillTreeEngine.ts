@@ -15,46 +15,11 @@ import { installHangingTree } from './hangingTreeRenderer'
 // Expertrees 1.0.0 leaves camera, layout positions and restoring a full path internal.
 // Keep access to those fields here so the menu can use the public engine methods.
 interface EngineInternals {
+  _findBubbleAtCanvas: () => null
   _interaction: InteractionController
   _positions: Map<string, Position>
   _nav: NavigationController
   _internalStates: Map<string, string>
-}
-
-function styleTreeCanvas(canvas: HTMLCanvasElement): () => void {
-  const context = canvas.getContext('2d')
-  if (!context) return () => {}
-
-  const fillText = context.fillText
-  const pixelRatio = window.devicePixelRatio || 1
-  context.fillText = (...args) => {
-    context.save()
-    const transform = context.getTransform()
-    const scale = Math.hypot(transform.a, transform.b) / pixelRatio
-    const metrics = context.measureText(args[0])
-    const paddingX = 3
-    const paddingY = 2
-    context.save()
-    context.shadowColor = 'transparent'
-    context.fillStyle = 'rgba(160, 164, 170, 0.10)'
-    context.beginPath()
-    context.roundRect(
-      args[1] - metrics.actualBoundingBoxLeft - paddingX,
-      args[2] - metrics.actualBoundingBoxAscent - paddingY,
-      metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight + paddingX * 2,
-      metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent + paddingY * 2,
-      Math.min(3, 5 / scale)
-    )
-    context.fill()
-    context.restore()
-    context.shadowColor = 'transparent'
-    fillText.apply(context, args)
-    context.restore()
-  }
-
-  return () => {
-    context.fillText = fillText
-  }
 }
 
 function getNavigationPath(graph: SkillGraph, nodeId: string | null): NavigationFrame[] {
@@ -202,7 +167,6 @@ export function useSkillTreeEngine(
 
   useLayoutEffect(() => {
     if (!canvas) return
-    const restoreCanvasStyle = styleTreeCanvas(canvas)
     if (searchNodeId) {
       activeIdRef.current = graph.nodes.find((node) => node.id === searchNodeId)?.parentId ?? null
       setActiveId(activeIdRef.current)
@@ -228,14 +192,18 @@ export function useSkillTreeEngine(
         }
       }
     })
+    // Only the automatic zoom transition uses this hit test in Expertrees 1.0.
+    // Clicks and keyboard navigation still call enterContext directly.
+    const internals = engine as unknown as EngineInternals
+    internals._findBubbleAtCanvas = () => null
     engineRef.current = engine
     const restoreHangingTree = installHangingTree(
       engine as unknown as Parameters<typeof installHangingTree>[0]
     )
     if (searchNodeId) {
-      ;(engine as unknown as EngineInternals)._internalStates.set(searchNodeId, 'selected')
+      internals._internalStates.set(searchNodeId, 'selected')
     }
-    const { _interaction: camera, _nav: navigation } = engine as unknown as EngineInternals
+    const { _interaction: camera, _nav: navigation } = internals
     if (id) {
       // The constructor restores the visible context. Restore its breadcrumbs too.
       navigation.pop()
@@ -249,11 +217,7 @@ export function useSkillTreeEngine(
       const { zoom, pan } = savedCamera.current
       camera.resetToCenter(zoom, pan.x, pan.y)
     }
-    const unbindCamera = bindCamera(
-      canvas,
-      camera,
-      (engine as unknown as EngineInternals)._positions
-    )
+    const unbindCamera = bindCamera(canvas, camera, internals._positions)
     const hideHover = (): void => {
       keepHover()
       setHovered(null)
@@ -285,7 +249,6 @@ export function useSkillTreeEngine(
       unbindCamera()
       engine.dispose()
       restoreHangingTree()
-      restoreCanvasStyle()
       engineRef.current = null
     }
   }, [canvas, graph, theme, keepHover, clearHover, restoreContext, openInformation, searchNodeId])
