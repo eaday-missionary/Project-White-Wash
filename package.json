@@ -1,6 +1,6 @@
 {
   "name": "project-white-wash",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A local Windows application for Tech Office resources and transfer planning",
   "main": "./out/main/index.js",
   "author": "example.com",
