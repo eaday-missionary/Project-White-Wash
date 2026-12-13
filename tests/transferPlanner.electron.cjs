@@ -22,6 +22,7 @@ if (!process.versions.electron) {
         cursor: 0,
         officeId: 'planner-test',
         records: [
+          { id: 'route-area:initial-legacy', kind: 'route-area', value: null, revision: 1 },
           {
             id: 'planner-column:notes',
             kind: 'planner-column',
@@ -714,6 +715,20 @@ if (!process.versions.electron) {
           ),
           0
         )
+        assert.equal(await evaluate("document.querySelectorAll('.route-directory-row').length"), 0)
+        // Load a legacy override to exercise the old implicit directory migration.
+        await evaluate(
+          `localStorage.setItem('transfer-planner:v1',JSON.stringify([{id:'route-area:initial-legacy',kind:'route-area',value:null,revision:1}])) ; localStorage.removeItem('transfer-planner:route-cache:v1')`
+        )
+        routeDisk = null
+        await win.loadFile(path.resolve('out/renderer/index.html'))
+        await waitFor("!!document.querySelector('.radial-segment-path')")
+        await evaluate(
+          "document.querySelector('.radial-segment-path').dispatchEvent(new MouseEvent('click',{bubbles:true}))"
+        )
+        await waitFor("!!document.querySelector('.planner-bar--routes')")
+        await evaluate("document.querySelector('.planner-bar--routes').click()")
+        await waitFor("!!document.querySelector('.route-directory-row')")
         await byLabel('Delete station 공주종합버스터미널')
         await click('Delete station and links')
         await byLabel('In person ticket for 수지구청역')
@@ -743,9 +758,7 @@ if (!process.versions.electron) {
           ),
           true
         )
-        const userRoutes = JSON.parse(
-          fs.readFileSync('data/route-planner-connections.json', 'utf8')
-        )
+        const userRoutes = require('./routeFixture.cjs').file
         await evaluate(`(() => {
           const transfer = new DataTransfer();
           transfer.items.add(new File([${JSON.stringify(JSON.stringify(userRoutes))}], 'routes.json', {type:'application/json'}));
@@ -809,7 +822,9 @@ if (!process.versions.electron) {
         await waitFor(
           `document.querySelectorAll('[aria-label="Station connection"]').length === 262`
         )
-        // Enabling office mode restores and saves standalone edits automatically.
+        // A previously linked library resumes pending edits only for the same office.
+        routeDisk.officeId = 'planner-test'
+        routeDisk.savedAt = Date.now() + 1000
         snapshot = {
           officeId: 'planner-test',
           cursor: 100,

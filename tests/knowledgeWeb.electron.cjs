@@ -23,7 +23,24 @@ if (!process.versions.electron) {
   app
     .whenReady()
     .then(async () => {
-      ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
+      let snapshot = { officeId: 'web-test', cursor: 0, records: [] }
+      ipcMain.handle('office:settings', () => ({
+        mode: 'office',
+        address: 'https://web-' + crypto.randomUUID()
+      }))
+      ipcMain.handle('office:request', (_event, route, op) => {
+        if (route === '/snapshot') return { status: 200, body: snapshot }
+        assert.equal(route, '/commit')
+        const [record] = op.changes
+        assert.equal(record.id, 'web:graph')
+        assert.equal(record.base, snapshot.cursor)
+        snapshot = {
+          ...snapshot,
+          cursor: snapshot.cursor + 1,
+          records: [{ ...record, revision: snapshot.cursor + 1 }]
+        }
+        return { status: 200, body: snapshot }
+      })
       ipcMain.handle('content:load', () => null)
       ipcMain.handle('window:is-maximized', () => false)
       const win = new BrowserWindow({
@@ -31,6 +48,7 @@ if (!process.versions.electron) {
         width: 1200,
         height: 850,
         webPreferences: {
+          partition: 'web-integration',
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
           backgroundThrottling: false,
@@ -66,6 +84,9 @@ if (!process.versions.electron) {
         await wait(`!!document.querySelector('.radial-menu')`)
         assert.equal(await run(`document.body.textContent.includes('The Vault')`), false)
         await navigate('The Web')
+        await wait("!!document.querySelector('.knowledge-web__empty')")
+        assert.equal(snapshot.cursor, 0)
+        await run("document.querySelector('.knowledge-web__empty').click()")
         await wait(
           `!!document.querySelector('.knowledge-web canvas') && !document.querySelector('.knowledge-web__selection').textContent`
         )
@@ -375,6 +396,29 @@ if (!process.versions.electron) {
         await navigate('The Web')
         await ready()
         assert.equal(await run(`document.querySelectorAll('.knowledge-web canvas').length`), 1)
+        assert.ok(snapshot.cursor >= 3)
+        const record = snapshot.records[0]
+        assert.ok(record.value.nodes.every((n) => n.position?.length === 3))
+        assert.ok(
+          record.value.links.every(
+            (l) =>
+              record.value.nodes.some((n) => n.id === l.target) &&
+              record.value.nodes.some((n) => n.id === l.source)
+          )
+        )
+        snapshot = {
+          ...snapshot,
+          cursor: snapshot.cursor + 1,
+          records: [
+            {
+              ...record,
+              revision: record.revision + 1,
+              value: { id: 'graph', nodes: [], links: [] }
+            }
+          ]
+        }
+        win.webContents.send('office:changed')
+        await wait("!!document.querySelector('.knowledge-web__empty')")
         assert.deepEqual(errors, [])
         console.log(
           'The Web: colors/editing, selection, circular keys/buttons, focused reset, non-obscuring menus, flicker-free node dragging, pointer controls, camera preservation, resize, delete and cleanup passed.'

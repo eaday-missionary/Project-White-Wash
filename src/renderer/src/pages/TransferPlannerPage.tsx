@@ -403,6 +403,7 @@ export default function TransferPlannerPage(): JSX.Element {
                 </div>
                 <details className="planner-general-settings">
                   <summary>General settings</summary>
+                  <p className="planner-hint">Saved on this computer only.</p>
                   <GeneralSettings
                     settings={general}
                     save={(value) => write('planner-settings', 'general', value)}
@@ -410,6 +411,7 @@ export default function TransferPlannerPage(): JSX.Element {
                 </details>
                 <details className="planner-trainer-settings">
                   <summary>Trainer settings</summary>
+                  <p className="planner-hint">Saved on this computer only.</p>
                   {settingsError && <p role="alert">{settingsError}</p>}
                   <form
                     key={JSON.stringify(planner.trainerSettings)}

@@ -4,14 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const { test } = require('node:test')
-const ts = require('typescript')
-require.extensions['.ts'] = (mod, filename) =>
-  mod._compile(
-    ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-    }).outputText,
-    filename
-  )
+require('./registerTypescript.cjs')
 const {
   listRepository,
   repositoryPath,

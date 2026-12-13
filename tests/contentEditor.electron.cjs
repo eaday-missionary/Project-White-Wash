@@ -28,15 +28,9 @@ if (!process.versions.electron) {
   process.env.WHITE_WASH_MEDIA_ROOT = path.join(temp, 'media')
   app.setPath('userData', temp)
   const Module = require('node:module')
+  require('./registerTypescript.cjs')
   const ts = require('typescript')
   const root = path.resolve(__dirname, '..')
-  require.extensions['.ts'] = (mod, filename) =>
-    mod._compile(
-      ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-      }).outputText,
-      filename
-    )
   const filename = path.join(root, 'src/main/contentStore.ts')
   const mod = new Module(filename, module)
   mod.filename = filename

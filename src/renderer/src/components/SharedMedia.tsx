@@ -42,6 +42,11 @@ function SharedMedia({ kind, attributes }: Props): JSX.Element {
       clearTimeout(timer)
     }
   }, [kind, src, retry])
+  useEffect(() => {
+    if (state !== 'missing' && state !== 'pending') return
+    const timer = setTimeout(() => setRetry((n) => n + 1), 15000)
+    return () => clearTimeout(timer)
+  }, [state, retry])
   return (
     <div>
       {state === 'checking' && <p role="status">Checking shared media…</p>}

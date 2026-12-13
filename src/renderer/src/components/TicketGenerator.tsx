@@ -5,6 +5,7 @@ import {
   personName,
   selectTicketPlan,
   ticketInputKey,
+  localRuleKey,
   ticketTime
 } from '../../../shared/ticketPlanner'
 import { byZone } from '../../../shared/routes'
@@ -39,7 +40,14 @@ export default function TicketGenerator({
   const zoneBy = planner.generalSettings.zoneBy ?? 'currentArea'
   const batch = planner.ticketBatch
   const key = ticketInputKey(planner, 30)
-  const stale = !!batch && batch.inputKey !== key
+  const ruleStorage =
+    'transfer-planner:generated-rules:' + (planner.shared ? 'office' : 'standalone')
+  const localRules = localStorage.getItem(ruleStorage)
+  const changedRules =
+    batch &&
+    localRules?.startsWith(batch.generatedAt + '|') &&
+    localRules !== batch.generatedAt + '|' + localRuleKey(planner)
+  const stale = !!batch && (batch.inputKey !== key || !!changedRules)
   const stationName = (id: string): string =>
     planner.stations.find((s) => s.id === id)?.name ?? 'Removed station'
   useEffect(() => () => operation.current?.abort(), [])
@@ -62,11 +70,14 @@ export default function TicketGenerator({
         { bufferMinutes: 30, signal: controller.signal, progress: setMessage }
       )
       if (!controller.signal.aborted) {
-        if (planner.write('planner-tickets', next.id, next))
+        if (planner.write('planner-tickets', next.id, next)) {
+          localStorage.setItem(ruleStorage, next.generatedAt + '|' + localRuleKey(planner))
           setMessage(
-            'Tickets generated and saved. Review any timing or companionship issues below.'
+            planner.shared
+              ? 'Tickets generated. Check Office status for save confirmation.'
+              : 'Tickets generated and saved. Review any timing or companionship issues below.'
           )
-        else setMessage('Tickets could not be saved. Check the storage/office error above.')
+        } else setMessage('Tickets could not be saved. Check the storage/office error above.')
       }
     } catch (error) {
       if (!controller.signal.aborted) setMessage((error as Error).message)
@@ -129,8 +140,8 @@ export default function TicketGenerator({
       {message && <p role="status">{message}</p>}
       {stale && (
         <p className="ticket-warning" role="alert">
-          Workbook or routes have changed. These saved tickets are out of date; regenerate before
-          using them.
+          {changedRules ? 'Local planning rules have changed.' : 'Workbook or routes have changed.'}{' '}
+          These saved tickets are out of date. Regenerate before using them.
         </p>
       )}
       {batch && (

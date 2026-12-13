@@ -5,6 +5,7 @@ export type Value = Record<string, unknown>
 export interface RecordData {
   id: string
   kind:
+    | 'web'
     | 'node'
     | 'roots'
     | 'software'
@@ -27,6 +28,7 @@ export interface Change {
   base: number
 }
 export interface Operation {
+  officeId?: string
   id: string
   changes: Change[]
   initialize?: boolean
@@ -35,6 +37,21 @@ export interface Snapshot {
   cursor: number
   records: RecordData[]
   officeId: string
+}
+// Older batches embedded the generating computer's settings in the input key.
+// Preserve the generated itinerary while comparing only shared inputs.
+export function sharedRecord<T extends RecordData | Change>(record: T): T {
+  if (record.kind !== 'planner-tickets' || typeof record.value?.inputKey !== 'string') return record
+  const key = record.value.inputKey
+  if (!key.includes('"trainerSettings":') && !key.includes('"routing":')) return record
+  try {
+    const data = JSON.parse(key)
+    delete data.trainerSettings
+    delete data.routing
+    return { ...record, value: { ...record.value, inputKey: JSON.stringify(data) } }
+  } catch {
+    return record
+  }
 }
 export interface OfficeSettings {
   mode: 'standalone' | 'office'
@@ -92,6 +109,37 @@ export function tutorial(v: unknown): boolean {
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'web') {
+    if (v.id !== 'graph' || !Array.isArray(v.nodes) || !Array.isArray(v.links)) return false
+    const ids = new Set<string>()
+    const vector = (a: unknown): boolean =>
+      a === undefined || (Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))
+    for (const node of v.nodes) {
+      if (
+        !object(node) ||
+        !text(node.id) ||
+        !node.id.trim() ||
+        ids.has(node.id) ||
+        !required(node.name) ||
+        !Number.isFinite(node.importance) ||
+        !vector(node.position) ||
+        !vector(node.connectionDirection) ||
+        (node.color !== undefined && (!text(node.color) || !/^#[a-f0-9]{6}$/i.test(node.color)))
+      )
+        return false
+      ids.add(node.id)
+    }
+    return v.links.every(
+      (l) =>
+        object(l) &&
+        typeof l.source === 'string' &&
+        typeof l.target === 'string' &&
+        l.source !== l.target &&
+        ids.has(l.source) &&
+        ids.has(l.target) &&
+        (l.decorative === undefined || typeof l.decorative === 'boolean')
+    )
+  }
   if (kind === 'planner-settings' && v.id === 'general') {
     const modes = v.priority
     return (

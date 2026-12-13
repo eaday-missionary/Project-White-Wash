@@ -106,6 +106,9 @@ export function useTransferPlanner(): {
       if (!loaded || !client || blocked) return
       try {
         if (!restored) {
+          // An unbound standalone library must never seed a new office on page load.
+          // Leave it intact locally. Explicit imports are available in Route Planner.
+          if (!routeCache.current.officeId && routeCache.current.pending.length) return
           // Set the guard before restoring: persist() notifies these listeners synchronously.
           restored = true
           if (!client.restoreRouteChanges(routeCache.current)) {
@@ -114,10 +117,19 @@ export function useTransferPlanner(): {
           }
           if (client.pending.some(isRoute)) void client.save().catch(() => {})
         }
+        const records = client.records.filter(isRoute)
+        const pending = client.pending.filter(isRoute)
+        const previous = routeCache.current
+        if (
+          previous.officeId === client.snapshot.officeId &&
+          JSON.stringify(previous.records) === JSON.stringify(records) &&
+          JSON.stringify(previous.pending) === JSON.stringify(pending)
+        )
+          return
         persistRoutes({
           version: 1,
-          records: client.records.filter(isRoute),
-          pending: client.pending.filter(isRoute),
+          records,
+          pending,
           officeId: client.snapshot.officeId,
           savedAt: Date.now()
         })
@@ -185,22 +197,32 @@ export function useTransferPlanner(): {
   }, [persistRoutes])
 
   const records = officeClient
-    ? [...(!officeClient.snapshot.officeId ? local.filter(isRoute) : []), ...officeClient.records]
+    ? [
+        ...officeClient.records.filter((r) => r.kind !== 'planner-settings'),
+        ...local.filter((r) => r.kind === 'planner-settings')
+      ]
     : local
-  const defaults: RecordData[] = [
-    ...initialStations.map((value) => ({
-      id: `route-station:${value.id}`,
-      kind: 'route-station' as const,
-      value,
-      revision: 0
-    })),
-    ...initialAreas.map((value) => ({
-      id: `route-area:${value.id}`,
-      kind: 'route-area' as const,
-      value,
-      revision: 0
-    }))
-  ]
+  // Older workbooks stored only overrides for their original built-in area list.
+  // Never introduce those suggestions into a fresh workspace.
+  const legacy = records.some(
+    (r) => r.id.startsWith('route-area:initial-') || r.id.startsWith('route-station:initial-')
+  )
+  const defaults: RecordData[] = !legacy
+    ? []
+    : [
+        ...initialStations.map((value) => ({
+          id: `route-station:${value.id}`,
+          kind: 'route-station' as const,
+          value,
+          revision: 0
+        })),
+        ...initialAreas.map((value) => ({
+          id: `route-area:${value.id}`,
+          kind: 'route-area' as const,
+          value,
+          revision: 0
+        }))
+      ]
   const effective = new Map([...defaults, ...records].map((record) => [record.id, record]))
   function values<T>(kind: RecordData['kind']): T[] {
     return [...effective.values()]
@@ -224,10 +246,10 @@ export function useTransferPlanner(): {
         value,
         revision: 0
       }))
-      if (officeClient) {
+      if (officeClient && changed.some((r) => r.kind !== 'planner-settings')) {
         // Include implicit defaults so their deletion creates a durable tombstone.
         const before = changed.flatMap((r) => (effective.has(r.id) ? [effective.get(r.id)!] : []))
-        officeClient.stage(before, changed)
+        officeClient.withBase(records, () => officeClient!.stage(before, changed))
       } else {
         const old = localRef.current
         const next = [
