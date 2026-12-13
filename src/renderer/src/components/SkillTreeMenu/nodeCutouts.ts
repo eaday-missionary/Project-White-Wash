@@ -36,23 +36,29 @@ export function nodeCutout(id: string): HTMLImageElement {
   return images[choice]
 }
 
-export function nodeLabelLines(context: CanvasRenderingContext2D, label: string): string[] {
+export const LABEL_FONT = '600 10px "Segoe UI", sans-serif'
+export const LINE_HEIGHT = 12
+
+export interface NodeLabel {
+  lines: string[]
+  width: number
+  height: number
+}
+
+export function measureNodeLabel(context: CanvasRenderingContext2D, label: string): NodeLabel {
   const lines: string[] = []
   let line = ''
-  // Split long words as well as ordinary labels, keeping all text inside the paper.
-  for (const letter of label) {
-    if (context.measureText(line + letter).width > 54 && line) {
-      lines.push(line.trim())
-      line = ''
+  // Prefer one line, allowing a single wide word to extend beyond the paper.
+  for (const word of label.trim().split(/\s+/)) {
+    const candidate = line ? line + ' ' + word : word
+    if (line && context.measureText(candidate).width > 86) {
+      lines.push(line)
+      line = word
+    } else {
+      line = candidate
     }
-    line += letter
   }
-  if (line) lines.push(line.trim())
-  if (lines.length > 3) {
-    lines.length = 3
-    let last = lines[2]
-    while (context.measureText(last + '…').width > 54) last = last.slice(0, -1)
-    lines[2] = last + '…'
-  }
-  return lines
+  lines.push(line)
+  const width = Math.ceil(Math.max(...lines.map((text) => context.measureText(text).width))) + 12
+  return { lines, width, height: lines.length * LINE_HEIGHT + 8 }
 }

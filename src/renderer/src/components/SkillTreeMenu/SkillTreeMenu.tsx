@@ -9,6 +9,7 @@ import {
   createSkillGraph,
   getNodeKind,
   indexSkillNodes,
+  MAX_CHILDREN,
   skillNodeId,
   updateSkillLevel,
   type SkillTreeDefinition,
@@ -110,7 +111,11 @@ export default function SkillTreeMenu({
   const stage = useRef<HTMLDivElement>(null)
   const hoveredItem = hoveredNode ? nodesById.get(hoveredNode.id) : undefined
   const hoverId = hoveredItem ? hoveredNode?.id : hoveredNode?.parentId
-  const canAddBranch = !!(onChange && hoverId)
+  const canAddBranch = !!(
+    onChange &&
+    hoverId &&
+    (nodesById.get(hoverId)?.children?.length ?? 0) < MAX_CHILDREN
+  )
   const canAddInformation = !!(onChange && hoveredItem && !hoveredItem.information)
   const hoverTarget =
     !draft && !editingContent && (canAddBranch || canAddInformation) ? hoveredNode : null
@@ -203,7 +208,24 @@ export default function SkillTreeMenu({
   return (
     <section className="skill-tree-menu" aria-label={definition.label}>
       <div className="skill-tree-menu__topbar">
-        {!activeId && <h1>Tree of Wisdom</h1>}
+        <nav className="skill-tree-menu__path" aria-label="Skill tree path">
+          {navigationStack.map(({ nodeId, label }, index) =>
+            index === activeIndex ? (
+              <span key={nodeId ?? 'root'} aria-current="location">
+                {label}
+              </span>
+            ) : (
+              <Button
+                key={nodeId ?? 'root'}
+                variant="secondary"
+                disabled={!!draft}
+                onClick={() => jumpToNavDepth(index + 1)}
+              >
+                {label}
+              </Button>
+            )
+          )}
+        </nav>
         <TreeSearchField
           className="skill-tree-menu__search"
           label="Search nodes"
@@ -220,24 +242,6 @@ export default function SkillTreeMenu({
       </div>
       <div className="skill-tree-menu__layout">
         <div className="skill-tree-menu__diagram" inert={editingContent}>
-          <nav className="skill-tree-menu__path" aria-label="Skill tree path">
-            {navigationStack.map(({ nodeId, label }, index) =>
-              index === activeIndex ? (
-                <span key={nodeId ?? 'root'} aria-current="location">
-                  {label}
-                </span>
-              ) : (
-                <Button
-                  key={nodeId ?? 'root'}
-                  variant="secondary"
-                  disabled={!!draft}
-                  onClick={() => jumpToNavDepth(index + 1)}
-                >
-                  {label}
-                </Button>
-              )
-            )}
-          </nav>
           <div ref={stage} className="skill-tree-menu__stage" onPointerLeave={clearHover}>
             <canvas
               ref={canvasRef}
@@ -329,6 +333,7 @@ export default function SkillTreeMenu({
                 <div className="skill-tree-menu__actions">
                   <Button
                     variant="secondary"
+                    disabled={!!activeId && availableNodes.length >= MAX_CHILDREN}
                     onClick={() =>
                       setDraft({ kind: 'add', parentId: activeId, parentLabel: activeLabel })
                     }

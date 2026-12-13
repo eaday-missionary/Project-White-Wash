@@ -25,6 +25,9 @@ export interface SkillTreeNode {
   children?: readonly SkillTreeNode[]
 }
 
+export const MAX_NODE_NAME = 50
+export const MAX_CHILDREN = 15
+
 export function getNodeKind(node: SkillTreeNode): SkillNodeKind {
   if (!node.information) return 'normal'
   return node.children?.length ? 'hybrid' : 'information'
@@ -59,7 +62,14 @@ export function updateSkillLevel(
 ): readonly SkillTreeNode[] {
   if (parentId === null) return update(roots)
   return roots.map((node) => {
-    if (skillNodeId(node.id) === parentId) return { ...node, children: update(node.children ?? []) }
+    if (skillNodeId(node.id) === parentId) {
+      const previous = node.children ?? []
+      const children = update(previous)
+      // Re-saving an autosaved child is allowed even when the branch is full.
+      if (children.length > MAX_CHILDREN && children.length > previous.length)
+        throw Error(`A node can have at most ${MAX_CHILDREN} branches.`)
+      return { ...node, children }
+    }
     if (!node.children?.length) return node
     return { ...node, children: updateSkillLevel(node.children, parentId, update) }
   })
