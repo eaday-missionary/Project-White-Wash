@@ -237,41 +237,41 @@ export default function MediaRepositoryPage(): JSX.Element {
   const [newName, setNewName] = useState('')
   const [actionError, setActionError] = useState('')
   const requestId = useRef(0)
-  const refresh = useCallback(async (): Promise<void> => {
-    const id = ++requestId.current
-    if (!location) {
-      setEntries([])
-      setLoading(false)
+  const refreshing = useRef(false)
+  const refresh = useCallback(
+    async (background = false): Promise<void> => {
+      if (background && refreshing.current) return
+      const id = ++requestId.current
+      refreshing.current = true
+      if (!background) setLoading(!!location)
       try {
-        setCollections(await window.api.repository.collections())
+        const folders = await window.api.repository.collections()
+        if (id !== requestId.current) return
+        setCollections(folders)
+        const next = location ? await window.api.repository.list(location) : []
+        if (id !== requestId.current) return
+        setEntries(next)
+        setError('')
+        if (background)
+          setSelected((current) =>
+            next.some((e) => e.type === 'file' && e.name === current) ? current : null
+          )
       } catch (e) {
-        setError((e as Error).message)
+        if (id === requestId.current) {
+          if (!background) setEntries([])
+          setError(
+            `Unable to open this folder. Check that the shared media directory is available. ${(e as Error).message}`
+          )
+        }
+      } finally {
+        if (id === requestId.current) {
+          refreshing.current = false
+          setLoading(false)
+        }
       }
-      return
-    }
-    setLoading(true)
-    setError('')
-    try {
-      setCollections(await window.api.repository.collections())
-      const next = await window.api.repository.list(location)
-      if (id === requestId.current) setEntries(next)
-    } catch (e) {
-      if (id === requestId.current) {
-        setEntries([])
-        setError(
-          `Unable to open this folder. Check that the shared media directory is available. ${(e as Error).message}`
-        )
-      }
-    } finally {
-      if (id === requestId.current) setLoading(false)
-    }
-  }, [location])
-  useEffect(() => {
-    void window.api.repository
-      .collections()
-      .then(setCollections)
-      .catch(() => {})
-  }, [])
+    },
+    [location]
+  )
   const itemAction: ActionHandler = (action, target, entry) => {
     setActionError('')
     if (action === 'rename') {
@@ -327,11 +327,15 @@ export default function MediaRepositoryPage(): JSX.Element {
     const onFocus = (): void => {
       void refresh()
     }
+    const timer = setInterval(() => {
+      if (!document.hidden && !busy && !renameTarget && !folderForm) void refresh(true)
+    }, 10000)
     window.addEventListener('focus', onFocus)
     return () => {
+      clearInterval(timer)
       window.removeEventListener('focus', onFocus)
     }
-  }, [refresh])
+  }, [refresh, busy, renameTarget, folderForm])
 
   const navigate = useCallback((next: MediaLocation | null): void => {
     setLocation(next)

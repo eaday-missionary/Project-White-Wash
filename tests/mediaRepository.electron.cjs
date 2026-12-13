@@ -31,14 +31,7 @@ if (!process.versions.electron) {
     return child
   }
   app.setPath('userData', process.env.WHITE_WASH_REPOSITORY_TEST)
-  const ts = require('typescript')
-  require.extensions['.ts'] = (mod, filename) =>
-    mod._compile(
-      ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-      }).outputText,
-      filename
-    )
+  require('./registerTypescript.cjs')
   const { registerContentHandlers } = require('../src/main/contentStore.ts')
   const { registerMediaRepository } = require('../src/main/mediaRepository.ts')
   const { registerOfficeBridge } = require('../src/main/officeBridge.ts')
@@ -76,6 +69,7 @@ if (!process.versions.electron) {
           offscreen: !!process.env.WHITE_WASH_MEDIA_SCREENSHOT,
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
+          backgroundThrottling: false,
           autoplayPolicy: 'no-user-gesture-required'
         }
       })
@@ -146,10 +140,7 @@ if (!process.versions.electron) {
       await click('Close ×')
       await wait(`!document.querySelector('.repository-viewer')`)
       // Generate a playable video to verify autoplay, controls, and range streaming.
-      const bytes = await run(
-        `(async () => { const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; const ctx = canvas.getContext('2d'); const stream = canvas.captureStream(10); const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' }); const chunks = []; recorder.ondataavailable = e => chunks.push(e.data); const done = new Promise(resolve => recorder.onstop = resolve); recorder.start(); const timer = setInterval(() => { ctx.fillStyle = 'red'; ctx.fillRect(0,0,64,64) }, 50); await new Promise(resolve => setTimeout(resolve, 1500)); recorder.stop(); await done; clearInterval(timer); stream.getTracks().forEach(t => t.stop()); return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())) })()`
-      )
-      await fs.writeFile(path.join(media, 'videos', 'sample.webm'), Buffer.from(bytes))
+      await require('./videoFixture.cjs')(BrowserWindow, path.join(media, 'videos', 'sample.webm'))
       await click('Media Repository')
       await run(`document.querySelector('.repository-collection--videos').click()`)
       await wait(`document.querySelectorAll('.repository-tile').length === 1`)
@@ -195,6 +186,22 @@ if (!process.versions.electron) {
         `!document.querySelector('.repository-viewer') && !!document.querySelector('.repository-empty')`
       )
       assert.ok((await fs.stat(path.join(directory, 'trashed.webm'))).isFile())
+      // Simulate a second computer syncing changes into the selected library.
+      await fs.copyFile(
+        path.join(directory, 'trashed.webm'),
+        path.join(media, 'videos', 'remote.webm')
+      )
+      await wait("document.querySelectorAll('.repository-tile').length === 1")
+      const { renameRepositoryEntry } = require('../src/main/mediaRepositoryFiles.ts')
+      await renameRepositoryEntry(
+        media,
+        { kind: 'images', folders: [] },
+        undefined,
+        'Shared pictures'
+      )
+      const attachment = await net.fetch('app-image://local/sample.png')
+      assert.equal(attachment.status, 200)
+      assert.deepEqual(Buffer.from(await attachment.arrayBuffer()), png)
       console.log(
         'Media repository UI: navigation, real folders, imports, image viewer, video autoplay and streaming passed.'
       )

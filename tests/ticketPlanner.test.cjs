@@ -870,27 +870,27 @@ test('switching alternatives removes obsolete stationary-duty warnings', async (
   )
 })
 
-test('trainer settings save and reload through the office database with field validation', () => {
-  const { OfficeDatabase } = load('src/server/database/store.ts')
-  const file = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), 'trainer-settings-')),
-    'office.sqlite'
-  )
-  let db = new OfficeDatabase(file)
-  const settings = { id: 'trainers', location: 'T', arrivalBy: '10:00', trainingEnds: '15:00' }
-  const op = (value) => ({
-    id: require('node:crypto').randomUUID(),
-    changes: [{ id: 'planner-settings:trainers', kind: 'planner-settings', base: 0, value }]
-  })
-  assert.equal(db.commit(op({ ...settings, arrivalBy: '25:00' })).status, 400)
-  assert.equal(db.commit(op({ ...settings, trainingEnds: '09:00' })).status, 400)
-  assert.equal(db.commit(op({ ...settings, additionalLocations: ['T'] })).status, 400)
-  settings.additionalLocations = ['U']
-  assert.equal(db.commit(op(settings)).status, 200)
-  db.db.close()
-  db = new OfficeDatabase(file)
-  assert.deepEqual(db.snapshot().records.find((r) => r.kind === 'planner-settings').value, settings)
-  db.db.close()
+test('trainer settings are local, validate times and never enter the office ticket key', () => {
+  const { validValue } = load('src/shared/office.ts')
+  const settings = {
+    id: 'trainers',
+    location: 'T',
+    arrivalBy: '10:00',
+    trainingEnds: '15:00',
+    additionalLocations: ['U']
+  }
+  assert.ok(validValue('planner-settings', settings))
+  for (const change of [
+    { arrivalBy: '25:00' },
+    { trainingEnds: '09:00' },
+    { additionalLocations: ['T'] }
+  ]) {
+    assert.equal(validValue('planner-settings', { ...settings, ...change }), false)
+  }
+  const f = fixture([], [], [], [])
+  const key = ticketInputKey(f.input, 30)
+  f.input.trainerSettings = settings
+  assert.equal(ticketInputKey(f.input, 30), key)
 })
 
 test('numbered trainees join trainers without workbook rows, lookup errors or separate tickets', async () => {

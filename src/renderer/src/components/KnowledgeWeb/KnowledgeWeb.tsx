@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
+import { officeClient } from '../../data/officeClient'
 import type { SettledWeb } from './graphEngine'
 import { createWebRenderer, type WebView } from './webRenderer'
 import { sampleData, type WebData, type WebNode } from './sampleData'
@@ -11,8 +12,16 @@ interface KnowledgeWebProps {
   onNodeSelect?: (node: WebNode | null) => void
 }
 
-// Keep this prototype's edits while navigating between pages, without writing to disk.
-let sessionData = sampleData
+// Standalone edits stay in this session. Office mode uses one revision for the
+// topology and positions so every link always has both endpoints.
+const emptyGraph: WebData = { nodes: [], links: [] }
+function officeGraph(): WebData {
+  const value = officeClient?.records.find((r) => r.id === 'web:graph')?.value
+  return value
+    ? { nodes: value.nodes as WebNode[], links: value.links as WebData['links'] }
+    : emptyGraph
+}
+let sessionData = emptyGraph
 
 function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' }): JSX.Element {
   return (
@@ -37,7 +46,9 @@ function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' }): JSX.Element 
 }
 
 export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps): JSX.Element {
-  const [graph, setGraph] = useState<WebData>(() => data ?? sessionData)
+  const [graph, setGraph] = useState<WebData>(
+    () => data ?? (officeClient ? officeGraph() : sessionData)
+  )
   const graphRef = useRef(graph)
   const [previousData, setPreviousData] = useState(data)
   if (data !== previousData) {
@@ -88,10 +99,54 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
       dismiss()
     }, 300)
   }
+  useEffect(() => {
+    const client = officeClient
+    if (data || !client) return
+    const refresh = (): void => {
+      const current = officeGraph()
+      if (JSON.stringify(current) === JSON.stringify(graphRef.current)) return
+      graphRef.current = current
+      setGraph(current)
+      if (activeId.current && !current.nodes.some((n) => n.id === activeId.current)) dismiss()
+    }
+    client.listeners.add(refresh)
+    return () => {
+      client.listeners.delete(refresh)
+    }
+  }, [data])
+  function publish(next: WebData): void {
+    if (data) return
+    const client = officeClient
+    if (!client) {
+      sessionData = next
+      return
+    }
+    const id = 'web:graph'
+    try {
+      client.stage(
+        client.records.filter((r) => r.id === id),
+        [
+          {
+            id,
+            kind: 'web',
+            revision: 0,
+            value: { id: 'graph', nodes: next.nodes, links: next.links }
+          }
+        ]
+      )
+      void client.save().catch(() => {
+        /* The office bar shows pending work and conflicts. */
+      })
+    } catch (e) {
+      graphRef.current = officeGraph()
+      setGraph(graphRef.current)
+      setError((e as Error).message)
+    }
+  }
   function change(next: WebData): void {
     graphRef.current = next
     setGraph(next)
-    if (!data) sessionData = next
+    publish(next)
   }
   function add(source: WebNode): void {
     try {
@@ -135,7 +190,7 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
                   position: byId.get(item.id) ?? item.position
                 }))
               }
-              if (!data) sessionData = graphRef.current
+              publish(graphRef.current)
             },
             onSelect(item) {
               setSelected(item?.id ?? null)

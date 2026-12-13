@@ -73,9 +73,14 @@ export default function ResourceEditor({
     clearDraft(draftKey + ':software')
     onClose()
   }
-  useEditorSave(async () => {
-    await persist(false, true)
-  }, close)
+  useEditorSave(
+    async () => {
+      await persist(false, true)
+    },
+    (ids) => {
+      if (ids.includes(tutorial ? 'tutorial:' + tutorial.id : 'software:' + software?.id)) close()
+    }
+  )
   async function persist(remove = false, auto = false): Promise<void> {
     if (saving) return
     const draft = kind === 'tutorials' ? tutorial : software

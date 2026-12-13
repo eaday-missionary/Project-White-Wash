@@ -23,24 +23,7 @@ if (!process.versions.electron) {
     .whenReady()
     .then(async () => {
       // Load the real TypeScript bridge and provider without starting the main app.
-      const Module = require('node:module')
-      const resolveModule = Module._resolveFilename
-      Module._resolveFilename = function (request, parent, ...rest) {
-        if (request.startsWith('.') && request.endsWith('.js') && parent) {
-          const candidate = path.resolve(
-            path.dirname(parent.filename),
-            request.replace(/\.js$/, '.ts')
-          )
-          if (fs.existsSync(candidate)) request = candidate
-        }
-        return resolveModule.call(this, request, parent, ...rest)
-      }
-      require.extensions['.ts'] = (loaded, filename) => {
-        const compiled = require('typescript').transpileModule(fs.readFileSync(filename, 'utf8'), {
-          compilerOptions: { target: 9, module: 1, esModuleInterop: true }
-        }).outputText
-        loaded._compile(compiled, filename)
-      }
+      require('./registerTypescript.cjs')
       const bridge = require(path.resolve('src/main/officeBridge.ts'))
       let fetches = 0
       const savedFetch = global.fetch

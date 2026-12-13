@@ -44,3 +44,26 @@ office-config*.json
 # Local saved Transfer Planner routes
 /data/route-connections.txt
 /data/route-planner-connections.json
+
+# Local workbooks, ticket examples, drafts, exports and backups
+/df
+Transfer_test_tickets*.txt
+*.csv
+*.xlsx
+*.xls
+*.bak
+*.tmp
+white-wash-export*.json
+office-settings*.json
+route-planner-records.json*
+transfer-planner*.json
+white-wash-data/
+transport-cache/
+.repository-collections.json
+Project White Wash Media/
+*.sqlite-journal
+*.sqlite3-journal
+*.db-journal
+*.p12
+*.crt
+*.cer

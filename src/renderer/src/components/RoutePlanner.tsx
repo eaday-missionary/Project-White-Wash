@@ -15,7 +15,7 @@ import { parseRouteFile, routeFileRecords } from '../../../shared/routeFile'
 import { officeClient } from '../data/officeClient'
 import type { TransportProvider, TransportStation } from '../../../shared/transport'
 import type { PlannerEdit, useTransferPlanner } from '../data/transferPlanner'
-import { routeModes } from '../data/routePlanner'
+import { initialStations, routeModes } from '../data/routePlanner'
 import { TerminalPicker } from './TransportSearch'
 
 type Planner = ReturnType<typeof useTransferPlanner>
@@ -30,13 +30,13 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
   const [addOpen, setAddOpen] = useState(false)
   const [addMode, setAddMode] = useState<TransportProvider>('intercity')
   const [addStation, setAddStation] = useState('')
-  const [addCatalog, setAddCatalog] = useState<{
+  const [directory, setAddCatalog] = useState<{
     mode: TransportProvider
     stations: TransportStation[]
     error: string
   }>()
   useEffect(() => {
-    if (!addOpen) return
+    if (!addOpen || addMode === 'subway') return
     let active = true
     void window.api.office
       .transport('stations', { provider: addMode })
@@ -56,6 +56,16 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
       active = false
     }
   }, [addOpen, addMode, planner.shared])
+  const addCatalog =
+    addMode === 'subway'
+      ? {
+          mode: addMode,
+          error: '',
+          stations: initialStations
+            .filter((s) => s.mode === 'subway')
+            .map(({ name, id }): TransportStation => ({ name, id }))
+        }
+      : directory
   const [connectionDraft, setConnectionDraft] = useState<RouteConnection | null>(null)
   const connectionEditor = useRef<HTMLFormElement>(null)
   const [editorRequest, setEditorRequest] = useState(0)
@@ -105,6 +115,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
     latestPlanner.current = planner
   }, [planner])
   useEffect(() => {
+    if (!planner.stations.length) return
     let active = true
     void window.api.office
       .transport('stations', { provider: 'train' })
@@ -132,7 +143,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
     return () => {
       active = false
     }
-  }, [planner.shared])
+  }, [planner.shared, planner.stations.length])
   const sortedStations = [...stations].sort(
     (a, b) => a.name.localeCompare(b.name, 'ko') || a.mode.localeCompare(b.mode)
   )
@@ -366,8 +377,8 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
             </div>
           </div>
           <p className="planner-hint">
-            Add stations from the schedule directory so their names and IDs match. Subway directory
-            lookup is not available yet; existing subway stops remain in your network.
+            Add stations from the schedule directory so their names and IDs match. Choose subway
+            stops from the local list.
           </p>
           {addOpen && (
             <form
@@ -398,7 +409,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     mode: addMode,
                     notes: '',
                     inPersonTicket: false,
-                    sourceId: source.id,
+                    ...(addMode === 'subway' ? {} : { sourceId: source.id }),
                     ...(source.url ? { sourceUrl: source.url } : {})
                   })
                 )
@@ -415,7 +426,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     setAddStation('')
                   }}
                 >
-                  {(['intercity', 'express', 'train'] as const).map((mode) => (
+                  {(['intercity', 'express', 'train', 'subway'] as const).map((mode) => (
                     <option key={mode} value={mode}>
                       {routeModes[mode]}
                     </option>

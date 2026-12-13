@@ -463,20 +463,14 @@ if (!process.versions.electron) {
         await waitFor(
           `document.querySelector('[role="status"]')?.textContent.includes('Office shared Saved')`
         )
-        assert.ok(
-          snapshot.records.some(
-            (r) =>
-              r.kind === 'planner-settings' &&
-              r.value.location === 'test-A' &&
-              r.value.additionalLocations?.[0] === 'test-B'
-          )
+        assert.ok(!snapshot.records.some((r) => r.kind === 'planner-settings'))
+        const localRules = await evaluate(
+          `JSON.parse(localStorage.getItem('transfer-planner:v1')).filter(r=>r.kind==='planner-settings').map(r=>r.value)`
         )
-
         assert.ok(
-          snapshot.records.some(
-            (r) => r.kind === 'planner-settings' && r.value.priority?.[0] === 'subway'
-          )
+          localRules.some((r) => r.location === 'test-A' && r.additionalLocations?.[0] === 'test-B')
         )
+        assert.ok(localRules.some((r) => r.priority?.[0] === 'subway'))
         await click('Tickets')
         await waitFor(`!!document.querySelector('.ticket-generator [role="alert"]')`)
         assert.equal(

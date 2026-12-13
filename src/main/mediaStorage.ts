@@ -2,24 +2,30 @@ import { app } from 'electron'
 import { join } from 'node:path'
 import { officeSettings } from './officeBridge'
 
+import {
+  repositoryCollections,
+  resolveRepositoryRoot,
+  validFolderName
+} from './mediaRepositoryFiles'
+
 export function getMediaRoot(): string {
   return (
     process.env.WHITE_WASH_MEDIA_ROOT ||
-    (officeSettings().mode === 'office' && officeSettings().mediaFolder) ||
-    join(
+    resolveRepositoryRoot(
+      officeSettings().mediaFolder,
       app.getPath('home'),
-      'OneDrive - Church of Jesus Christ',
-      'Korea Seoul South Mission - 서울 남 선교부 B_Hive',
-      '5 Tech & Social Media Specialist',
-      'Project White Wash Media'
+      process.env.OneDriveCommercial
     )
   )
 }
 
-export function getMediaDirectory(kind: 'images' | 'videos'): string {
-  return join(getMediaRoot(), kind)
+export async function getMediaDirectory(kind: 'images' | 'videos'): Promise<string> {
+  const root = getMediaRoot()
+  const folder = (await repositoryCollections(root))[kind]
+  if (!validFolderName(folder)) throw Error('Media collection is unavailable.')
+  return join(root, folder)
 }
 
-export function getImportDirectory(kind: 'images' | 'videos'): string {
-  return join(getMediaDirectory(kind), 'App-content')
+export async function getImportDirectory(kind: 'images' | 'videos'): Promise<string> {
+  return join(await getMediaDirectory(kind), 'App-content')
 }

@@ -28,8 +28,19 @@ export function useDraft<T>(
     return raw ? JSON.parse(raw) : null
   })
   const [value, setValue] = useState<T>(() => saved?.value ?? initial())
-  const [base] = useState<RecordData[]>(
-    () => saved?.base ?? structuredClone(officeClient?.snapshot.records ?? [])
+  const [base] = useState<RecordData[]>(() =>
+    (saved?.base ?? officeClient?.snapshot.records ?? [])
+      .filter((record: RecordData) =>
+        key.startsWith('resource:')
+          ? record.kind === 'software' || record.kind === 'tutorial'
+          : key.startsWith('information:')
+            ? record.id === 'node:' + key.slice('information:'.length, key.lastIndexOf(':'))
+            : record.kind === 'node' || record.kind === 'roots'
+      )
+      .map((record: RecordData) => ({
+        ...record,
+        value: key.endsWith(':format') ? record.value : null
+      }))
   )
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify({ value, base }))
@@ -45,7 +56,10 @@ export function clearDraft(key: string): void {
   dirtyDrafts.delete(storageKey)
   draftEvents.dispatchEvent(new Event('change'))
 }
-export function useEditorSave(action: () => Promise<void>, onDiscard?: () => void): void {
+export function useEditorSave(
+  action: () => Promise<void>,
+  onDiscard?: (ids: string[]) => void
+): void {
   const latest = useRef(action)
   const discard = useRef(onDiscard)
   useEffect(() => {
@@ -57,7 +71,7 @@ export function useEditorSave(action: () => Promise<void>, onDiscard?: () => voi
   useEffect(() => {
     const save = (): Promise<void> => latest.current()
     editors.add(save)
-    const close = (): void => discard.current?.()
+    const close = (event: Event): void => discard.current?.((event as CustomEvent<string[]>).detail)
     window.addEventListener('office-discard-editors', close)
     return () => {
       editors.delete(save)

@@ -1,9 +1,7 @@
 import { useEffect, useState, type JSX } from 'react'
-import type { OfficeSettings } from '../../../shared/office'
+import type { OfficeSettings, RecordData } from '../../../shared/office'
 import { draftEvents, dirtyDrafts } from '../data/editors'
 import { officeClient, recordsFrom } from '../data/officeClient'
-import { treeOfWisdom } from '../data/treeOfWisdom'
-import defaultSoftware from '../data/software.json'
 
 export default function OfficeBar({
   saveAll,
@@ -25,21 +23,35 @@ export default function OfficeBar({
     return () => draftEvents.removeEventListener('change', refresh)
   }, [])
   const client = officeClient
+  function standalonePlanner(): RecordData[] {
+    const saved: RecordData[] = JSON.parse(localStorage.getItem('transfer-planner:v1') ?? '[]')
+    return saved.filter(
+      (r) =>
+        ['missionary', 'schedule', 'planner-column', 'planner-tickets'].includes(r.kind) && r.value
+    )
+  }
   async function migrate(): Promise<void> {
     try {
       if (!client)
         throw Error('Configure office mode, then reopen settings to initialize the office.')
       const content = (await window.api.content.load()) ?? {
         tutorials: [],
-        software: defaultSoftware
+        software: []
       }
-      const roots =
-        JSON.parse(localStorage.getItem('tree-of-wisdom:nodes') ?? 'null') ?? treeOfWisdom.roots
+      const roots = JSON.parse(localStorage.getItem('tree-of-wisdom:nodes') ?? 'null') ?? []
+      const planner = standalonePlanner()
       if (
-        !(await window.api.office.export({ content, roots, exportedAt: new Date().toISOString() }))
+        !(await window.api.office.export({
+          content,
+          roots,
+          planner,
+          exportedAt: new Date().toISOString()
+        }))
       )
         return
       await client.pull()
+      if (!client.snapshot.officeId || client.status.startsWith('Server unavailable'))
+        throw Error('Connect to the office before initializing.')
       if (client.snapshot.cursor !== 0 || client.pending.length || client.inFlight)
         throw Error(
           'Office is already initialized or has pending edits. Export this computer for review instead.'
@@ -48,7 +60,7 @@ export default function OfficeBar({
         content: typeof content
         roots: typeof roots
       }
-      client.stage([], recordsFrom(migrated.content, migrated.roots))
+      client.stage([], [...recordsFrom(migrated.content, migrated.roots), ...planner])
       await client.save(true)
       setMessage(
         'Initial office dataset committed. The original local content remains available in standalone mode.'
@@ -102,11 +114,14 @@ export default function OfficeBar({
           <button onClick={() => client.resolve(true)}>Keep my reviewed edits pending</button>{' '}
           <button
             onClick={() => {
+              const ids = client.conflictIds.length
+                ? client.conflictIds
+                : client.pending.map((c) => c.id)
               client.resolve(false)
-              window.dispatchEvent(new Event('office-discard-editors'))
+              window.dispatchEvent(new CustomEvent('office-discard-editors', { detail: ids }))
             }}
           >
-            Use latest saved version (discard pending batch and open drafts)
+            Use latest saved version for this batch
           </button>
         </section>
       )}
@@ -191,7 +206,8 @@ export default function OfficeBar({
             Test saved connection
           </button>{' '}
           <button onClick={() => void migrate()}>
-            Initialize empty office from this computer (back up first)
+            Initialize empty office with this computer’s tree, software, workbook, schedules and
+            tickets (back up first)
           </button>{' '}
           <button
             onClick={() =>
@@ -200,6 +216,8 @@ export default function OfficeBar({
                 .then((content) =>
                   window.api.office.export({
                     content,
+                    planner: standalonePlanner(),
+                    routeCache: localStorage.getItem('transfer-planner:route-cache:v1'),
                     tree: localStorage.getItem('tree-of-wisdom:nodes'),
                     officeDraft: client
                       ? {

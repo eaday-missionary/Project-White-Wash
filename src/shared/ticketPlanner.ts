@@ -110,12 +110,9 @@ function sharedWindow(group: TicketPerson[], input: TicketInputs): [number, numb
   const until = Math.min(...windows.map((w) => w![1]))
   return from <= until ? [from, until] : null
 }
-export function ticketInputKey(input: TicketInputs, bufferMinutes: number): string {
-  const sorted = <T extends { id: string }>(values: T[]): T[] =>
-    [...values].sort((a, b) => a.id.localeCompare(b.id))
-  // Store the exact input snapshot, avoiding hash collisions and array-order false positives.
+// Local preferences are not part of the office ticket snapshot.
+export function localRuleKey(input: TicketInputs): string {
   return JSON.stringify({
-    version: 6,
     routing:
       input.generalSettings &&
       (input.generalSettings.shortest ||
@@ -129,7 +126,15 @@ export function ticketInputKey(input: TicketInputs, bufferMinutes: number): stri
             input.generalSettings.until
           ]
         : undefined,
-    trainerSettings: input.trainerSettings,
+    trainerSettings: input.trainerSettings
+  })
+}
+export function ticketInputKey(input: TicketInputs, bufferMinutes: number): string {
+  const sorted = <T extends { id: string }>(values: T[]): T[] =>
+    [...values].sort((a, b) => a.id.localeCompare(b.id))
+  // Store the exact input snapshot, avoiding hash collisions and array-order false positives.
+  return JSON.stringify({
+    version: 6,
     bufferMinutes,
     missionaries: sorted(input.missionaries).map((p) => ({
       id: p.id,
