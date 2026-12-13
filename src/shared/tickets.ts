@@ -6,6 +6,8 @@ export type GeneralSettings = {
   id: 'general'
   stayingMessage: string
   priority: TravelMode[]
+  zoneBy?: 'currentArea' | 'newArea'
+  departureWarnings?: boolean
   shortest: boolean
   from: string
   until: string
@@ -14,6 +16,8 @@ export const defaultGeneralSettings: GeneralSettings = {
   id: 'general',
   stayingMessage: '화이팅!',
   priority: ['intercity', 'subway', 'train'],
+  zoneBy: 'currentArea',
+  departureWarnings: true,
   shortest: false,
   from: '08:30',
   until: '19:00'
@@ -24,6 +28,7 @@ export type TrainerSettings = {
   arrivalBy: string
   trainingEnds: string
   location: string
+  additionalLocations?: string[]
 }
 export const defaultTrainerSettings: TrainerSettings = {
   id: 'trainers',
@@ -69,8 +74,15 @@ export type TravelTicket = {
   name: string
   currentArea: string
   newArea: string
-  training?: { afterLeg: number; arrivalBy: number; ends: number; location: string }
+  training?: {
+    afterLeg: number
+    arrivalBy: number
+    ends: number
+    location: string
+    departureLocation?: string
+  }
   travelDate?: string
+  directArea?: boolean
   currentCompanions: string[]
   newCompanions: string[]
   status: 'ready' | 'review' | 'blocked' | 'staying' | 'fighting'
@@ -151,12 +163,14 @@ export function validTicketBatch(value: unknown): value is TicketBatch {
             index(t.training.afterLeg) &&
             minute(t.training.arrivalBy) &&
             minute(t.training.ends) &&
-            text(t.training.location))) &&
+            text(t.training.location) &&
+            (t.training.departureLocation === undefined || text(t.training.departureLocation)))) &&
         (t.travelDate === undefined || text(t.travelDate)) &&
         ['currentCompanions', 'newCompanions', 'instructions', 'reunion', 'issues'].every((key) =>
           texts(t[key])
         ) &&
         ['ready', 'review', 'blocked', 'staying', 'fighting'].includes(t.status as string) &&
+        (t.directArea === undefined || typeof t.directArea === 'boolean') &&
         Array.isArray(t.legs) &&
         t.legs.every(
           (l) =>

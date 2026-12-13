@@ -1,3 +1,4 @@
+import { linkedAreas } from './routes.js'
 import type { AreaRoute, RouteConnection, RouteStation } from './routes'
 import type {
   TransportDeparture,
@@ -30,6 +31,7 @@ type State = {
   node: string
   legs: TicketLeg[]
   ready: number | null
+  training?: TravelTicket['training']
   scheduledArrival: number
   penalty: number
   date: string | null
@@ -149,7 +151,11 @@ export function ticketInputKey(input: TicketInputs, bufferMinutes: number): stri
     })),
     stations: sorted(input.stations),
     connections: sorted(input.connections),
-    areas: sorted(input.areas)
+    areas: sorted(input.areas).map((area) => ({
+      ...area,
+      zone: undefined,
+      connectedAreas: area.connectedAreas?.length ? [...area.connectedAreas].sort() : undefined
+    }))
   })
 }
 function compareTimes(a: State, b: State): number {
@@ -307,7 +313,8 @@ export async function generateTickets(
     allowTrain: boolean,
     review: boolean,
     initialTime = 0,
-    arrivalLimit = Infinity
+    arrivalLimit = Infinity,
+    order: 'default' | 'fewest' | 'arrival' = 'default'
   ): Promise<State[]> {
     const targets = new Set(ends)
     const distance = new Map(ends.map((id) => [id, 0]))
@@ -347,7 +354,8 @@ export async function generateTickets(
         )
       if (prior.some((p) => signature(p) === signature(state))) return
       const dominates = (a: State, b: State): boolean =>
-        (!shortest ||
+        (order !== 'default' ||
+          !shortest ||
           ((a.legs[0].departure ?? 0) >= (b.legs[0].departure ?? 0) && elapsed(a) <= elapsed(b))) &&
         a.legs.length <= b.legs.length &&
         a.penalty <= b.penalty &&
@@ -362,7 +370,11 @@ export async function generateTickets(
       check()
       frontier.sort(
         (a, b) =>
-          durationOrder(a, b) ||
+          (order === 'arrival'
+            ? (a.ready ?? Infinity) - (b.ready ?? Infinity)
+            : order === 'fewest'
+              ? 0
+              : durationOrder(a, b)) ||
           a.legs.length + distance.get(a.node)! - b.legs.length - distance.get(b.node)! ||
           a.penalty - b.penalty ||
           a.legs.length - b.legs.length ||
@@ -538,6 +550,87 @@ export async function generateTickets(
     if (!routeCache.has(key)) routeCache.set(key, searchRoutes(...args))
     return routeCache.get(key)!.then((states) => structuredClone(states))
   }
+  const setting = input.trainerSettings
+  const locations = [
+    ...new Set([
+      setting?.location || input.stations.find((s) => s.name.includes('성남종합버스터미널'))?.id,
+      ...(setting?.additionalLocations ?? [])
+    ])
+  ].filter((id): id is string => !!id && stations.has(id))
+
+  async function trainingPlans(
+    starts: string[],
+    ends: string[],
+    from: number,
+    until: number,
+    arrivalBy: number,
+    trainingEnds: number,
+    review: boolean
+  ): Promise<State[]> {
+    const plans: State[] = []
+    const resume = trainingEnds + 45
+    let outbound: State[] | undefined
+    for (const location of locations) {
+      const inbound = await route(
+        starts,
+        [location],
+        from,
+        Math.min(until, arrivalBy),
+        true,
+        false,
+        0,
+        arrivalBy,
+        'fewest'
+      )
+      if (!inbound.length) continue
+      // Training is offsite. All selected stations are available again after the gap.
+      outbound ??= await route(
+        locations,
+        ends,
+        resume,
+        onwardEnd,
+        true,
+        review,
+        resume,
+        Infinity,
+        locations.length > 1 ? 'arrival' : 'default'
+      )
+      if (!outbound.length) break
+      for (const before of inbound)
+        for (const after of outbound) {
+          if (
+            before.ready === null ||
+            before.ready > arrivalBy ||
+            (before.date && after.date && before.date !== after.date)
+          )
+            continue
+          plans.push({
+            ...after,
+            date: before.date || after.date,
+            legs: [...before.legs, ...after.legs],
+            penalty: before.penalty + after.penalty,
+            training: {
+              location,
+              arrivalBy,
+              ends: trainingEnds,
+              afterLeg: before.legs.length,
+              departureLocation: after.legs[0]?.origin ?? after.node
+            }
+          })
+        }
+    }
+    return plans
+      .sort(
+        (a, b) =>
+          a.training!.afterLeg - b.training!.afterLeg ||
+          (locations.length > 1 && (a.ready ?? Infinity) - (b.ready ?? Infinity)) ||
+          durationOrder(a, b) ||
+          a.legs.length - b.legs.length ||
+          a.penalty - b.penalty ||
+          compareTimes(a, b)
+      )
+      .slice(0, 3)
+  }
   const tickets: TravelTicket[] = []
   const choices: NonNullable<TicketBatch['choices']> = []
   for (const person of input.missionaries) {
@@ -581,6 +674,11 @@ export async function generateTickets(
       t.issues.push('Check area names in Route Planner.')
       continue
     }
+    if (!trainer && linkedAreas(start, end)) {
+      t.directArea = true
+      t.status = 'ready'
+      continue
+    }
     const starts = start.stations.filter((id) => stations.has(id))
     const ends = end.stations.filter((id) => stations.has(id))
     if (!starts.length || !ends.length) {
@@ -609,14 +707,10 @@ export async function generateTickets(
     }
     let plans: State[] = []
     if (trainer) {
-      const setting = input.trainerSettings
-      const location =
-        setting?.location || input.stations.find((s) => /성남종합버스터미널/.test(s.name))?.id
       const deadline = timeMinutes(setting?.arrivalBy || '10:00')
       const trainingEnd = timeMinutes(setting?.trainingEnds || '15:00')
       if (
-        !location ||
-        !stations.has(location) ||
+        !locations.length ||
         deadline === null ||
         trainingEnd === null ||
         deadline >= trainingEnd ||
@@ -625,66 +719,21 @@ export async function generateTickets(
         t.issues.push('Check trainer location and training times.')
         continue
       }
-      let inbound = await candidates(
-        starts,
-        [location],
-        from,
-        Math.min(until, deadline),
-        0,
-        deadline
-      )
-      if (!inbound.length && (from !== ownWindow[0] || until !== ownWindow[1]))
-        inbound = await candidates(
-          starts,
-          [location],
-          ownWindow[0],
-          Math.min(ownWindow[1], deadline),
-          0,
-          deadline
-        )
-      const outbound = await candidates(
-        [location],
-        ends,
-        trainingEnd + 45,
-        onwardEnd,
-        trainingEnd + 45
-      )
-      for (const before of inbound)
-        for (const after of outbound) {
-          if (
-            before.ready === null ||
-            before.ready > deadline ||
-            (before.date && after.date && before.date !== after.date)
+      for (const review of [false, true]) {
+        plans = await trainingPlans(starts, ends, from, until, deadline, trainingEnd, review)
+        if (!plans.length && (from !== ownWindow[0] || until !== ownWindow[1]))
+          plans = await trainingPlans(
+            starts,
+            ends,
+            ownWindow[0],
+            ownWindow[1],
+            deadline,
+            trainingEnd,
+            review
           )
-            continue
-          plans.push({
-            ...after,
-            date: before.date || after.date,
-            legs: [...before.legs, ...after.legs],
-            penalty: before.penalty + after.penalty
-          })
-        }
-      plans.sort(
-        (a, b) =>
-          durationOrder(a, b) ||
-          a.legs.length - b.legs.length ||
-          a.penalty - b.penalty ||
-          compareTimes(a, b)
-      )
-      plans = plans.slice(0, 3)
-      t.training = {
-        afterLeg: inbound[0]?.legs.length ?? 0,
-        arrivalBy: deadline,
-        ends: trainingEnd,
-        location
+        if (plans.length) break
       }
-      // Each variant stores its own inbound leg count below.
-      for (const plan of plans)
-        Reflect.set(
-          plan,
-          'trainingAfter',
-          plan.legs.findIndex((l) => l.origin === location && (l.departure ?? 0) >= trainingEnd)
-        )
+      t.training = plans[0]?.training
     } else {
       plans = await candidates(starts, ends, from, until)
       if (!plans.length && (from !== ownWindow[0] || until !== ownWindow[1])) {
@@ -733,15 +782,7 @@ export async function generateTickets(
           ? ('review' as const)
           : t.status,
       travelDate: plan.date || undefined,
-      training: t.training
-        ? {
-            ...t.training,
-            afterLeg:
-              Reflect.get(plan, 'trainingAfter') < 0
-                ? plan.legs.length
-                : Reflect.get(plan, 'trainingAfter')
-          }
-        : undefined
+      training: plan.training
     }))
     choices.push({ missionaryId: t.id, selected: 0, plans: variants })
   }
@@ -756,129 +797,231 @@ export async function generateTickets(
     tickets,
     choices
   }
-  // Check every common area terminal, not only the first three shortest itineraries.
-  // This can choose a longer trip when it saves a stationary companion a terminal transfer.
-  for (const staying of input.missionaries.filter(
-    (p) =>
-      p.cells.training !== 'true' &&
-      normalize(p.cells.currentArea || '') === normalize(p.cells.newArea || '')
-  )) {
-    const tokens = (value: string): string[] => value.split(/[,;\n/&]+/).map(normalize)
-    const current = tokens(
-      `${staying.cells.currentCompanion || ''},${staying.cells.secondCurrentCompanion || ''}`
-    )
-    const next = tokens(
-      `${staying.cells.newCompanion || ''},${staying.cells.secondNewCompanion || ''}`
-    )
-    const moving = (c: (typeof choices)[number]): boolean => c.plans[0].legs.length > 0
-    const outgoing = choices.filter(
-      (c) => moving(c) && current.includes(normalize(c.plans[0].name))
-    )
-    const incoming = choices.filter((c) => moving(c) && next.includes(normalize(c.plans[0].name)))
-    if (!outgoing.length || !incoming.length) continue
-    const area = input.areas.find(
-      (a) => normalize(a.name) === normalize(staying.cells.currentArea || '')
-    )
-    const targets = [
-      ...new Set([
-        ...outgoing.flatMap((c) => c.plans.map((p) => p.legs[0].origin)),
-        ...(area?.stations || [])
-      ])
-    ]
-    for (const target of targets) {
-      const updates: { choice: (typeof choices)[number]; plan: TravelTicket }[] = []
-      let possible = true
-      for (const c of [...outgoing, ...incoming]) {
-        const departure = outgoing.includes(c)
-        const existing = c.plans.find(
-          (p) => (departure ? p.legs[0]?.origin : p.legs.at(-1)?.destination) === target
+
+  const unresolved = matchTerminals(input, choices, groups)
+  // Only expand endpoints for linked trips that the saved alternatives cannot solve.
+  for (const [c, endsNeeded] of unresolved) {
+    const person = input.missionaries.find((p) => p.id === c.missionaryId)!
+    const start = input.areas.find((a) => normalize(a.name) === normalize(person.cells.currentArea))
+    const end = input.areas.find((a) => normalize(a.name) === normalize(person.cells.newArea))
+    const group = groups.find((g) => g.includes(person))
+    const window = (group && sharedWindow(group, input)) || departureWindow(person, input)
+    if (!start || !end || !window) continue
+    const [from, until] = window
+    const trainer = c.plans[0].training
+    for (const origin of endsNeeded.has(true) ? start.stations : [undefined]) {
+      for (const destination of endsNeeded.has(false) ? end.stations : [undefined]) {
+        check()
+        if (
+          c.plans.some(
+            (p) =>
+              (!origin || p.legs[0]?.origin === origin) &&
+              (!destination || finalArrival(p)?.destination === destination)
+          )
         )
-        if (existing) {
-          updates.push({ choice: c, plan: existing })
           continue
-        }
-        const person = input.missionaries.find((p) => p.id === c.missionaryId)!
-        const start = input.areas.find(
-          (a) => normalize(a.name) === normalize(person.cells.currentArea || '')
-        )
-        const end = input.areas.find(
-          (a) => normalize(a.name) === normalize(person.cells.newArea || '')
-        )
-        if (!start || !end || !(departure ? start : end).stations.includes(target)) {
-          possible = false
-          break
-        }
-        const starts = departure ? [target] : start.stations,
-          ends = departure ? end.stations : [target]
-        const trainer = c.plans[0].training
-        const window = departureWindow(person, input)
-        if (!window) {
-          possible = false
-          break
-        }
-        const [from, until] = window
+        const starts = origin ? [origin] : start.stations
+        const ends = destination ? [destination] : end.stations
         let planned: State | undefined,
           training = trainer
         if (trainer) {
-          const before = (
-            await route(
-              starts,
-              [trainer.location],
-              from,
-              Math.min(until, trainer.arrivalBy),
-              true,
-              false,
-              0,
-              trainer.arrivalBy
-            )
+          planned = (
+            await trainingPlans(starts, ends, from, until, trainer.arrivalBy, trainer.ends, false)
           )[0]
-          const after = (
-            await route(
-              [trainer.location],
-              ends,
-              trainer.ends + 45,
-              onwardEnd,
-              true,
-              false,
-              trainer.ends + 45
-            )
-          )[0]
-          if (before && after && (!before.date || !after.date || before.date === after.date)) {
-            planned = {
-              ...after,
-              date: before.date || after.date,
-              legs: [...before.legs, ...after.legs]
-            }
-            training = { ...trainer, afterLeg: before.legs.length }
-          }
+          training = planned?.training
         } else planned = (await route(starts, ends, from, until, true, false))[0]
-        if (!planned) {
-          possible = false
-          break
-        }
-        updates.push({
-          choice: c,
-          plan: {
-            ...structuredClone(c.plans[0]),
-            legs: planned.legs,
-            travelDate: planned.date || undefined,
-            training
-          }
+
+        if (!planned?.legs.length) continue
+        c.plans.push({
+          ...structuredClone(c.plans[0]),
+          legs: planned.legs,
+          travelDate: planned.date || undefined,
+          training
         })
       }
-      if (!possible) continue
-      for (const { choice, plan } of updates) {
-        let index = choice.plans.indexOf(plan)
-        if (index < 0) {
-          choice.plans = choice.plans.slice(0, 2).concat(plan)
-          index = choice.plans.length - 1
-        }
-        choice.selected = index
+    }
+  }
+  if (unresolved.size) {
+    matchTerminals(input, choices, groups)
+    for (const c of unresolved.keys()) {
+      if (c.selected >= 3) {
+        c.plans[2] = c.plans[c.selected]
+        c.selected = 2
       }
-      break
+      c.plans.length = Math.min(3, c.plans.length)
     }
   }
   return selectTicketPlan(input, batch)
+}
+
+function companionLookup(input: TicketInputs): (token: string) => string | null | undefined {
+  const names = new Map<string, string | null>()
+  const partial = new Map<string, string | null>()
+  for (const p of input.missionaries) {
+    const index = (map: typeof names, value: string): void => {
+      const key = normalize(value)
+      map.set(key, map.has(key) && map.get(key) !== p.id ? null : p.id)
+    }
+    index(names, personName(p))
+    for (const token of [p.cells.firstName, p.cells.lastName]) if (token) index(partial, token)
+  }
+  return (key) => (names.has(key) ? names.get(key) : partial.get(key))
+}
+
+type PlanChoice = NonNullable<TicketBatch['choices']>[number]
+type Duty = { choice: PlanChoice; departure: boolean }
+function finalArrival(t: TravelTicket): Pick<TicketLeg, 'destination' | 'arrival'> | undefined {
+  const training = t.training
+  if (training?.departureLocation && training.afterLeg === t.legs.length)
+    return { destination: training.departureLocation, arrival: training.ends + 45 }
+  return t.legs.at(-1)
+}
+const terminal = (plan: TravelTicket, departure: boolean): string | undefined =>
+  departure ? plan.legs[0]?.origin : finalArrival(plan)?.destination
+
+// A traveller links the escort at one end to the escort at the other. Solve only
+// connected sets of duties together, keeping the selected plan on ties.
+function matchTerminals(
+  input: TicketInputs,
+  choices: PlanChoice[],
+  groups: TicketPerson[][],
+  pinned?: string
+): Map<PlanChoice, Set<boolean>> {
+  const byId = new Map(choices.map((c) => [c.missionaryId, c]))
+  for (const group of groups) {
+    if (!sharedWindow(group, input)) continue
+    const leader = byId.get(group.find((p) => p.id === pinned)?.id ?? group[0].id)
+    if (leader?.plans[leader.selected].legs.length)
+      for (const member of group) byId.set(member.id, leader)
+  }
+  const lookup = companionLookup(input)
+  const escorts = new Map<string, Duty[]>()
+  for (const person of input.missionaries) {
+    const choice = byId.get(person.id)
+    if (!choice?.plans[choice.selected].legs.length) continue
+    for (const departure of [true, false]) {
+      const fields = departure
+        ? ['currentCompanion', 'secondCurrentCompanion']
+        : ['newCompanion', 'secondNewCompanion']
+      for (const token of fields
+        .map((k) => person.cells[k])
+        .join(',')
+        .split(/[,;\n/&]+/)
+        .map(normalize)) {
+        if (!token || (!departure && isTrainee(token))) continue
+        const id = lookup(token)
+        if (!id) continue
+        const escort = byId.get(id)?.plans[0]
+        if (
+          escort?.status !== 'staying' ||
+          normalize(escort.currentArea) !==
+            normalize(departure ? person.cells.currentArea || '' : person.cells.newArea || '')
+        )
+          continue
+        const duties = escorts.get(id) ?? []
+        if (!duties.some((d) => d.choice === choice && d.departure === departure))
+          duties.push({ choice, departure })
+        escorts.set(id, duties)
+      }
+    }
+  }
+  const links = new Map<PlanChoice, Duty[][]>()
+  for (const duties of escorts.values())
+    if (duties.length > 1)
+      for (const { choice } of duties) links.set(choice, [...(links.get(choice) ?? []), duties])
+  const unresolved = new Map<PlanChoice, Set<boolean>>()
+  for (const first of links.keys()) {
+    const component = new Set<Duty[]>()
+    const members = new Set([first])
+    for (const c of members) {
+      for (const duties of links.get(c) ?? []) {
+        component.add(duties)
+        for (const d of duties) members.add(d.choice)
+      }
+      links.delete(c)
+    }
+    if (
+      pinned &&
+      first.missionaryId !== pinned &&
+      ![...members].some((c) => c.missionaryId === pinned)
+    )
+      continue
+    const pending = [...component]
+    const conflicts = (): number =>
+      pending.filter(
+        (ds) =>
+          new Set(ds.map((d) => terminal(d.choice.plans[d.choice.selected], d.departure))).size > 1
+      ).length
+    if (!conflicts()) continue
+    const options = new Map<PlanChoice, number[]>()
+    for (const c of members) {
+      const order = [c.selected]
+      if (c.missionaryId !== pinned)
+        c.plans.forEach((p, i) => {
+          if (
+            i !== c.selected &&
+            p.legs.length &&
+            p.legs.every((l) => l.departure !== null && l.arrival !== null)
+          )
+            order.push(i)
+        })
+      options.set(c, order)
+    }
+    // Restrict each traveller's feasible plans at both ends before committing
+    // any selections. Prune branches that cannot improve the current result.
+    const weight = members.size + 1
+    let best = conflicts() * weight
+    let result = new Map<PlanChoice, number>()
+    // First try every duty together. Bound work on unusually large, tangled groups.
+    let allowTransfers = false
+    let budget = 50000
+    function search(i: number, cost: number): void {
+      if (cost >= best || --budget < 0) return
+      if (i === pending.length) {
+        best = cost
+        result = new Map([...options].map(([c, ids]) => [c, ids[0]]))
+        return
+      }
+      const duties = pending[i]
+      const first = duties[0]
+      const targets = new Set(
+        options.get(first.choice)!.map((j) => terminal(first.choice.plans[j], first.departure))
+      )
+      for (const target of targets) {
+        const restore = new Map<PlanChoice, number[]>()
+        let score = cost
+        for (const { choice, departure } of duties) {
+          const ids = options.get(choice)!
+          const matching = ids.filter((j) => terminal(choice.plans[j], departure) === target)
+          if (!matching.length) {
+            score = Infinity
+            break
+          }
+          if (ids[0] === choice.selected && matching[0] !== choice.selected) score++
+          if (!restore.has(choice)) restore.set(choice, ids)
+          options.set(choice, matching)
+        }
+        if (score < best) search(i + 1, score)
+        for (const [c, ids] of restore) options.set(c, ids)
+      }
+      if (allowTransfers) search(i + 1, cost + weight)
+    }
+    search(0, 0)
+    if (best >= weight) {
+      allowTransfers = true
+      budget = 50000
+      search(0, 0)
+    }
+    for (const [c, index] of result) c.selected = index
+    if (conflicts())
+      for (const duties of pending)
+        for (const { choice, departure } of duties) {
+          const ends = unresolved.get(choice) ?? new Set<boolean>()
+          ends.add(departure)
+          unresolved.set(choice, ends)
+        }
+  }
+  return unresolved
 }
 
 export function selectTicketPlan(
@@ -894,7 +1037,9 @@ export function selectTicketPlan(
     choice.selected = selected
   }
   // Switching one group member's alternative switches everyone travelling with them.
-  for (const group of travelGroups(input)) {
+  const groups = travelGroups(input)
+  if (choice && batch.choices) matchTerminals(input, batch.choices, groups, missionaryId)
+  for (const group of groups) {
     const window = sharedWindow(group, input)
     if (!window) continue
     const leader = batch.choices?.find(
@@ -995,18 +1140,50 @@ export function selectTicketPlan(
           reason: 'transfer'
         })
     }
-    const last = t.legs.at(-1)
+    const last = finalArrival(t)
     if (last?.arrival !== null && last?.arrival !== undefined)
       t.presence.push({
         station: last.destination,
         start: last.arrival,
         end: last.arrival,
-        leg: t.legs.length - 1,
+        leg: Math.max(0, t.legs.length - 1),
         reason: 'arrival'
       })
   }
   coordinateCompanions(input, batch.tickets, graph, batch.bufferMinutes)
-  return batch
+  return withDepartureWarnings(batch, input.generalSettings?.departureWarnings)
+}
+
+export const departureWarning = 'departure time is different from your current companion'
+
+// Use selected legs so saved tickets follow the switch without fetching timetables.
+export function withDepartureWarnings(batch: TicketBatch, enabled = true): TicketBatch {
+  const byName = new Map<string, TravelTicket | undefined>()
+  for (const t of batch.tickets) {
+    const key = normalize(t.name)
+    byName.set(key, byName.has(key) ? undefined : t)
+  }
+  const tickets = batch.tickets.map((ticket): TravelTicket => {
+    const group = [ticket, ...ticket.currentCompanions.map((name) => byName.get(normalize(name)))]
+    const departures = group.map((member) => member?.legs[0]?.departure)
+    const warn = enabled && departures.every((time) => time != null) && new Set(departures).size > 1
+    if (warn === ticket.issues.includes(departureWarning)) return ticket
+    const issues = ticket.issues.filter((issue) => issue !== departureWarning)
+    let status = ticket.status
+    if (warn) {
+      issues.push(departureWarning)
+      if (status === 'ready') status = 'review'
+    } else if (
+      !issues.length &&
+      status === 'review' &&
+      ticket.legs.length &&
+      ticket.legs.every((leg) => leg.departure !== null && leg.arrival !== null)
+    ) {
+      status = 'ready'
+    }
+    return { ...ticket, issues, status }
+  })
+  return { ...batch, tickets }
 }
 
 function coordinateCompanions(
@@ -1032,6 +1209,7 @@ function coordinateCompanions(
   const names = (id: string): string =>
     input.stations.find((s) => s.id === id)?.name ?? 'Removed station'
   const references = new Map<string, { current: string[]; next: string[] }>()
+  const lookup = companionLookup(input)
   function companions(person: TicketPerson, key: 'currentCompanion' | 'newCompanion'): string[] {
     const ticket = byId.get(person.id)!
     const raw = (person.cells[key] ?? '').trim()
@@ -1047,15 +1225,8 @@ function coordinateCompanions(
     for (const token of tokens) {
       // Trainees are labels in the new companionship, never workbook rows or separate tickets.
       if (key === 'newCompanion' && isTrainee(token)) continue
-      const exact = input.missionaries.filter((p) => normalize(personName(p)) === normalize(token))
-      const matches = exact.length
-        ? exact
-        : input.missionaries.filter((p) =>
-            [p.cells.firstName, p.cells.lastName].some(
-              (name) => name && normalize(name) === normalize(token)
-            )
-          )
-      if (matches.length === 1 && matches[0].id !== person.id) ids.push(matches[0].id)
+      const id = lookup(normalize(token))
+      if (id && id !== person.id) ids.push(id)
       else ticket.issues.push(`Companion not found: ${token}. Use their full name.`)
     }
     return [...new Set(ids)]
@@ -1082,6 +1253,12 @@ function coordinateCompanions(
         })
     t.currentCompanions = display(person.cells.currentCompanion ?? '', current)
     t.newCompanions = display(person.cells.newCompanion ?? '', next)
+    if (t.directArea) {
+      t.instructions.push(
+        'Meet ' + (t.newCompanions.join(' and ') || 'your new companion') + ' in ' + t.newArea + '.'
+      )
+      continue
+    }
     const trainees = t.newCompanions.filter(isTrainee)
     if (trainees.length)
       t.reunion.push(
@@ -1151,29 +1328,16 @@ function coordinateCompanions(
         })
       } else if (stays(comp) && first.departure === null)
         comp.issues.push(`Drop-off time for ${t.name} at ${names(first.origin)} needs review.`)
-      else if (!stays(comp)) {
-        const start = comp.legs[0]
-        if (
-          !start ||
-          (t.travelDate && comp.travelDate && t.travelDate !== comp.travelDate) ||
-          start.origin !== first.origin ||
-          start.departure === null ||
-          first.departure === null ||
-          Math.min(start.departure, first.departure) <
-            Math.max(start.departure - buffer, first.departure - buffer)
-        )
-          t.issues.push('departure time is different from your current companion')
-      }
     }
   }
   for (const t of tickets) {
     if (t.status === 'fighting') continue
     const next = references.get(t.id)!.next
-    const last = t.legs.at(-1)
+    const last = finalArrival(t)
     if (!last) continue
     for (const id of next) {
       const comp = byId.get(id)!
-      const arrival = comp.legs.at(-1)
+      const arrival = finalArrival(comp)
       if (normalize(comp.newArea) !== normalize(t.newArea)) {
         t.reunion.push(
           `${comp.name} has a different new area. Confirm the companionship in the workbook.`
@@ -1188,6 +1352,8 @@ function coordinateCompanions(
           date: t.travelDate,
           text: `Meet ${t.name} at ${names(last.destination)} at ${ticketTime(last.arrival)}.`
         })
+      } else if (comp.directArea) {
+        t.reunion.push('Meet ' + comp.name + ' in ' + t.newArea + '.')
       } else if (!arrival || arrival.arrival === null || last.arrival === null) {
         t.reunion.push(`${comp.name}'s arrival/waiting time is not confirmed yet.`)
         t.issues.push(`Reunion time with ${comp.name} needs review.`)
@@ -1275,13 +1441,19 @@ function coordinateCompanions(
       t.issues.push(
         'Drop-off and pickup are at different terminals. Travel between them to meet your new companion.'
       )
-    if (!events.length)
+    const local = references
+      .get(t.id)!
+      .next.map((id) => byId.get(id)!)
+      .filter((comp) => comp.directArea && normalize(comp.newArea) === normalize(t.newArea))
+    if (local.length)
+      t.reunion.push('Meet ' + local.map((c) => c.name).join(' and ') + ' in ' + t.newArea + '.')
+    if (!events.length && !local.length)
       t.instructions.push('Stay in your area. Confirm companion pickup and drop-off.')
   }
   // Confirm waiting companions only from their actual planned presence, not merely their home area.
   for (const t of tickets) {
     if (!t.legs.length) continue
-    const last = t.legs.at(-1)!
+    const last = finalArrival(t)!
     for (const id of references.get(t.id)!.next) {
       const comp = byId.get(id)!
       if (

@@ -1,3 +1,4 @@
+import { zones } from './routes.js'
 import { validTicketBatch } from './tickets.js'
 
 export type Value = Record<string, unknown>
@@ -97,6 +98,8 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
       Array.isArray(modes) &&
       modes.length === 3 &&
       ['intercity', 'subway', 'train'].every((mode) => modes.includes(mode)) &&
+      (v.zoneBy === undefined || v.zoneBy === 'currentArea' || v.zoneBy === 'newArea') &&
+      (v.departureWarnings === undefined || typeof v.departureWarnings === 'boolean') &&
       typeof v.shortest === 'boolean' &&
       required(v.stayingMessage) &&
       [v.from, v.until].every(
@@ -109,6 +112,11 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
     return (
       required(v.id) &&
       required(v.location) &&
+      (v.additionalLocations === undefined ||
+        (Array.isArray(v.additionalLocations) &&
+          v.additionalLocations.every(required) &&
+          new Set([v.location, ...v.additionalLocations]).size ===
+            v.additionalLocations.length + 1)) &&
       [v.arrivalBy, v.trainingEnds].every(
         (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
       ) &&
@@ -146,6 +154,13 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
       required(v.id) &&
       required(v.name) &&
       text(v.notes) &&
+      (v.zone === undefined || zones.some((z) => z === v.zone)) &&
+      (v.connectedAreas === undefined ||
+        (Array.isArray(v.connectedAreas) &&
+          v.connectedAreas.length <= 2000 &&
+          v.connectedAreas.every(required) &&
+          !v.connectedAreas.includes(v.id) &&
+          new Set(v.connectedAreas).size === v.connectedAreas.length)) &&
       Array.isArray(v.stations) &&
       v.stations.length <= 2000 &&
       v.stations.every(required) &&

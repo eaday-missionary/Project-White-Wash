@@ -621,6 +621,80 @@ test('three alternatives persist; selecting one rebuilds every waiting timeline 
   assert.equal(validTicketBatch(next), false)
 })
 
+test('direct area connections work both ways without stations, times or timetable calls', async () => {
+  const home = { ...area('Home'), connectedAreas: ['New'], zone: '경기' }
+  const f = fixture(
+    [],
+    [],
+    [home, area('New')],
+    [
+      person('One', 'Home', 'New', { currentCompanion: 'Two', newCompanion: 'Three' }),
+      person('Two', 'New', 'Home', { currentCompanion: 'One', newCompanion: 'Four' }),
+      person('Three', 'New', 'New', { currentCompanion: 'Two', newCompanion: 'One' }),
+      person('Four', 'Home', 'Home', { currentCompanion: 'One', newCompanion: 'Two' })
+    ]
+  )
+  const batch = await f.run()
+  assert.equal(validTicketBatch(batch), true)
+  assert.equal(f.calls.length, 0)
+  assert.deepEqual(batch.tickets[0].instructions, ['Meet Three in New.'])
+  assert.deepEqual(batch.tickets[1].instructions, ['Meet Four in Home.'])
+  assert.deepEqual(batch.tickets[2].reunion, ['Meet One in New.'])
+  assert.ok(batch.tickets.every((t) => !t.legs.length && !t.presence.length))
+  assert.deepEqual(
+    selectTicketPlan(f.input, batch).tickets[0].instructions,
+    batch.tickets[0].instructions
+  )
+  home.zone = '수원'
+  assert.equal(ticketInputKey(f.input, 30), batch.inputKey)
+  home.connectedAreas = []
+  assert.notEqual(ticketInputKey(f.input, 30), batch.inputKey)
+})
+
+test('training uses fewest inbound legs and can depart from a faster different terminal', async () => {
+  const f = fixture(
+    ['A', 'X', 'T', 'U', 'Y', 'B'].map((id) => station(id)),
+    [
+      edge('A', 'X', 'walk', 5),
+      edge('X', 'T', 'walk', 5),
+      edge('T', 'B', 'walk', 5),
+      edge('A', 'U', 'walk', 60),
+      edge('U', 'Y', 'walk', 20),
+      edge('Y', 'B', 'walk', 20)
+    ],
+    [area('Home', 'A'), area('New', 'B')],
+    [person('Trainer', 'Home', 'New', { training: 'true' })]
+  )
+  f.input.trainerSettings = {
+    id: 'trainers',
+    location: 'T',
+    additionalLocations: ['U'],
+    arrivalBy: '10:00',
+    trainingEnds: '15:00'
+  }
+  f.input.generalSettings = {
+    ...load('src/shared/tickets.ts').defaultGeneralSettings,
+    shortest: true
+  }
+  const batch = await f.run()
+  const t = batch.tickets[0]
+  assert.equal(t.training.location, 'U')
+  assert.equal(t.training.afterLeg, 1)
+  assert.equal(t.legs[1].origin, 'T')
+  assert.equal(t.legs[1].arrival, 950)
+  assert.ok(t.presence.some((p) => p.station === 'T' && p.start === 945))
+  assert.equal(t.legs[1].departure, 945)
+  f.input.trainerSettings.arrivalBy = '06:30'
+  const other = (await f.run()).tickets[0]
+  assert.equal(other.training.location, 'T')
+  assert.equal(other.training.afterLeg, 2)
+  f.input.areas[1].stations = ['U']
+  const local = (await f.run()).tickets[0]
+  assert.equal(local.training.departureLocation, 'U')
+  assert.equal(local.presence.at(-1).station, 'U')
+  assert.equal(local.presence.at(-1).start, 945)
+})
+
 test('trainers arrive by deadline, take an offsite gap, then depart at least 45 minutes after training', async () => {
   const f = fixture(
     [station('A'), station('T'), station('B')],
@@ -644,6 +718,9 @@ test('trainers arrive by deadline, take an offsite gap, then depart at least 45 
   }
   let batch = await f.run(),
     t = batch.tickets[0]
+  f.input.areas[0].connectedAreas = ['New']
+  const linked = await f.run()
+  assert.deepEqual(linked.tickets[0].legs, t.legs)
   assert.equal(t.legs[0].arrival, 570)
   assert.equal(t.legs[1].departure, 945)
   assert.equal(t.training.afterLeg, 1)
@@ -724,6 +801,45 @@ test('incoming companion uses slower alternate arrival terminal to match station
   )
 })
 
+test('linked drop-offs and pickups agree at both ends regardless of workbook order', async () => {
+  const people = [
+    person('HomeStay', 'Home', 'Home', { currentCompanion: 'Move', newCompanion: 'In' }),
+    person('AwayStay', 'Away', 'Away', { currentCompanion: 'Out', newCompanion: 'Move' }),
+    person('Move', 'Home', 'Away', { currentCompanion: 'HomeStay', newCompanion: 'AwayStay' }),
+    person('In', 'Start', 'Home', { newCompanion: 'HomeStay' }),
+    person('Out', 'Away', 'End', { currentCompanion: 'AwayStay' })
+  ]
+  for (const order of [people, [...people].reverse()]) {
+    const f = fixture(
+      ['S', 'A', 'B', 'X', 'Y', 'E'].map((id) => station(id)),
+      [edge('S', 'B'), edge('A', 'X'), edge('B', 'Y'), edge('X', 'E'), edge('Y', 'E')],
+      [area('Start', 'S'), area('Home', 'A', 'B'), area('Away', 'X', 'Y'), area('End', 'E')],
+      order,
+      {
+        'intercity-S>intercity-B': [row('09:00', '10:00')],
+        'intercity-A>intercity-X': [row('09:00', '10:00')],
+        'intercity-B>intercity-Y': [row('10:00', '11:00')],
+        'intercity-X>intercity-E': [row('09:00', '10:00')],
+        'intercity-Y>intercity-E': [row('10:00', '11:00')]
+      }
+    )
+    const batch = await f.run()
+    const stops = (saved, id) =>
+      saved.tickets.find((t) => t.id === id).presence.map((e) => e.station)
+    assert.deepEqual(stops(batch, 'HomeStay'), ['B', 'B'])
+    assert.deepEqual(stops(batch, 'AwayStay'), ['Y', 'Y'])
+    const calls = f.calls.length
+    const manual = selectTicketPlan(f.input, batch, 'Move', 0)
+    assert.deepEqual(stops(manual, 'Move'), ['A', 'X'])
+    assert.deepEqual(stops(manual, 'AwayStay'), ['X', 'X'])
+    assert.match(
+      manual.tickets.find((t) => t.id === 'HomeStay').issues.join(' '),
+      /different terminals/
+    )
+    assert.equal(f.calls.length, calls)
+  }
+})
+
 test('switching alternatives removes obsolete stationary-duty warnings', async () => {
   const f = fixture(
     ['A', 'B', 'C', 'D'].map((s) => station(s)),
@@ -768,6 +884,8 @@ test('trainer settings save and reload through the office database with field va
   })
   assert.equal(db.commit(op({ ...settings, arrivalBy: '25:00' })).status, 400)
   assert.equal(db.commit(op({ ...settings, trainingEnds: '09:00' })).status, 400)
+  assert.equal(db.commit(op({ ...settings, additionalLocations: ['T'] })).status, 400)
+  settings.additionalLocations = ['U']
   assert.equal(db.commit(op(settings)).status, 200)
   db.db.close()
   db = new OfficeDatabase(file)
@@ -1082,4 +1200,28 @@ test('settings reorder travel modes, minimize elapsed time and respect individua
   f.input.connections.push(edge('A', 'B', 'subway', 120))
   settings.priority = ['subway', 'intercity', 'train']
   assert.equal((await legs())[0].method, 'subway')
+})
+
+test('departure warnings require the whole companionship to leave at known, differing times', () => {
+  const { withDepartureWarnings, departureWarning } = load('src/shared/ticketPlanner.ts')
+  const group = (times) => ({
+    tickets: times.map((time, i) => ({
+      name: String(i),
+      currentCompanions: times.map((_, j) => String(j)).filter((n) => n !== String(i)),
+      legs: time === undefined ? [] : [{ origin: String(i), departure: time, arrival: 600 }],
+      issues: [],
+      status: 'ready'
+    }))
+  })
+  const saved = withDepartureWarnings(group([540, 541, 540]))
+  assert.ok(saved.tickets.every((t) => t.issues.includes(departureWarning)))
+  const hidden = withDepartureWarnings(saved, false)
+  assert.ok(hidden.tickets.every((t) => !t.issues.length && t.status === 'ready'))
+  assert.deepEqual(withDepartureWarnings(hidden), saved)
+  for (const times of [
+    [540, 540],
+    [540, 541, undefined],
+    [540, null]
+  ])
+    assert.ok(withDepartureWarnings(group(times)).tickets.every((t) => !t.issues.length))
 })

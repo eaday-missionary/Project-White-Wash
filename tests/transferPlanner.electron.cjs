@@ -547,11 +547,28 @@ if (!process.versions.electron) {
         await click('Area routes')
         await click('+ Add area')
         await input('[aria-label="Area editor"] label input', '시험지역')
+        await input('[aria-label="Zone"]', '전주')
+        await input('[aria-label="Connect an area"]', 'initial-수지')
         await choose('Available station', '연결시험역')
         await click('+ Add to area')
         await click('Save area')
         await waitFor(`!!document.querySelector('[aria-label="Area 시험지역"]')`)
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[aria-label="Area 시험지역"]').closest('section').querySelector('.planner-zone').textContent`
+          ),
+          '전주'
+        )
+        assert.equal(
+          await evaluate(
+            `document.querySelector('[aria-label="Area 수지"]').textContent.includes('Direct meetup · 시험지역')`
+          ),
+          true
+        )
         await byLabel('Edit area 시험지역')
+        await evaluate(
+          `document.querySelector('[aria-label="Area editor"] .route-access-list:last-of-type button').click()`
+        )
         await waitFor(
           `document.activeElement === document.querySelector('[aria-label="Area editor"]')`
         )

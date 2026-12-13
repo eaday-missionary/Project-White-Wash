@@ -68,7 +68,7 @@
   height: calc(100% + 60px);
   padding: 0;
   border: 1px solid var(--border);
-  border-left: 5px solid var(--selected-border);
+  border-left: 5px solid var(--border-strong);
   background: var(--surface);
   color: var(--text-primary);
   transform: skewX(calc(-1 * var(--bar-lean)));
@@ -82,15 +82,12 @@
 }
 .planner-bar--routes {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.25);
-  border-left-color: var(--border-strong);
 }
 .planner-bar--schedules {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.5);
-  border-left-color: var(--border-strong);
 }
 .planner-bar--tickets {
   left: calc(3% + (100% - var(--bar-slant-space)) * 0.75);
-  border-left-color: var(--border-strong);
 }
 .planner-general {
   display: grid;
@@ -530,6 +527,15 @@
   width: 100%;
   resize: vertical;
 }
+.planner-zone {
+  margin: 28px 0 0;
+  padding-bottom: 10px;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--border-strong);
+}
+.planner-zone + .planner-tickets {
+  margin-top: 14px;
+}
 .planner-tickets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
@@ -891,6 +897,15 @@
 .planner-trainer-settings label {
   display: grid;
   gap: 0.4rem;
+}
+.planner-training-terminals {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.planner-training-terminals > div {
+  display: flex;
+  gap: 0.5rem;
 }
 .ticket-training {
   margin: 1rem 0;

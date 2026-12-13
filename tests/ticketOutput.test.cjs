@@ -59,7 +59,23 @@ const ticket = (name, patch = {}) => ({
 const batch = (...tickets) => ({ id: 'current', tickets })
 const warning = 'WARNING! Please make sure your bus card is charged before you travel!'
 
-test('groups by Korean starting-area order, keeping current pairs and trios adjacent', () => {
+test('zone preference regroups the same tickets live, including custom areas', () => {
+  const saved = batch(
+    ticket('One'),
+    ticket('Two', { currentArea: 'Custom', newArea: '정읍' }),
+    ticket('Three', { currentArea: 'Outside', newArea: 'Unknown' })
+  )
+  const areas = [{ name: 'Custom', zone: '대전' }]
+  const current = finalTicketOutput(saved, stations, [], undefined, areas)
+  assert.match(
+    current,
+    /=== 경기 ===.*수지.*One.*=== 대전 ===.*Custom.*Two.*=== Unassigned ===.*Three/s
+  )
+  const next = finalTicketOutput(saved, stations, [], undefined, areas, 'newArea')
+  assert.match(next, /=== 청주 ===.*천안.*One.*=== 전주 ===.*정읍.*Two.*=== Unassigned ===.*Three/s)
+  assert.doesNotMatch(next, /=== 경기 ===/)
+})
+test('groups by zone then Korean starting-area order, keeping current pairs and trios adjacent', () => {
   const output = finalTicketOutput(
     batch(
       ticket('Y', { currentCompanions: ['C', 'A'] }),
@@ -77,7 +93,7 @@ test('groups by Korean starting-area order, keeping current pairs and trios adja
     .filter((line) =>
       ['A', 'B', 'C', 'Y', 'Other area', 'Another pair 1', 'Another pair 2'].includes(line)
     )
-  assert.deepEqual(names, ['Other area', 'A', 'C', 'Y', 'Another pair 1', 'Another pair 2', 'B'])
+  assert.deepEqual(names, ['A', 'C', 'Y', 'Another pair 1', 'Another pair 2', 'B', 'Other area'])
   assert.equal(
     (output.match(/------------------------- 수지 -------------------------/g) || []).length,
     1

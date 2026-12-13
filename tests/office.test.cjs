@@ -181,6 +181,34 @@ async function database() {
   const { OfficeDatabase } = await import('../out-server/server/database/store.js')
   return new OfficeDatabase(':memory:')
 }
+test('office saves zone preferences and linked areas without requiring terminals', async () => {
+  const db = await database()
+  const { defaultGeneralSettings } = await import('../out-server/shared/tickets.js')
+  const area = (id, name, linked) => ({
+    id: 'route-area:' + id,
+    kind: 'route-area',
+    base: 0,
+    value: { id, name, notes: '', zone: '경기', connectedAreas: [linked], stations: [] }
+  })
+  const settings = {
+    id: 'planner-settings:general',
+    kind: 'planner-settings',
+    base: 0,
+    value: { ...defaultGeneralSettings, zoneBy: 'newArea' }
+  }
+  try {
+    const a = area('a', '수지', 'b'),
+      b = area('b', '분당', 'a')
+    assert.equal(db.commit(operation({ ...a, value: { ...a.value, zone: 'Invalid' } })).status, 400)
+    assert.equal(db.commit(operation(area('a', '수지', 'a'))).status, 400)
+    assert.equal(db.commit(operation(a, b, settings)).status, 200)
+    const records = db.snapshot().records
+    assert.deepEqual(records.find((r) => r.id === a.id).value, a.value)
+    assert.deepEqual(records.find((r) => r.id === settings.id).value, settings.value)
+  } finally {
+    db.db.close()
+  }
+})
 test('route planner records validate, reject one-way links and save cleanup as one transaction', async () => {
   const db = await database()
   const station = {
@@ -257,8 +285,8 @@ function loadTS(filename, globals = {}) {
   const customRequire = (id) =>
     id.endsWith('shared/office')
       ? loadTS('src/shared/office.ts')
-      : id === './tickets.js'
-        ? loadTS('src/shared/tickets.ts')
+      : ['./tickets.js', './routes.js'].includes(id)
+        ? loadTS('src/shared/' + path.basename(id, '.js') + '.ts')
         : require(id)
   vm.runInNewContext(
     source,

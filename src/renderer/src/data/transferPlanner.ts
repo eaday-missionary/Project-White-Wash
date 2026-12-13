@@ -1,3 +1,4 @@
+import { withDepartureWarnings } from '../../../shared/ticketPlanner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RecordData, Value } from '../../../shared/office'
 import { officeClient } from './officeClient'
@@ -288,6 +289,10 @@ export function useTransferPlanner(): {
     // Retire old sample metadata through the normal local/office persistence path.
     if (edits.length) writeMany(edits)
   }, [ready, values, writeMany])
+  const generalSettings =
+    values<GeneralSettings>('planner-settings').find((s) => s.id === 'general') ??
+    defaultGeneralSettings
+  const batch = values<TicketBatch>('planner-tickets').find((b) => b.id === 'current')
   return {
     columns: [
       ...standardColumns,
@@ -301,9 +306,7 @@ export function useTransferPlanner(): {
       .map((record) => record.id.slice('route-station:'.length)),
     connections: values<RouteConnection>('route-connection'),
     areas: values<AreaRoute>('route-area'),
-    generalSettings:
-      values<GeneralSettings>('planner-settings').find((s) => s.id === 'general') ??
-      defaultGeneralSettings,
+    generalSettings,
     trainerSettings: values<TrainerSettings>('planner-settings').find(
       (s) => s.id === 'trainers'
     ) ?? {
@@ -312,7 +315,7 @@ export function useTransferPlanner(): {
         values<RouteStation>('route-station').find((s) => s.name.includes('성남종합버스터미널'))
           ?.id ?? ''
     },
-    ticketBatch: values<TicketBatch>('planner-tickets').find((batch) => batch.id === 'current'),
+    ticketBatch: batch && withDepartureWarnings(batch, generalSettings.departureWarnings),
     ready,
     shared: !!officeClient,
     error,

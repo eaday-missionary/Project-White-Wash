@@ -1,6 +1,6 @@
-import type { RouteStation } from './routes'
+import { byZone, type AreaRoute, type RouteStation } from './routes.js'
 import type { TicketBatch, TicketLeg, TravelTicket, TicketPerson } from './tickets'
-import { ticketTime } from './ticketPlanner'
+import { departureWarning, ticketTime } from './ticketPlanner'
 
 const normalize = (name: string): string => name.normalize('NFC').replace(/\s+/g, '').toLowerCase()
 const compare = (a: string, b: string): number => a.localeCompare(b, 'ko')
@@ -70,7 +70,9 @@ export function finalTicketOutput(
   batch: TicketBatch | undefined,
   stations: RouteStation[],
   people: TicketPerson[] = [],
-  stayingMessage = '화이팅!'
+  stayingMessage = '화이팅!',
+  routes: AreaRoute[] = [],
+  zoneBy: 'currentArea' | 'newArea' = 'currentArea'
 ): string {
   if (!batch) return ''
   const directory = new Map(stations.map((station) => [station.id, station]))
@@ -116,8 +118,10 @@ export function finalTicketOutput(
           `Travel to the 수지 church building before ${ticketTime(ticket.training.arrivalBy + 45)}.`,
           `Training until ${ticketTime(ticket.training.ends)}.`,
           ...(index < ticket.legs.length
-            ? [`Return to ${stationName(ticket.training.location)} for onward travel.`]
-            : [])
+            ? [`Go to ${stationName(ticket.legs[index].origin)} for onward travel.`]
+            : ticket.training.departureLocation
+              ? [`Go to ${stationName(ticket.training.departureLocation)} after training.`]
+              : [])
         ].join('\n')
       )
     }
@@ -145,28 +149,38 @@ export function finalTicketOutput(
       ...dialogue(
         ticket.issues.filter(
           (issue) =>
-            issue === 'departure time is different from your current companion' ||
+            issue === departureWarning ||
             issue.startsWith('Drop-off and pickup are at different terminals.')
         )
       )
     )
     return sections.join('\n\n')
   }
-  const areas = new Map<string, { name: string; tickets: TravelTicket[] }>()
-  for (const ticket of batch.tickets) {
-    const name = ticket.currentArea.trim() || 'Unassigned area'
-    const key = normalize(name)
-    const area = areas.get(key) ?? { name, tickets: [] }
-    area.tickets.push(ticket)
-    areas.set(key, area)
-  }
-  return [...areas.values()]
-    .sort((a, b) => compare(a.name, b.name))
-    .map(
-      (area) =>
-        `------------------------- ${area.name} -------------------------\n\n` +
-        companionOrder(area.tickets).map(ticketText).join('\n\n---------------\n\n')
-    )
+  return byZone(batch.tickets, routes, (t) => t[zoneBy])
+    .map(({ zone, items }) => {
+      const areas = new Map<string, { name: string; tickets: TravelTicket[] }>()
+      for (const ticket of items) {
+        const name = ticket[zoneBy].trim() || 'Unassigned area'
+        const key = normalize(name)
+        const area = areas.get(key) ?? { name, tickets: [] }
+        area.tickets.push(ticket)
+        areas.set(key, area)
+      }
+      return (
+        '========== ' +
+        zone +
+        ' ==========' +
+        '\n\n' +
+        [...areas.values()]
+          .sort((a, b) => compare(a.name, b.name))
+          .map(
+            (area) =>
+              `------------------------- ${area.name} -------------------------\n\n` +
+              companionOrder(area.tickets).map(ticketText).join('\n\n---------------\n\n')
+          )
+          .join('\n\n\n')
+      )
+    })
     .join('\n\n\n')
 }
 
