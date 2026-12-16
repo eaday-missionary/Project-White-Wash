@@ -41,6 +41,7 @@ if (!process.versions.electron) {
     .whenReady()
     .then(async () => {
       ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
+      ipcMain.handle('updates:action', () => ({ current: 'test', phase: 'disabled' }))
       let routeCache = null
       ipcMain.handle('office:route-cache', (_event, action, input) => {
         if (action === 'save') routeCache = input
@@ -63,6 +64,7 @@ if (!process.versions.electron) {
         width: 1200,
         height: 800,
         webPreferences: {
+          partition: 'radial-menu-test',
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
           offscreen: true
@@ -110,6 +112,13 @@ if (!process.versions.electron) {
         win.webContents.sendInputEvent({ type: 'keyUp', keyCode: name })
       }
       try {
+        // New profiles start empty. Seed only this isolated renderer with the sample tree.
+        require('./registerTypescript.cjs')
+        const { treeOfWisdom } = require('../src/renderer/src/data/treeOfWisdom.ts')
+        await win.loadURL(process.argv[2] + 'index.html')
+        await evaluate(
+          `localStorage.setItem('tree-of-wisdom:nodes', ${JSON.stringify(JSON.stringify(treeOfWisdom.roots))})`
+        )
         await win.loadURL(process.argv[2])
         // The hidden window needs focus emulation for native input focus/blur events.
         win.webContents.debugger.attach('1.3')

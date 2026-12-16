@@ -1,7 +1,6 @@
 import { connectOffice, officeClient, recordsFrom, contentFrom } from './data/officeClient'
 import { collectEditors } from './data/editors'
 import OfficeBar from './components/OfficeBar'
-import { treeOfWisdom } from './data/treeOfWisdom'
 import type { SkillTreeNode } from './components/SkillTreeMenu/skillTreeGraph'
 import { lazy, Suspense, useEffect, useState, type JSX } from 'react'
 
@@ -16,7 +15,6 @@ import SoftwarePage from './pages/SoftwarePage'
 import TransferPlannerPage from './pages/TransferPlannerPage'
 import MediaRepositoryPage from './pages/MediaRepositoryPage'
 
-import defaultSoftware from './data/software.json'
 import { additionalPages } from './data/placeholderPages'
 
 import type { AppContent } from './types/resources'
@@ -26,7 +24,7 @@ const KnowledgeWeb = lazy(() => import('./components/KnowledgeWeb/KnowledgeWeb')
 
 const initialContent: AppContent = {
   tutorials: [],
-  software: defaultSoftware
+  software: []
 }
 
 function App(): JSX.Element {
@@ -34,7 +32,7 @@ function App(): JSX.Element {
 
   const [content, setContent] = useState<AppContent>(initialContent)
 
-  const [roots, setRoots] = useState<readonly SkillTreeNode[]>(treeOfWisdom.roots)
+  const [roots, setRoots] = useState<readonly SkillTreeNode[]>([])
   const [syncError, setSyncError] = useState('')
   const [, refreshSyncStatus] = useState(0)
 
@@ -122,11 +120,7 @@ function App(): JSX.Element {
 
   async function saveContent(next: AppContent): Promise<void> {
     if (officeClient) {
-      const current = contentFrom(officeClient.records)
-      officeClient.stage(
-        recordsFrom(current.content, current.roots),
-        recordsFrom(next, current.roots)
-      )
+      officeClient.stage(recordsFrom(content, []), recordsFrom(next, []))
       await officeClient.save()
     } else {
       await window.api.content.save(next)
@@ -136,10 +130,7 @@ function App(): JSX.Element {
   async function saveRoots(next: readonly SkillTreeNode[]): Promise<void> {
     if (officeClient) {
       const current = contentFrom(officeClient.records)
-      officeClient.stage(
-        recordsFrom(current.content, current.roots),
-        recordsFrom(current.content, next)
-      )
+      officeClient.stage(recordsFrom(current.content, roots), recordsFrom(current.content, next))
       await officeClient.save()
     } else {
       localStorage.setItem('tree-of-wisdom:nodes', JSON.stringify(next))
@@ -204,7 +195,11 @@ function App(): JSX.Element {
   return (
     <div className="desktop-app">
       <TitleBar />
-      <OfficeBar saveAll={saveAll} error={syncError} />
+      <OfficeBar
+        canRestart={currentPage === 'dashboard' && contentReady && !loadError}
+        saveAll={saveAll}
+        error={syncError}
+      />
 
       <div className="app-shell">
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />

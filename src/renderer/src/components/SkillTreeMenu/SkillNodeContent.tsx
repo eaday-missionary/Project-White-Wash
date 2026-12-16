@@ -119,9 +119,14 @@ function ContentEditor({
       if (auto) throw e
     }
   }
-  useEditorSave(async () => {
-    await submit(true)
-  }, cancel)
+  useEditorSave(
+    async () => {
+      await submit(true)
+    },
+    (ids) => {
+      if (ids.includes('node:' + node.id)) cancel()
+    }
+  )
   function saveTutorial(): Promise<void> {
     return submit()
   }

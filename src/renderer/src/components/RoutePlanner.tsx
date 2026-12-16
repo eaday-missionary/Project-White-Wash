@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { matchTrainStation } from '../../../shared/stationMatching'
 import type { AreaRoute, RouteConnection, RouteStation } from '../../../shared/routes'
-import { connectionName, connectionSection, routeSections } from '../../../shared/routes'
+import {
+  zones,
+  zoneFor,
+  byZone,
+  linkedAreas,
+  type Zone,
+  connectionName,
+  connectionSection,
+  routeSections
+} from '../../../shared/routes'
 import { parseRouteFile, routeFileRecords } from '../../../shared/routeFile'
 import { officeClient } from '../data/officeClient'
 import type { TransportProvider, TransportStation } from '../../../shared/transport'
 import type { PlannerEdit, useTransferPlanner } from '../data/transferPlanner'
-import { routeModes } from '../data/routePlanner'
+import { initialStations, routeModes } from '../data/routePlanner'
 import { TerminalPicker } from './TransportSearch'
 
 type Planner = ReturnType<typeof useTransferPlanner>
@@ -21,13 +30,13 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
   const [addOpen, setAddOpen] = useState(false)
   const [addMode, setAddMode] = useState<TransportProvider>('intercity')
   const [addStation, setAddStation] = useState('')
-  const [addCatalog, setAddCatalog] = useState<{
+  const [directory, setAddCatalog] = useState<{
     mode: TransportProvider
     stations: TransportStation[]
     error: string
   }>()
   useEffect(() => {
-    if (!addOpen) return
+    if (!addOpen || addMode === 'subway') return
     let active = true
     void window.api.office
       .transport('stations', { provider: addMode })
@@ -47,6 +56,16 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
       active = false
     }
   }, [addOpen, addMode, planner.shared])
+  const addCatalog =
+    addMode === 'subway'
+      ? {
+          mode: addMode,
+          error: '',
+          stations: initialStations
+            .filter((s) => s.mode === 'subway')
+            .map(({ name, id }): TransportStation => ({ name, id }))
+        }
+      : directory
   const [connectionDraft, setConnectionDraft] = useState<RouteConnection | null>(null)
   const connectionEditor = useRef<HTMLFormElement>(null)
   const [editorRequest, setEditorRequest] = useState(0)
@@ -96,6 +115,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
     latestPlanner.current = planner
   }, [planner])
   useEffect(() => {
+    if (!planner.stations.length) return
     let active = true
     void window.api.office
       .transport('stations', { provider: 'train' })
@@ -123,7 +143,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
     return () => {
       active = false
     }
-  }, [planner.shared])
+  }, [planner.shared, planner.stations.length])
   const sortedStations = [...stations].sort(
     (a, b) => a.name.localeCompare(b.name, 'ko') || a.mode.localeCompare(b.mode)
   )
@@ -239,6 +259,25 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
       setAreaDraft(null)
     }
   }
+  const sortedAreas = [...areas].sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+  function saveArea(id: string, value: AreaRoute | null): void {
+    const edits: PlannerEdit[] = [{ kind: 'route-area', id, value }]
+    for (const other of areas) {
+      if (other.id === id) continue
+      const links = other.connectedAreas ?? []
+      const connected = !!value?.connectedAreas?.includes(other.id)
+      if (connected !== links.includes(id))
+        edits.push({
+          kind: 'route-area',
+          id: other.id,
+          value: {
+            ...other,
+            connectedAreas: connected ? [...links, id] : links.filter((key) => key !== id)
+          }
+        })
+    }
+    if (writeMany(edits)) setAreaDraft(null)
+  }
   const usedAreaNames = [
     ...new Set(
       missionaries.flatMap((missionary) =>
@@ -338,8 +377,8 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
             </div>
           </div>
           <p className="planner-hint">
-            Add stations from the schedule directory so their names and IDs match. Subway directory
-            lookup is not available yet; existing subway stops remain in your network.
+            Add stations from the schedule directory so their names and IDs match. Choose subway
+            stops from the local list.
           </p>
           {addOpen && (
             <form
@@ -370,7 +409,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     mode: addMode,
                     notes: '',
                     inPersonTicket: false,
-                    sourceId: source.id,
+                    ...(addMode === 'subway' ? {} : { sourceId: source.id }),
                     ...(source.url ? { sourceUrl: source.url } : {})
                   })
                 )
@@ -387,7 +426,7 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                     setAddStation('')
                   }}
                 >
-                  {(['intercity', 'express', 'train'] as const).map((mode) => (
+                  {(['intercity', 'express', 'train', 'subway'] as const).map((mode) => (
                     <option key={mode} value={mode}>
                       {routeModes[mode]}
                     </option>
@@ -739,9 +778,8 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
             </button>
           </div>
           <p className="planner-hint">
-            Match area names to the missionary workbook. Select the stations an area may use;
-            connections define onward travel. Starting assignments are editable suggestions and
-            should be reviewed.
+            Assign stations for travel or connect nearby areas for a direct meetup. Area connections
+            work both ways.
           </p>
           {!!usedAreaNames.length && (
             <p className="planner-hint">
@@ -767,13 +805,17 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                   return
                 }
                 if (
-                  !areaDraft.stations.length ||
+                  (!areaDraft.stations.length && !areaDraft.connectedAreas?.length) ||
                   !areaDraft.stations.every((id) => stationMap.has(id))
                 ) {
-                  setMessage('Add at least one available station to this area.')
+                  setMessage('Add an available station or a connected area.')
                   return
                 }
-                if (write('route-area', areaDraft.id, { ...areaDraft, name })) setAreaDraft(null)
+                saveArea(areaDraft.id, {
+                  ...areaDraft,
+                  name,
+                  zone: areaDraft.zone ?? zoneFor(name)
+                })
               }}
             >
               <h4>{areas.some((area) => area.id === areaDraft.id) ? 'Edit area' : 'New area'}</h4>
@@ -784,6 +826,21 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                   value={areaDraft.name}
                   onChange={(event) => setAreaDraft({ ...areaDraft, name: event.target.value })}
                 />
+              </label>
+              <label>
+                Zone
+                <select
+                  aria-label="Zone"
+                  value={areaDraft.zone ?? zoneFor(areaDraft.name) ?? ''}
+                  onChange={(e) =>
+                    setAreaDraft({ ...areaDraft, zone: (e.target.value as Zone) || undefined })
+                  }
+                >
+                  <option value="">Unassigned</option>
+                  {zones.map((zone) => (
+                    <option key={zone}>{zone}</option>
+                  ))}
+                </select>
               </label>
               <div className="route-access-picker">
                 {picker('Available station', areaStation, setAreaStation, false)}
@@ -820,6 +877,49 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
                 ))}
               </ul>
               <label>
+                Connect an area
+                <select
+                  aria-label="Connect an area"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value)
+                      setAreaDraft({
+                        ...areaDraft,
+                        connectedAreas: [...(areaDraft.connectedAreas ?? []), e.target.value]
+                      })
+                  }}
+                >
+                  <option value="">Choose an area…</option>
+                  {sortedAreas
+                    .filter(
+                      (a) => a.id !== areaDraft.id && !areaDraft.connectedAreas?.includes(a.id)
+                    )
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <ul className="route-access-list">
+                {areaDraft.connectedAreas?.map((id) => (
+                  <li key={id}>
+                    {areas.find((a) => a.id === id)?.name}{' '}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAreaDraft({
+                          ...areaDraft,
+                          connectedAreas: areaDraft.connectedAreas?.filter((key) => key !== id)
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <label>
                 Area notes
                 <textarea
                   value={areaDraft.notes}
@@ -836,54 +936,83 @@ export default function RoutePlanner({ planner }: { planner: Planner }): JSX.Ele
               </div>
             </form>
           )}
-          <div className="planner-tickets">
-            {[...areas]
-              .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
-              .filter((area) =>
-                matches(`${area.name} ${area.stations.map(stationLabel).join(' ')}`, query)
+          {byZone(
+            sortedAreas.filter((area) =>
+              matches(
+                [
+                  area.name,
+                  area.zone ?? zoneFor(area.name),
+                  ...area.stations.map(stationLabel),
+                  ...areas.filter((a) => linkedAreas(area, a)).map((a) => a.name)
+                ].join(' '),
+                query
               )
-              .map((area) => (
-                <article className="planner-service" key={area.id} aria-label={`Area ${area.name}`}>
-                  <div className="planner-service-heading">
-                    <h4>{area.name}</h4>
-                    <div className="planner-toolbar">
-                      <button
-                        aria-label={`Edit area ${area.name}`}
-                        onClick={() => {
-                          setMessage('')
-                          setAreaDraft({ ...area, stations: [...area.stations] })
-                          setAreaStation('')
-                          setAreaEditorRequest((request) => request + 1)
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="planner-delete"
-                        aria-label={`Delete area ${area.name}`}
-                        onClick={() => write('route-area', area.id, null)}
-                      >
-                        Delete
-                      </button>
+            ),
+            areas,
+            (a) => a.name
+          ).map(({ zone, items }) => (
+            <section key={zone}>
+              <h3 className="planner-zone">{zone}</h3>
+              <div className="planner-tickets">
+                {items.map((area) => (
+                  <article
+                    className="planner-service"
+                    key={area.id}
+                    aria-label={`Area ${area.name}`}
+                  >
+                    <div className="planner-service-heading">
+                      <h4>{area.name}</h4>
+                      <div className="planner-toolbar">
+                        <button
+                          aria-label={`Edit area ${area.name}`}
+                          onClick={() => {
+                            setMessage('')
+                            setAreaDraft({
+                              ...area,
+                              stations: [...area.stations],
+                              connectedAreas: sortedAreas
+                                .filter((a) => linkedAreas(area, a))
+                                .map((a) => a.id)
+                            })
+                            setAreaStation('')
+                            setAreaEditorRequest((request) => request + 1)
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="planner-delete"
+                          aria-label={`Delete area ${area.name}`}
+                          onClick={() => saveArea(area.id, null)}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <ul>
-                    {area.stations.map((id) => (
-                      <li key={id}>{stationLabel(id)}</li>
-                    ))}
-                  </ul>
-                  {!area.stations.length && (
-                    <p role="status">No stations assigned. Edit this area to add access.</p>
-                  )}
-                  {area.notes && <p className="planner-hint">{area.notes}</p>}
-                </article>
-              ))}
-            {!areas.length && (
-              <p className="planner-empty">
-                No areas yet. Add an area and select its available stations.
-              </p>
-            )}
-          </div>
+                    <ul>
+                      {area.stations.map((id) => (
+                        <li key={id}>{stationLabel(id)}</li>
+                      ))}
+                    </ul>
+                    {sortedAreas
+                      .filter((a) => linkedAreas(area, a))
+                      .map((a) => (
+                        <p key={a.id}>Direct meetup · {a.name}</p>
+                      ))}
+                    {!area.stations.length && !areas.some((a) => linkedAreas(area, a)) && (
+                      <p role="status">No stations assigned. Edit this area to add access.</p>
+                    )}
+                    {area.notes && <p className="planner-hint">{area.notes}</p>}
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))}
+          {!areas.length && (
+            <p className="planner-empty">
+              No areas yet. Add an area and select its available stations.
+            </p>
+          )}
         </>
       )}
     </div>

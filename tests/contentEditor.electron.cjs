@@ -27,39 +27,9 @@ if (!process.versions.electron) {
   const temp = process.env.WHITE_WASH_TEST_DATA
   process.env.WHITE_WASH_MEDIA_ROOT = path.join(temp, 'media')
   app.setPath('userData', temp)
-  const Module = require('node:module')
-  const ts = require('typescript')
+  require('./registerTypescript.cjs')
   const root = path.resolve(__dirname, '..')
-  require.extensions['.ts'] = (mod, filename) =>
-    mod._compile(
-      ts.transpileModule(
-        require('node:fs')
-          .readFileSync(filename, 'utf8')
-          .replace(/(from ['"]\.[^'"]*)\.js(['"])/g, '$1.ts$2'),
-        {
-          compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-        }
-      ).outputText,
-      filename
-    )
-  const filename = path.join(root, 'src/main/contentStore.ts')
-  const mod = new Module(filename, module)
-  mod.filename = filename
-  mod.paths = module.paths
-  const load = mod.require.bind(mod)
-  mod.require = (id) =>
-    id === '../shared/imageFiles' ? load(path.join(root, 'src/shared/imageFiles.ts')) : load(id)
-  mod._compile(
-    ts.transpileModule(
-      require('node:fs')
-        .readFileSync(filename, 'utf8')
-        .replace(/(from ['"]\.[^'"]*)\.js(['"])/g, '$1.ts$2'),
-      {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-      }
-    ).outputText,
-    filename
-  )
+  const { registerContentHandlers } = require('../src/main/contentStore.ts')
   app.getAppPath = () => temp
   let win
   app
@@ -97,7 +67,8 @@ if (!process.versions.electron) {
       }
       await fs.copyFile(source, destination)
       await require(path.join(root, 'src/main/officeBridge.ts')).registerOfficeBridge()
-      mod.exports.registerContentHandlers()
+      registerContentHandlers()
+      ipcMain.handle('updates:action', () => ({ current: 'test', phase: 'disabled' }))
       ipcMain.handle('window:is-maximized', () => false)
       dialog.showOpenDialog = async () => ({
         canceled: false,

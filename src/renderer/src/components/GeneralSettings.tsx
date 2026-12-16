@@ -1,5 +1,5 @@
 import VerticalSwitch from './VerticalSwitch'
-import { useEffect, useState, type JSX } from 'react'
+import { useState, type JSX } from 'react'
 import type { GeneralSettings as Settings } from '../../../shared/tickets'
 
 const labels = { intercity: 'Intercity Bus', subway: 'Subway', train: 'Train' }
@@ -10,12 +10,13 @@ export default function GeneralSettings({
   settings: Settings
   save: (settings: Settings) => boolean
 }): JSX.Element {
-  const [draft, setDraft] = useState(settings)
+  const [changes, setChanges] = useState<Partial<Settings>>({})
+  const draft = { ...settings, ...changes }
   const [saved, setSaved] = useState(false)
-  useEffect(() => setDraft(settings), [settings])
+
   function update(change: Partial<Settings>): void {
     setSaved(false)
-    setDraft({ ...draft, ...change })
+    setChanges({ ...changes, ...change })
   }
   function move(index: number, step: number): void {
     const priority = [...draft.priority]
@@ -25,9 +26,12 @@ export default function GeneralSettings({
   return (
     <form
       className="planner-general"
+      data-unsaved={Object.keys(changes).length > 0}
       onSubmit={(e) => {
         e.preventDefault()
-        setSaved(save({ ...draft, stayingMessage: draft.stayingMessage.trim() }))
+        const ok = save({ ...draft, stayingMessage: draft.stayingMessage.trim() })
+        if (ok) setChanges({})
+        setSaved(ok)
       }}
     >
       <label className="planner-setting">
@@ -92,6 +96,28 @@ export default function GeneralSettings({
             />
           </label>
         </div>
+      </div>
+      <div className="planner-setting">
+        Zone organization preference
+        <VerticalSwitch
+          label="Zone organization preference"
+          up="Current area"
+          down="New area"
+          checked={draft.zoneBy === 'newArea'}
+          onChange={(next) => {
+            save({ ...settings, zoneBy: next ? 'newArea' : 'currentArea' })
+          }}
+        />
+      </div>
+      <div className="planner-setting">
+        Companionship departure time different warnings
+        <VerticalSwitch
+          label="Companionship departure time different warnings"
+          up="Off"
+          down="On"
+          checked={draft.departureWarnings !== false}
+          onChange={(departureWarnings) => update({ departureWarnings })}
+        />
       </div>
       <button disabled={!draft.stayingMessage.trim()}>Save general settings</button>
       {saved && <span role="status">Settings saved.</span>}

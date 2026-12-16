@@ -1,5 +1,6 @@
 import {
   app,
+  dialog,
   shell,
   BrowserWindow,
   ipcMain,
@@ -7,6 +8,8 @@ import {
   type IpcMainInvokeEvent
 } from 'electron'
 
+import { prepareProfile } from './profile'
+import { registerUpdates } from './updates'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -72,6 +75,19 @@ function createWindow(): void {
     }
   })
 
+  mainWindow.webContents.on('will-prevent-unload', (event) => {
+    if (
+      dialog.showMessageBoxSync(mainWindow, {
+        type: 'warning',
+        buttons: ['Keep editing', 'Close anyway'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Some changes may be unsaved. Close White Wash anyway?'
+      }) === 1
+    )
+      event.preventDefault()
+  })
+
   mainWindow.on('maximize', () => {
     mainWindow.webContents.send('window:maximized-change', true)
   })
@@ -104,33 +120,47 @@ function createWindow(): void {
 
 app.setName('Project White Wash')
 
-app.whenReady().then(async () => {
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+if (app.isPackaged && !app.requestSingleInstanceLock()) {
+  app.quit()
+} else
+  app
+    .whenReady()
+    .then(async () => {
+      if (app.isPackaged) await prepareProfile(app.getPath('userData'), app.getVersion())
+      registerUpdates()
+      // Set app user model id for windows
+      electronApp.setAppUserModelId('com.electron')
 
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
+      // Default open or close DevTools by F12 in development
+      // and ignore CommandOrControl + R in production.
+      // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+      app.on('browser-window-created', (_, window) => {
+        optimizer.watchWindowShortcuts(window)
+      })
 
-  registerWindowControls()
+      registerWindowControls()
 
-  await registerOfficeBridge()
-  registerWorkbookFiles()
+      await registerOfficeBridge()
+      registerWorkbookFiles()
 
-  registerContentHandlers()
-  registerMediaRepository()
+      registerContentHandlers()
+      registerMediaRepository()
 
-  createWindow()
+      createWindow()
 
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
+      app.on('activate', function () {
+        // On macOS it's common to re-create a window in the app when the
+        // dock icon is clicked and there are no other windows open.
+        if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      })
+    })
+    .catch((error: Error) => {
+      dialog.showErrorBox(
+        'White Wash could not open your profile',
+        error.message + '\nCheck the profile and available disk space before trying again.'
+      )
+      app.quit()
+    })
 
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits

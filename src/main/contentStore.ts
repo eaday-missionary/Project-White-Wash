@@ -50,7 +50,7 @@ protocol.registerSchemesAsPrivileged([
   }
 ])
 
-function getImageDirectory(): string {
+function getImageDirectory(): Promise<string> {
   return getMediaDirectory('images')
 }
 
@@ -64,7 +64,7 @@ async function containedMediaPath(directory: string, filename = ''): Promise<str
   return target
 }
 
-function getVideoDirectory(): string {
+function getVideoDirectory(): Promise<string> {
   return getMediaDirectory('videos')
 }
 
@@ -171,7 +171,7 @@ export function registerContentHandlers(): void {
       if (url.host !== 'local' || !isImageReference(filename))
         return new Response(null, { status: 400 })
       return await net.fetch(
-        pathToFileURL(await containedMediaPath(getImageDirectory(), filename)).href
+        pathToFileURL(await containedMediaPath(await getImageDirectory(), filename)).href
       )
     } catch {
       return new Response(null, { status: 404 })
@@ -190,7 +190,7 @@ export function registerContentHandlers(): void {
     }
     let filePath: string
     try {
-      filePath = await containedMediaPath(getVideoDirectory(), filename)
+      filePath = await containedMediaPath(await getVideoDirectory(), filename)
     } catch {
       return new Response(null, { status: 404 })
     }
@@ -232,7 +232,7 @@ export function registerContentHandlers(): void {
 
   // Documents use the same shared Files directory across standalone and office installations.
   const filesDirectory = join(process.env.WHITE_WASH_MEDIA_ROOT || defaultMediaFolder, 'Files')
-  function attachmentDirectory(name: string): string {
+  async function attachmentDirectory(name: string): Promise<string> {
     if (isImageFilename(name)) return getImportDirectory('images')
     if (isVideoFilename(name)) return getImportDirectory('videos')
     return filesDirectory
@@ -249,7 +249,7 @@ export function registerContentHandlers(): void {
     const stored = randomUUID() + (/^\.[a-z0-9]{1,24}$/i.test(ext) ? ext : '')
     const file = { name, stored }
     if (!validFile(file)) throw Error('Invalid attachment name.')
-    const directory = attachmentDirectory(name)
+    const directory = await attachmentDirectory(name)
     await mkdir(directory, { recursive: true })
     await copyFile(source, join(directory, stored), constants.COPYFILE_EXCL)
     return file
@@ -258,7 +258,7 @@ export function registerContentHandlers(): void {
   ipcMain.handle('content:download-file', async (event, file: unknown) => {
     checkSender(event)
     if (!validFile(file)) throw Error('Invalid attachment.')
-    const directory = attachmentDirectory(file.name)
+    const directory = await attachmentDirectory(file.name)
     const source = await realpath(join(directory, file.stored))
     if (dirname(source) !== (await realpath(directory))) throw Error('Invalid attachment path.')
     const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender)!, {
@@ -277,7 +277,7 @@ export function registerContentHandlers(): void {
     const source = result.filePaths[0]
     const filename = basename(source)
     if (!isVideoFilename(filename)) throw new Error('Choose a supported video file.')
-    return `App-content/${await importMedia(source, getImportDirectory('videos'), isVideoFilename)}`
+    return `App-content/${await importMedia(source, await getImportDirectory('videos'), isVideoFilename)}`
   })
 
   ipcMain.handle('content:import-image', async (event) => {
@@ -290,7 +290,7 @@ export function registerContentHandlers(): void {
     if (result.canceled || !source) return null
     const filename = basename(source)
     if (!isImageFilename(filename)) throw new Error('Choose a supported image file.')
-    return `App-content/${await importMedia(source, getImportDirectory('images'), isImageFilename)}`
+    return `App-content/${await importMedia(source, await getImportDirectory('images'), isImageFilename)}`
   })
 
   ipcMain.handle('content:media-check', async (event, kind: string, filename: string) => {
@@ -303,7 +303,7 @@ export function registerContentHandlers(): void {
       throw Error('Invalid media reference.')
     try {
       const path = await containedMediaPath(
-        kind === 'image' ? getImageDirectory() : getVideoDirectory(),
+        await getMediaDirectory(kind === 'image' ? 'images' : 'videos'),
         filename
       )
       const handle = await import('node:fs/promises').then((fs) => fs.open(path, 'r'))
@@ -332,8 +332,21 @@ export function registerContentHandlers(): void {
             ? join(app.getPath('userData'), image ? 'images' : 'videos')
             : join(app.getAppPath(), 'src/renderer/public', image ? 'images' : 'videos')
           const convert = async (name: string): Promise<string> => {
+            if (
+              typeof name === 'string' &&
+              name.startsWith('App-content/') &&
+              (image ? isImageReference(name) : isVideoReference(name))
+            )
+              return name
             if (!(image ? isImageFilename(name) : isVideoFilename(name)))
               throw Error('Invalid legacy media name.')
+            const shared = await getMediaDirectory(image ? 'images' : 'videos')
+            try {
+              await containedMediaPath(shared, name)
+              return name
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+            }
             let source = join(oldDirectory, name)
             try {
               await access(source)
@@ -343,7 +356,7 @@ export function registerContentHandlers(): void {
             }
             return `App-content/${await importMedia(
               source,
-              getImportDirectory(image ? 'images' : 'videos'),
+              await getImportDirectory(image ? 'images' : 'videos'),
               image ? isImageFilename : isVideoFilename
             )}`
           }

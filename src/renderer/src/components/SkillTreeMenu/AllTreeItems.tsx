@@ -284,7 +284,9 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
                 ? [{ ...node, label: rows[0].label }]
                 : []
           )
-        : [...nodes.filter((n) => n.id !== added.id), added]
+        : nodes.some((n) => n.id === added.id)
+          ? nodes.map((n) => (n.id === added.id ? { ...n, label: added.label } : n))
+          : [...nodes, added]
     )
     await onChange(next)
     if (auto) return

@@ -1,18 +1,10 @@
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  protocol,
-  shell,
-  type IpcMainInvokeEvent
-} from 'electron'
+import { BrowserWindow, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent } from 'electron'
 import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
-import { officeSettings } from './officeBridge'
+import { getMediaRoot } from './mediaStorage'
 import { imageExtensions } from '../shared/imageFiles'
 import type { MediaEntry, MediaLocation } from '../shared/mediaRepository'
 import {
@@ -20,7 +12,6 @@ import {
   createRepositoryFolder,
   listRepository,
   repositoryPath,
-  resolveRepositoryRoot,
   repositoryCollections,
   repositoryEntryPath,
   renameRepositoryEntry,
@@ -40,12 +31,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 export function registerMediaRepository(): void {
-  const root = (): string =>
-    resolveRepositoryRoot(
-      officeSettings().mediaFolder,
-      app.getPath('home'),
-      process.env.OneDriveCommercial
-    )
+  const root = getMediaRoot
   const check = (event: IpcMainInvokeEvent): BrowserWindow => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || event.senderFrame !== window.webContents.mainFrame)

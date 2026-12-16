@@ -180,8 +180,14 @@ export default function SkillTreeMenu({
     const fields = new Map(rows.map((node) => [node.id, node]))
     const added = draft.kind === 'add' ? { id: rows[0].id, label: rows[0].label } : undefined
     const roots = updateSkillLevel(definition.roots, draft.parentId, (nodes) => {
-      if (added) return [...nodes.filter((n) => n.id !== added.id), added]
+      if (added)
+        return nodes.some((n) => n.id === added.id)
+          ? nodes.map((n) => (n.id === added.id ? { ...n, label: added.label } : n))
+          : [...nodes, added]
       return nodes.flatMap((node) => {
+        // Keep siblings created on another machine after the editor opened.
+        if (draft.kind === 'edit' && !draft.nodes.some((n) => n.id === skillNodeId(node.id)))
+          return [node]
         const field = fields.get(skillNodeId(node.id))
         return field ? [{ ...node, label: field.label }] : []
       })
