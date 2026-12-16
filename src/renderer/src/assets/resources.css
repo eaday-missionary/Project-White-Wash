@@ -109,11 +109,6 @@
   background: var(--selected-background);
 }
 
-.step-number {
-  color: var(--accent);
-  font-size: 11px;
-}
-
 .step-body {
   padding: 18px;
   color: var(--text-secondary);

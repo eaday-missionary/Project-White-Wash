@@ -2,7 +2,7 @@ import { useDraft, useEditorSave, clearDraft } from '../../data/editors'
 import { officeClient } from '../../data/officeClient'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import type { AppContent, Tutorial, SoftwareResource } from '../../types/resources'
-import { hasRequiredTutorialFields, isWebsite } from '../../utils/resources'
+import { withStepTitles, hasRequiredTutorialFields, isWebsite } from '../../utils/resources'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
 import TutorialForm from './TutorialForm'
@@ -29,7 +29,7 @@ export default function ResourceEditor({
     editorRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }, [])
   const draftKey = `resource:${kind}:${item?.id ?? 'new'}`
-  const [tutorial, setTutorial, tutorialBase] = useDraft<Tutorial | null>(
+  const [tutorialDraft, setTutorial, tutorialBase] = useDraft<Tutorial | null>(
     draftKey + ':tutorial',
     () =>
       kind === 'tutorials'
@@ -39,10 +39,11 @@ export default function ResourceEditor({
             category: 'Getting Started',
             summary: '',
             estimatedMinutes: 5,
-            steps: [{ title: '', body: '' }]
+            steps: [{ title: 'Step 1', body: '' }]
           })
         : null
   )
+  const tutorial = tutorialDraft ? withStepTitles(tutorialDraft) : null
   const [software, setSoftware, softwareBase] = useDraft<SoftwareResource | null>(
     draftKey + ':software',
     () =>
@@ -174,7 +175,7 @@ export default function ResourceEditor({
       <fieldset ref={editorRef} className="resource-editor" disabled={saving}>
         {tutorial && (
           <TutorialForm
-            tutorialDraft={tutorial}
+            tutorialDraft={tutorialDraft!}
             setTutorialDraft={(draft) => (draft ? setTutorial(draft) : close())}
             saveTutorial={() => persist()}
             saving={saving}

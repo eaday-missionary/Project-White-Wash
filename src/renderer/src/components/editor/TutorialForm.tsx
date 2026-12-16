@@ -1,3 +1,4 @@
+import { FileFields } from '../FileAttachments'
 import { useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import TextField from '../ui/TextField'
@@ -110,15 +111,19 @@ export default function TutorialForm({
           />
         )}
 
+        <FileFields
+          files={tutorialDraft.files}
+          onBusyChange={updateImporting}
+          onChange={(files) => setTutorialDraft({ ...tutorialDraft, files })}
+        />
         <h3>Instruction Steps</h3>
 
         {tutorialDraft.steps.map((step, index) => (
           <div className="editor-step" key={index}>
-            <strong>Step {index + 1}</strong>
-
             <TextField
               label="Step title"
               value={step.title}
+              placeholder={`Step ${index + 1}`}
               onChange={(event) => updateStep(index, { title: event.target.value })}
             />
 
@@ -131,6 +136,11 @@ export default function TutorialForm({
               />
             </label>
 
+            <FileFields
+              files={step.files}
+              onBusyChange={updateImporting}
+              onChange={(files) => updateStep(index, { files })}
+            />
             <LinkFields
               links={step.links ?? []}
               onChange={(links) => updateStep(index, { links })}
@@ -172,7 +182,10 @@ export default function TutorialForm({
           onClick={() =>
             setTutorialDraft({
               ...tutorialDraft,
-              steps: [...tutorialDraft.steps, { title: '', body: '' }]
+              steps: [
+                ...tutorialDraft.steps,
+                { title: `Step ${tutorialDraft.steps.length + 1}`, body: '' }
+              ]
             })
           }
         >

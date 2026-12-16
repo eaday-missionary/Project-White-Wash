@@ -1,3 +1,4 @@
+import { DownloadFile } from './FileAttachments'
 import { SharedImage, SharedVideo } from './SharedMedia'
 import type { JSX, ReactNode } from 'react'
 import type { Tutorial } from '../types/resources'
@@ -27,17 +28,20 @@ export default function TutorialDetails({
             <SharedImage key={file} className="tutorial-image" src={imageSource(file)} alt={file} />
           ))}
 
+          {tutorial.files?.map((file) => (
+            <DownloadFile file={file} key={file.stored} />
+          ))}
           <h3>Step-by-step instructions</h3>
 
           {tutorial.steps.map((step, index) => (
             <details key={`${tutorial.id}-${index}`} className="tutorial-step" open={index === 0}>
-              <summary>
-                <span className="step-number">{String(index + 1).padStart(2, '0')}</span>
-                {step.title}
-              </summary>
+              <summary>{step.title.trim() || `Step ${index + 1}`}</summary>
 
               <div className="step-body">{step.body}</div>
               <div className="step-attachments">
+                {step.files?.map((file) => (
+                  <DownloadFile file={file} key={file.stored} />
+                ))}
                 {(step.links ?? []).map((link, i) => (
                   <a
                     key={i}

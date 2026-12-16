@@ -27,23 +27,9 @@ if (!process.versions.electron) {
   const temp = process.env.WHITE_WASH_TEST_DATA
   process.env.WHITE_WASH_MEDIA_ROOT = path.join(temp, 'media')
   app.setPath('userData', temp)
-  const Module = require('node:module')
   require('./registerTypescript.cjs')
-  const ts = require('typescript')
   const root = path.resolve(__dirname, '..')
-  const filename = path.join(root, 'src/main/contentStore.ts')
-  const mod = new Module(filename, module)
-  mod.filename = filename
-  mod.paths = module.paths
-  const load = mod.require.bind(mod)
-  mod.require = (id) =>
-    id === '../shared/imageFiles' ? load(path.join(root, 'src/shared/imageFiles.ts')) : load(id)
-  mod._compile(
-    ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-    }).outputText,
-    filename
-  )
+  const { registerContentHandlers } = require('../src/main/contentStore.ts')
   app.getAppPath = () => temp
   let win
   app
@@ -81,7 +67,8 @@ if (!process.versions.electron) {
       }
       await fs.copyFile(source, destination)
       await require(path.join(root, 'src/main/officeBridge.ts')).registerOfficeBridge()
-      mod.exports.registerContentHandlers()
+      registerContentHandlers()
+      ipcMain.handle('updates:action', () => ({ current: 'test', phase: 'disabled' }))
       ipcMain.handle('window:is-maximized', () => false)
       dialog.showOpenDialog = async () => ({
         canceled: false,
@@ -186,13 +173,14 @@ if (!process.versions.electron) {
         await waitFor(
           `[...document.querySelectorAll('.tree-items__category > summary')].some(s => s.textContent === 'Test category')`
         )
+        await click('Close', '.tree-items__modal')
         await evaluate(
           `[...document.querySelectorAll('.tree-items__category')].find(c => c.querySelector('summary').textContent === 'Test category').querySelector('button').click()`
         )
         await waitFor(`!!document.querySelector('.skill-tree-menu__form input')`)
         await win.webContents.insertText('Test tutorial')
         await click('Save', '.skill-tree-menu__form')
-        await click('Add content', '.tree-items__detail')
+        await click('Add content', '.tree-items__modal')
         await waitFor(`!!document.querySelector('.editor-step')`)
         assert.equal(
           await evaluate(
@@ -208,8 +196,24 @@ if (!process.versions.electron) {
         )
         await field('Title', 'Test tutorial')
         await field('Category', 'Test category')
+        assert.equal(await evaluate(`document.querySelector('.editor-step input').value`), 'Step 1')
         await field('Step title', 'Test step')
         await field('Instructions', 'Do the thing.')
+        assert.equal(
+          await evaluate(`document.querySelector('.editor-step input').value`),
+          'Test step'
+        )
+        selectedFile = path.join(temp, 'notes.csv')
+        await fs.writeFile(selectedFile, 'column,value')
+        await click('Attach file', '.editor-form')
+        await waitFor(
+          `document.querySelector('.editor-form').textContent.includes('Download notes.csv')`
+        )
+        await click('Attach file', '.editor-step')
+        await waitFor(
+          `document.querySelector('.editor-step').textContent.includes('Download notes.csv')`
+        )
+        selectedFile = source
         await click('New video', '.editor-form > fieldset > fieldset')
         await waitFor(`document.querySelector('.editor-form video')?.readyState >= 1`)
         await click('New video', '.editor-step')
@@ -249,6 +253,17 @@ if (!process.versions.electron) {
         let tutorial = tree.find((n) => n.label === 'Test category').children[0].information
           .tutorial
         let saved = { tutorials: [tutorial], software: [] }
+        assert.notEqual(tutorial.files[0].stored, tutorial.steps[0].files[0].stored)
+        assert.equal(
+          await fs.readFile(path.join(temp, 'media', 'Files', tutorial.files[0].stored), 'utf8'),
+          'column,value'
+        )
+        const output = path.join(temp, 'download.csv')
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath: output })
+        await evaluate(
+          `window.api.content.downloadFile(${JSON.stringify(tutorial.steps[0].files[0])})`
+        )
+        assert.equal(await fs.readFile(output, 'utf8'), 'column,value')
         assert.equal(tutorial.steps[0].links.length, 1)
         assert.equal(tutorial.steps[0].videoFiles.length, 1)
         assert.equal(tutorial.videoFile, 'App-content/test-video.webm')
@@ -257,6 +272,9 @@ if (!process.versions.electron) {
         // Importing a file already in the destination directory is safe.
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })
         // Seed maximum attachments through the real persistence boundary, then check UI limits.
+        // Simulate reopening an older tutorial with no attachment fields after an upgrade.
+        delete tutorial.files
+        delete tutorial.steps[0].files
         tutorial.steps[0].links = Array(10).fill('https://example.com/step')
         tutorial.steps[0].videoFiles = Array(10).fill(tutorial.steps[0].videoFiles[0])
         await evaluate(
@@ -310,6 +328,11 @@ if (!process.versions.electron) {
         await waitFor(`document.querySelectorAll('.editor-step video').length === 10`)
         await click('Save Tutorial')
         await waitFor(`!document.querySelector('.editor-form')`)
+        const reopened = await evaluate(
+          `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).find(n=>n.label==='Test category').children[0].information.tutorial`
+        )
+        assert.deepEqual(reopened, tutorial)
+        await click('Close', '.tree-items__modal')
         await evaluate(`document.querySelector('.sidebar-toggle').click()`)
         await click('Software', '.nav-list')
         await waitFor(`document.querySelector('h1')?.textContent === 'Useful Software'`)

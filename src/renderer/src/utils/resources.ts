@@ -41,3 +41,12 @@ export function hasRequiredTutorialFields(tutorial: Tutorial): boolean {
     tutorial.steps.every((step) => step.title.trim() && step.body.trim())
   )
 }
+
+export function withStepTitles(tutorial: Tutorial): Tutorial {
+  return {
+    ...tutorial,
+    steps: tutorial.steps.map((step, index) =>
+      step.title.trim() ? step : { ...step, title: `Step ${index + 1}` }
+    )
+  }
+}

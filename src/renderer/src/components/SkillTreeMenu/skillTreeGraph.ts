@@ -3,20 +3,43 @@ import type { Tutorial } from '../../types/resources'
 
 export type SkillNodeKind = 'normal' | 'information' | 'hybrid'
 
-export interface TimelineStep {
-  body: string
-  links?: string[]
-  videoFiles?: string[]
-  imageFiles?: string[]
+export type InformationBlock =
+  | { kind: 'text' | 'link' | 'image' | 'video'; value: string }
+  | { kind: 'file'; value: import('../../../../shared/office').FileAttachment }
+
+export interface Information {
+  format: 'information'
+  title: string
+  blocks: InformationBlock[]
 }
 
-export function timelineStep(step: string | TimelineStep): TimelineStep {
-  return typeof step === 'string' ? { body: step } : step
-}
+// Accepted for reading existing records and recovering drafts only.
+export type LegacySteps = (
+  | string
+  | {
+      body: string
+      links?: string[]
+      videoFiles?: string[]
+      imageFiles?: string[]
+    }
+)[]
 
 export type SkillNodeInformation =
   | { format: 'tutorial'; tutorial: Tutorial }
-  | { format: 'timeline'; steps: (string | TimelineStep)[] }
+  | Information
+  | { format: 'timeline'; steps: LegacySteps }
+
+export function asInformation(steps: LegacySteps): Information {
+  const blocks: InformationBlock[] = []
+  for (const saved of steps) {
+    const step = typeof saved === 'string' ? { body: saved } : saved
+    blocks.push({ kind: 'text', value: step.body })
+    for (const value of step.links ?? []) blocks.push({ kind: 'link', value })
+    for (const value of step.videoFiles ?? []) blocks.push({ kind: 'video', value })
+    for (const value of step.imageFiles ?? []) blocks.push({ kind: 'image', value })
+  }
+  return { format: 'information', title: '', blocks }
+}
 
 export interface SkillTreeNode {
   id: string

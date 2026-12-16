@@ -99,6 +99,10 @@ const api = {
     mediaCheck: (kind: string, filename: string) =>
       ipcRenderer.invoke('content:media-check', kind, filename),
     migrateMedia: (data: unknown) => ipcRenderer.invoke('content:migrate-media', data),
+    importFile: (): Promise<import('../shared/office').FileAttachment | null> =>
+      ipcRenderer.invoke('content:import-file'),
+    downloadFile: (file: import('../shared/office').FileAttachment): Promise<void> =>
+      ipcRenderer.invoke('content:download-file', file),
     importVideo: (): Promise<string | null> => ipcRenderer.invoke('content:import-video'),
     importImage: (): Promise<string | null> => ipcRenderer.invoke('content:import-image'),
     load: (): Promise<unknown> => {

@@ -41,6 +41,42 @@ test('shared attachments accept App-content references without allowing nested p
   )
 })
 
+test('node information and tutorial files sync safely alongside legacy data', async () => {
+  const { validValue } = await import('../out-server/shared/office.js')
+  const check = (information) =>
+    validValue('node', { id: 'x', label: 'X', children: [], information })
+  const file = { name: 'Meeting notes.pdf', stored: randomUUID() + '.pdf' }
+  const blocks = [
+    { kind: 'text', value: 'Hello' },
+    { kind: 'file', value: file }
+  ]
+  const info = { format: 'information', title: '', blocks }
+  assert.ok(check(info))
+  assert.ok(
+    check({
+      format: 'timeline',
+      steps: ['Hello', { body: 'World', links: ['https://example.com'] }]
+    })
+  )
+  assert.ok(
+    check({
+      format: 'tutorial',
+      tutorial: {
+        id: 'x',
+        title: 'Guide',
+        category: 'Test',
+        summary: '',
+        estimatedMinutes: 2,
+        files: [file],
+        steps: [{ title: 'Custom', body: 'Body', files: [file] }]
+      }
+    })
+  )
+  assert.equal(check({ ...info, blocks: [{ kind: 'link', value: 'file:///private' }] }), false)
+  file.stored = '../private'
+  assert.equal(check(info), false)
+})
+
 test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
   const db = await database()
   const row = {
