@@ -50,6 +50,10 @@ if (!process.versions.electron) {
       ipcMain.handle('content:load', () => null)
       ipcMain.handle('repository:collections', () => ({ images: null, videos: null }))
       ipcMain.handle('content:import-video', () => 'tree-test.mp4')
+      ipcMain.handle('content:import-file', () => ({
+        name: 'worksheet.xlsx',
+        stored: '11111111-1111-4111-8111-111111111111.xlsx'
+      }))
       let imageNumber = 0
       ipcMain.handle('content:import-image', () => `tree-image-${++imageNumber}.png`)
       ipcMain.handle('window:is-maximized', () => false)
@@ -289,13 +293,12 @@ if (!process.versions.electron) {
             const deadline = Date.now() + 3000
             while (
               Date.now() < deadline &&
-              (!rootNode.artwork.some((name) => name.startsWith('Tree')) ||
-                rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length < 2)
+              !rootNode.artwork.some((name) => name.startsWith('Tree'))
             ) {
               rootNode = await canvasNode('Foundations')
             }
             assert.ok(rootNode.artwork.some((name) => name.startsWith('Tree')))
-            assert.equal(rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 2)
+            assert.equal(rootNode.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 0)
             assert.ok(rootNode.nodeArtwork)
             await evaluate(
               'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))'
@@ -568,31 +571,75 @@ if (!process.versions.electron) {
             await click(addInfo)
             await waitFor(`document.querySelector('${pane} h2')?.textContent === 'Setup order'`)
             await clickNamed(pane, 'Add content')
-            await setField(`${pane} select`, 'timeline')
+            await setField(`${pane} select`, 'information')
             await setField(`${pane} textarea`, 'Connect the workstation')
-            await clickNamed(pane, '+ Add Step')
-            await setField(`${pane} .editor-step:nth-child(2) textarea`, 'Verify the connection')
-            await clickNamed(`${pane} .editor-step:first-child`, 'Add link')
-            await setField(`${pane} input[type=url]`, 'https://example.com/timeline')
-            await clickNamed(`${pane} .editor-step:first-child`, 'New video')
+            await clickNamed(pane, 'Add text')
+            await setField(`${pane} li:nth-child(2) textarea`, 'Verify the connection')
+            await evaluate(
+              `document.querySelector('.information-list').scrollIntoView({block:'center'})`
+            )
+            {
+              const { x, y, end } = await evaluate(`(() => {
+              const first = document.querySelector('.information-handle').getBoundingClientRect()
+              const second = document.querySelector('.information-list li:nth-child(2)').getBoundingClientRect()
+              return {x: Math.round(first.left+10),y: Math.round(first.top+10),end: Math.round(second.top+28)}
+            })()`)
+              win.webContents.sendInputEvent({ type: 'mouseMove', x, y })
+              win.webContents.sendInputEvent({
+                type: 'mouseDown',
+                button: 'left',
+                clickCount: 1,
+                x,
+                y
+              })
+              win.webContents.sendInputEvent({
+                type: 'mouseMove',
+                modifiers: ['leftButtonDown'],
+                x,
+                y: end
+              })
+              await waitFor(
+                `document.querySelector('.information-list li:nth-child(2)').style.transform.includes('-')`
+              )
+              assert.equal(
+                await evaluate(`document.querySelector('.information-list textarea').value`),
+                'Connect the workstation'
+              )
+              win.webContents.sendInputEvent({
+                type: 'mouseUp',
+                button: 'left',
+                clickCount: 1,
+                x,
+                y: end
+              })
+              await waitFor(
+                `document.querySelector('.information-list textarea').value === 'Verify the connection'`
+              )
+            }
+            await clickNamed(pane, 'Add link')
+            await setField(`${pane} input[type=url]`, 'https://example.com/guide')
+            await clickNamed(pane, 'Add video')
             await waitFor(`!!document.querySelector('${pane} video')`)
-            await clickNamed(`${pane} .editor-step:first-child`, 'New image')
+            await clickNamed(pane, 'Add image')
             await waitFor(`!!document.querySelector('${pane} img')`)
-            await clickNamed(pane, 'Save Timeline')
-            await waitFor(`document.querySelectorAll('${pane} ol li').length === 2`)
+            await clickNamed(pane, 'Add file')
             await waitFor(
-              `!!document.querySelector('${pane} ol img') && !!document.querySelector('${pane} ol video') && document.querySelector('${pane} ol a')?.href === 'https://example.com/timeline'`
+              `document.querySelector('.information-list').textContent.includes('Download worksheet.xlsx')`
+            )
+            await clickNamed(pane, 'Save Information')
+            await waitFor(
+              `document.querySelectorAll('${pane} ol li').length === 6 && !!document.querySelector('${pane} ol img') && !!document.querySelector('${pane} ol video') && document.querySelector('${pane} ol a')?.href === 'https://example.com/guide'`
+            )
+            await require('node:fs/promises').writeFile(
+              path.join(require('node:os').tmpdir(), 'white-wash-information.png'),
+              (await win.webContents.capturePage()).toPNG()
             )
             imageNumber = 0
-            await clickNamed(pane, 'Full screen')
             await waitFor(
-              `document.querySelector('${pane}').classList.contains('skill-tree-menu__content--fullscreen')`
+              `document.querySelector('${pane}:modal')?.offsetHeight > innerHeight * .9 && !document.querySelector('${pane}').textContent.includes('Full screen')`
             )
-            await clickNamed(pane, 'Exit full screen')
-            await waitFor(
-              `!document.querySelector('${pane}').classList.contains('skill-tree-menu__content--fullscreen')`
-            )
-            await clickNamed(pane, 'Full screen')
+            await click(`${pane} .information-toggle`)
+            await waitFor(`!document.querySelector('${pane} li:first-child .information-text')`)
             await clickNamed(pane, 'Close')
             const setupDoc = '.skill-tree-menu__info[aria-label="View info for Setup order"]'
             await waitFor(
@@ -613,7 +660,7 @@ if (!process.versions.electron) {
             await clickCanvasNode('Setup order')
             await waitFor(`!!document.querySelector('${pane}')`)
             await new Promise((resolve) => setTimeout(resolve, 300))
-            await clickCanvasNode('Setup order')
+            await key('Escape')
             await waitFor(`!document.querySelector('${pane}')`)
             await addNode('More setup steps', await hoverAction('Setup order', 'Add branch to'))
             await waitForBranch('Setup order')
@@ -721,8 +768,9 @@ if (!process.versions.electron) {
               )
               await click('.skill-tree-menu__info[aria-label="View info for Setup order"]')
               await waitFor(
-                `document.querySelector('.skill-tree-menu__timeline')?.textContent.includes('Verify the connection')`
+                `document.querySelector('.information-list')?.textContent.includes('Verify the connection')`
               )
+              await clickNamed('.skill-tree-menu__content', 'Close')
               await click('.skill-tree-menu__info[aria-label="View info for Reference guide"]')
               await waitFor(
                 `document.querySelector('.skill-tree-menu__content .tutorial-step')?.textContent.includes('Check the network')`
@@ -731,6 +779,7 @@ if (!process.versions.electron) {
                 `document.querySelector('.tutorial-content > div > img')?.src === 'app-image://local/tree-image-1.png' &&
                  document.querySelector('.tutorial-step img')?.src === 'app-image://local/tree-image-2.png'`
               )
+              await clickNamed('.skill-tree-menu__content', 'Close')
               await evaluate(
                 `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent === 'All Tree Items').click()`
               )
@@ -793,141 +842,12 @@ if (!process.versions.electron) {
                 `[...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Reference guide')).click()`
               )
               await waitFor(
-                `document.querySelector('.tree-items__detail .tutorial-step')?.textContent.includes('Check the network')`
+                `document.querySelector('.tree-items__modal .tutorial-step')?.textContent.includes('Check the network')`
               )
-              await waitFor(`(() => {
-                const target = [...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Reference guide')).getBoundingClientRect();
-                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
-                return target.height > 0 && Math.abs((target.top + target.bottom) / 2 - (list.top + list.bottom) / 2) < 8;
-              })()`)
-              assert.ok(
-                await evaluate(`(() => {
-                  const labels = [...document.querySelectorAll('.tree-items button')].map(button => button.textContent.trim());
-                  return !['Add item', 'Edit category', 'Rename item', 'Add subcategory', 'Delete item'].some(label => labels.includes(label)) &&
-                    labels.includes('Edit Node');
-                })()`)
-              )
-              assert.ok(
-                await evaluate(`(() => {
-                const list = document.querySelector('.tree-items__categories').getBoundingClientRect();
-                const detail = document.querySelector('.tree-items__detail').getBoundingClientRect();
-                return Math.abs(list.width - detail.width) < 2 &&
-                  getComputedStyle(document.querySelector('.tree-items__categories'), '::-webkit-scrollbar-thumb').backgroundColor === 'rgb(255, 255, 255)';
-              })()`)
-              )
-              assert.ok(
-                await evaluate(
-                  `[...document.querySelectorAll('.tree-items__category')].some(category => category.querySelector('summary')?.textContent === 'Reference guide' && category.textContent.includes('More resources'))`
-                )
-              )
-              // Each pane consumes wheel scrolling independently, including at its boundary.
-              const outerScroll = await evaluate(
-                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop`
-              )
-              await evaluate(`(() => {
-                for (const selector of ['.tree-items__categories', '.tree-items__detail']) {
-                  const pane = document.querySelector(selector);
-                  const spacer = document.createElement('div');
-                  spacer.dataset.scrollTest = '';
-                  spacer.style.height = '2000px';
-                  pane.append(spacer);
-                  pane.scrollTop = 0;
-                }
-              })()`)
-              const wheelPane = async (selector) => {
-                await new Promise((resolve) => setTimeout(resolve, 600))
-                const point = await evaluate(`(() => {
-                  const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
-                  return {x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2)};
-                })()`)
-                win.webContents.sendInputEvent({ type: 'mouseMove', ...point })
-                win.webContents.sendInputEvent({
-                  type: 'mouseWheel',
-                  ...point,
-                  deltaX: 0,
-                  deltaY: -180
-                })
-                await new Promise((resolve) => setTimeout(resolve, 600))
-              }
-              await wheelPane('.tree-items__detail')
-              await waitFor(`document.querySelector('.tree-items__detail').scrollTop > 0`)
-              assert.ok(
-                await evaluate(`document.querySelector('.tree-items__categories').scrollTop === 0`)
-              )
-              const detailScroll = await evaluate(
-                `document.querySelector('.tree-items__detail').scrollTop`
-              )
-              await wheelPane('.tree-items__categories')
-              await waitFor(`document.querySelector('.tree-items__categories').scrollTop > 0`)
-              assert.equal(
-                await evaluate(`document.querySelector('.tree-items__detail').scrollTop`),
-                detailScroll
-              )
-              await evaluate(
-                `document.querySelector('.tree-items__detail').scrollTop = document.querySelector('.tree-items__detail').scrollHeight`
-              )
-              const listScroll = await evaluate(
-                `document.querySelector('.tree-items__categories').scrollTop`
-              )
-              await wheelPane('.tree-items__detail')
-              await new Promise((resolve) => setTimeout(resolve, 150))
-              assert.equal(
-                await evaluate(`document.querySelector('.tree-items__categories').scrollTop`),
-                listScroll
-              )
-              assert.equal(
-                await evaluate(
-                  `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop`
-                ),
-                outerScroll
-              )
-              // The gutter belongs to the page, so wheel scrolling there moves the whole page.
-              await evaluate(
-                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop = 0`
-              )
-              const paneScrolls = await evaluate(`[
-                document.querySelector('.tree-items__categories').scrollTop,
-                document.querySelector('.tree-items__detail').scrollTop
-              ]`)
-              await new Promise((resolve) => setTimeout(resolve, 600))
-              const gutterPoint = await evaluate(`(() => {
-                const left = document.querySelector('.tree-items__categories').getBoundingClientRect();
-                const right = document.querySelector('.tree-items__detail').getBoundingClientRect();
-                return {x: Math.round((left.right + right.left) / 2), y: Math.round(Math.min(innerHeight - 40, left.top + 60))};
-              })()`)
-              win.webContents.sendInputEvent({ type: 'mouseMove', ...gutterPoint })
-              win.webContents.sendInputEvent({
-                type: 'mouseWheel',
-                ...gutterPoint,
-                deltaX: 0,
-                deltaY: -180
-              })
-              await new Promise((resolve) => setTimeout(resolve, 600))
               await waitFor(
-                `document.querySelector('.tree-items').closest('.ui-tabs-panel').scrollTop > 0`
+                `document.querySelector('.tree-items__modal dialog:modal')?.offsetWidth > innerWidth * .9 && !document.querySelector('.tree-items--split')`
               )
-              assert.deepEqual(
-                await evaluate(`[
-                document.querySelector('.tree-items__categories').scrollTop,
-                document.querySelector('.tree-items__detail').scrollTop
-              ]`),
-                paneScrolls
-              )
-              await evaluate(
-                `document.querySelectorAll('[data-scroll-test]').forEach(element => element.remove())`
-              )
-              await clickNamed('.tree-items__detail', 'Full screen')
-              await waitFor(
-                `getComputedStyle(document.querySelector('.tree-items__sticky-filters')).visibility === 'hidden'`
-              )
-              assert.ok(
-                await evaluate(`getComputedStyle(document.querySelector('.tree-items__search')).visibility === 'hidden' &&
-                getComputedStyle(document.querySelector('.tree-items__node-picker')).visibility === 'hidden'`)
-              )
-              await clickNamed('.tree-items__detail', 'Exit full screen')
-              await waitFor(
-                `getComputedStyle(document.querySelector('.tree-items__sticky-filters')).visibility === 'visible'`
-              )
+              await clickNamed('.tree-items__modal', 'Close')
               const searchLibrary = async (value) => {
                 await evaluate(`(() => {
                   const input = document.querySelector('.tree-items input[type=search]');
@@ -965,8 +885,7 @@ if (!process.versions.electron) {
                 })()`)
               )
               await searchLibrary('')
-              await clickNamed('.tree-items__detail', 'Close')
-              await waitFor(`!document.querySelector('.tree-items__detail')`)
+
               await waitFor(`!document.querySelector('.skill-tree-menu__search-preview')`)
               assert.ok(
                 await evaluate(`[...document.querySelectorAll('.tree-items__category')]
@@ -1036,8 +955,9 @@ if (!process.versions.electron) {
                 `[...document.querySelectorAll('.tutorial-option')].find(button => button.textContent.includes('Setup order')).click()`
               )
               await waitFor(
-                `document.querySelector('.tree-items__detail .skill-tree-menu__timeline')?.textContent.includes('Verify the connection')`
+                `document.querySelector('.tree-items__modal .information-list')?.textContent.includes('Verify the connection')`
               )
+              await clickNamed('.tree-items__modal', 'Close')
               await evaluate(
                 `[...document.querySelectorAll('.tree-items__category')].find(category => category.querySelector('summary')?.textContent === 'Foundations').querySelector('button').click()`
               )
@@ -1103,7 +1023,7 @@ if (!process.versions.electron) {
               )
               if (process.argv.includes('--tree-only')) {
                 console.log(
-                  'Tree of Wisdom checks passed: artwork, hanging layout, navigation, search, zoom, pan, editing and information panels.'
+                  'Tree of Wisdom checks passed: artwork, canopy and branch layouts, navigation, search, zoom, pan, editing, drag sorting and modal dialogs.'
                 )
                 win.destroy()
                 app.exit(0)

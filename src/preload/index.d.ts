@@ -72,6 +72,8 @@ declare global {
       content: {
         mediaCheck: (kind: string, filename: string) => Promise<'ready' | 'missing' | 'pending'>
         migrateMedia: (data: unknown) => Promise<unknown>
+        importFile: () => Promise<import('../shared/office').FileAttachment | null>
+        downloadFile: (file: import('../shared/office').FileAttachment) => Promise<void>
         importVideo: () => Promise<string | null>
         importImage: () => Promise<string | null>
         load: () => Promise<AppContent | null>

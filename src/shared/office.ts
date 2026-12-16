@@ -53,8 +53,32 @@ export const filename = (v: unknown): v is string =>
   /^[^<>:"/\\|?*\x00-\x1f]+\.(png|jpg|jpeg|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i.test(
     v.startsWith('App-content/') ? v.slice('App-content/'.length) : v
   )
+export interface FileAttachment {
+  name: string
+  stored: string
+}
+
+export function validFile(v: unknown): v is FileAttachment {
+  return (
+    object(v) &&
+    typeof v.name === 'string' &&
+    v.name.length <= 255 &&
+    // eslint-disable-next-line no-control-regex -- Only a plain Windows filename may be suggested.
+    /^[^<>:"/\\|?*\x00-\x1f]+$/.test(v.name) &&
+    !/[. ]$/.test(v.name) &&
+    !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(v.name) &&
+    typeof v.stored === 'string' &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(\.[a-z0-9]{1,24})?$/i.test(v.stored)
+  )
+}
+
+export function validFiles(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.every(validFile))
+}
+
 function attachments(v: Value): boolean {
   return (
+    validFiles(v.files) &&
     ['imageFiles', 'videoFiles', 'links'].every(
       (k) =>
         v[k] === undefined ||
@@ -200,12 +224,29 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
     (object(i) &&
       (i.format === 'tutorial'
         ? tutorial(i.tutorial)
-        : i.format === 'timeline' &&
-          Array.isArray(i.steps) &&
-          i.steps.length > 0 &&
-          i.steps.every((s) =>
-            typeof s === 'string' ? required(s) : object(s) && required(s.body) && attachments(s)
-          )))
+        : i.format === 'information'
+          ? text(i.title) &&
+            Array.isArray(i.blocks) &&
+            i.blocks.length > 0 &&
+            i.blocks.every(
+              (b) =>
+                object(b) &&
+                ((b.kind === 'text' && text(b.value)) ||
+                  (b.kind === 'link' && website(b.value)) ||
+                  (b.kind === 'image' &&
+                    filename(b.value) &&
+                    /\.(png|jpg|jpeg|gif|webp|bmp|avif|svg)$/i.test(b.value)) ||
+                  (b.kind === 'video' &&
+                    filename(b.value) &&
+                    /\.(mp4|webm|mov|m4v|ogv)$/i.test(b.value)) ||
+                  (b.kind === 'file' && validFile(b.value)))
+            )
+          : i.format === 'timeline' &&
+            Array.isArray(i.steps) &&
+            i.steps.length > 0 &&
+            i.steps.every((s) =>
+              typeof s === 'string' ? required(s) : object(s) && required(s.body) && attachments(s)
+            )))
   )
 }
 export function validateGraph(records: RecordData[]): void {

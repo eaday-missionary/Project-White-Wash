@@ -160,8 +160,11 @@ export default function SkillTreeMenu({
         }
         const scaledRadius = radius * position.zoom
         const halfWidth = element.offsetWidth / 2
-        const x = position.x + (badge ? Math.max(36, scaledRadius * 0.72) : 0)
-        const y = position.y - (badge ? Math.max(20, scaledRadius * 0.72) : scaledRadius - 3)
+        const badgeScale = activeId ? 1 : Math.min(1, position.zoom)
+        if (badge) element.style.transform = `translate(-50%, -50%) scale(${badgeScale})`
+        const x = position.x + (badge ? Math.max(36 * badgeScale, scaledRadius * 0.72) : 0)
+        const y =
+          position.y - (badge ? Math.max(20 * badgeScale, scaledRadius * 0.72) : scaledRadius - 3)
         element.style.left = `${Math.max(halfWidth, Math.min(width - halfWidth, x))}px`
         element.style.top = `${Math.max(badge ? 43 : 58, y)}px`
         element.style.visibility = 'visible'

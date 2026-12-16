@@ -190,9 +190,9 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
         {node.information && (
           <span className="resource-muted">
             {node.information.format === 'tutorial'
-              ? node.information.tutorial.steps.length
-              : node.information.steps.length}{' '}
-            steps
+              ? `${node.information.tutorial.steps.length} steps`
+              : (node.information.format === 'information' && node.information.title) ||
+                'Information'}
           </span>
         )}
       </button>
@@ -320,7 +320,7 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
   }
 
   return (
-    <div className={`tree-items${selected || draft ? ' tree-items--split' : ''}`}>
+    <div className={`tree-items${draft ? ' tree-items--split' : ''}`}>
       <h1>Tree of Wisdom</h1>
       <div ref={filtersRef} className="tree-items__sticky-filters resource-filters">
         <TreeSearchField
@@ -364,15 +364,13 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
           Add Node
         </Button>
       </div>
-      <div
-        className={`tree-items__layout${selected || draft ? ' tree-items__layout--selected' : ''}`}
-      >
+      <div className={`tree-items__layout${draft ? ' tree-items__layout--selected' : ''}`}>
         <div ref={categoriesRef} className="tree-items__categories" inert={editing || !!draft}>
           {ordered(displayedRoots).map((node) => renderNode(node, activeEntry?.parentId ?? null))}
           {!matching.size && <p className="resource-muted">No tree items match your search.</p>}
         </div>
         {selected || draft ? (
-          <div className="tree-items__detail">
+          <div className={draft ? 'tree-items__detail' : 'tree-items__modal'}>
             {draft ? (
               <SkillTreeNodeForm
                 key={`${draft.node?.id ?? 'new'}-${draft.parentId}`}

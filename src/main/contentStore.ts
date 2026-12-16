@@ -8,7 +8,19 @@ import {
   type IpcMainInvokeEvent
 } from 'electron'
 
-import { access, mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
+import { defaultMediaFolder, validFile, validFiles, type FileAttachment } from '../shared/office'
+import {
+  copyFile,
+  access,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  stat,
+  writeFile
+} from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { importMediaFile } from './mediaFiles'
 import { Readable } from 'node:stream'
@@ -89,10 +101,12 @@ function isTutorial(value: unknown): boolean {
         isObject(step) &&
         typeof step.title === 'string' &&
         typeof step.body === 'string' &&
+        validFiles(step.files) &&
         isList(step.videoFiles, isVideoReference) &&
         isList(step.imageFiles, isImageReference) &&
         isList(step.links, isWebsite)
     ) &&
+    validFiles(value.files) &&
     isList(value.imageFiles, isImageReference) &&
     (value.videoFile === undefined ||
       (typeof value.videoFile === 'string' && isVideoReference(value.videoFile)))
@@ -214,6 +228,43 @@ export function registerContentHandlers(): void {
     } catch {
       return new Response(null, { status: 404 })
     }
+  })
+
+  // Documents use the same shared Files directory across standalone and office installations.
+  const filesDirectory = join(process.env.WHITE_WASH_MEDIA_ROOT || defaultMediaFolder, 'Files')
+  function attachmentDirectory(name: string): string {
+    if (isImageFilename(name)) return getImportDirectory('images')
+    if (isVideoFilename(name)) return getImportDirectory('videos')
+    return filesDirectory
+  }
+  ipcMain.handle('content:import-file', async (event): Promise<FileAttachment | null> => {
+    checkSender(event)
+    const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender)!, {
+      properties: ['openFile']
+    })
+    const source = result.filePaths[0]
+    if (result.canceled || !source) return null
+    const name = basename(source)
+    const ext = extname(name)
+    const stored = randomUUID() + (/^\.[a-z0-9]{1,24}$/i.test(ext) ? ext : '')
+    const file = { name, stored }
+    if (!validFile(file)) throw Error('Invalid attachment name.')
+    const directory = attachmentDirectory(name)
+    await mkdir(directory, { recursive: true })
+    await copyFile(source, join(directory, stored), constants.COPYFILE_EXCL)
+    return file
+  })
+
+  ipcMain.handle('content:download-file', async (event, file: unknown) => {
+    checkSender(event)
+    if (!validFile(file)) throw Error('Invalid attachment.')
+    const directory = attachmentDirectory(file.name)
+    const source = await realpath(join(directory, file.stored))
+    if (dirname(source) !== (await realpath(directory))) throw Error('Invalid attachment path.')
+    const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender)!, {
+      defaultPath: file.name
+    })
+    if (!result.canceled && result.filePath) await copyFile(source, result.filePath)
   })
 
   ipcMain.handle('content:import-video', async (event) => {
