@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { officeClient } from '../../data/officeClient'
 import type { SettledWeb } from './graphEngine'
 import { createWebRenderer, type WebView } from './webRenderer'
 import { sampleData, type WebData, type WebNode } from './sampleData'
 import { addConnectedNode, deleteNode, renameNode } from './webModel'
 import { nodeColor } from './webNodes'
+import SkillNodeContent from '../SkillTreeMenu/SkillNodeContent'
+import type { SkillNodeInformation } from '../SkillTreeMenu/skillTreeGraph'
+import '../SkillTreeMenu/SkillTreeMenu.css'
 import './KnowledgeWeb.css'
 
 interface KnowledgeWebProps {
@@ -23,7 +26,18 @@ function officeGraph(): WebData {
 }
 let sessionData = emptyGraph
 
-function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' }): JSX.Element {
+function spatialData(graph: WebData): WebData {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => {
+      const spatial = { ...node }
+      delete spatial.information
+      return spatial
+    })
+  }
+}
+
+function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' | 'information' }): JSX.Element {
   return (
     <svg
       width="16"
@@ -34,7 +48,12 @@ function NodeIcon({ kind }: { kind: 'rename' | 'add' | 'delete' }): JSX.Element 
       strokeWidth="1.7"
       aria-hidden="true"
     >
-      {kind === 'add' ? (
+      {kind === 'information' ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 10v7M12 6v1" />
+        </>
+      ) : kind === 'add' ? (
         <path d="M12 5v14M5 12h14" />
       ) : kind === 'rename' ? (
         <path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-4-4L5 15l-1 5Z" />
@@ -50,11 +69,13 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
     () => data ?? (officeClient ? officeGraph() : sessionData)
   )
   const graphRef = useRef(graph)
+  const [renderGraph, setRenderGraph] = useState(graph)
   const [previousData, setPreviousData] = useState(data)
   if (data !== previousData) {
     setPreviousData(data)
     if (data) {
       setGraph(data)
+      setRenderGraph(data)
     }
   }
   const host = useRef<HTMLDivElement>(null)
@@ -72,26 +93,29 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
   const [color, setColor] = useState('#ffffff')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(true)
+  const [informationId, setInformationId] = useState<string | null>(null)
+  const [editingInformation, setEditingInformation] = useState(false)
+  const informationNode = graph.nodes.find((item) => item.id === informationId)
   const node = graph.nodes.find((item) => item.id === active)
   const selectedNode = graph.nodes.find((item) => item.id === selected)
 
-  function keep(): void {
+  const keep = useCallback((): void => {
     clearTimeout(hideTimer.current)
-  }
+  }, [])
   function show(id: string): void {
     keep()
     activeId.current = id
     setActive(id)
     renderer.current?.track(id)
   }
-  function dismiss(): void {
+  const dismiss = useCallback((): void => {
     keep()
     activeId.current = null
     setActive(null)
     setEditing(false)
     editingRef.current = false
     renderer.current?.track(null)
-  }
+  }, [keep])
   function hide(): void {
     keep()
     hideTimer.current = setTimeout(() => {
@@ -99,22 +123,31 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
       dismiss()
     }, 300)
   }
+  const applyGraph = useCallback((next: WebData): void => {
+    if (JSON.stringify(spatialData(next)) !== JSON.stringify(spatialData(graphRef.current)))
+      setRenderGraph(next)
+    graphRef.current = next
+    setGraph(next)
+  }, [])
   useEffect(() => {
     const client = officeClient
-    if (data || !client) return
+    if (data) {
+      graphRef.current = data
+      return
+    }
+    if (!client) return
     const refresh = (): void => {
       const current = officeGraph()
       if (JSON.stringify(current) === JSON.stringify(graphRef.current)) return
-      graphRef.current = current
-      setGraph(current)
+      applyGraph(current)
       if (activeId.current && !current.nodes.some((n) => n.id === activeId.current)) dismiss()
     }
     client.listeners.add(refresh)
     return () => {
       client.listeners.delete(refresh)
     }
-  }, [data])
-  function publish(next: WebData): void {
+  }, [data, applyGraph, dismiss])
+  async function publish(next: WebData): Promise<void> {
     if (data) return
     const client = officeClient
     if (!client) {
@@ -134,19 +167,34 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
           }
         ]
       )
-      void client.save().catch(() => {
-        /* The office bar shows pending work and conflicts. */
-      })
     } catch (e) {
-      graphRef.current = officeGraph()
-      setGraph(graphRef.current)
-      setError((e as Error).message)
+      applyGraph(officeGraph())
+      throw e
     }
+    await client.save()
   }
   function change(next: WebData): void {
-    graphRef.current = next
-    setGraph(next)
-    publish(next)
+    applyGraph(next)
+    void publish(next).catch((reason: Error) => setError(reason.message))
+  }
+  async function saveInformation(
+    information: SkillNodeInformation | undefined,
+    auto = false
+  ): Promise<void> {
+    if (information && information.format !== 'information')
+      throw Error('Choose information items for web nodes.')
+    const current = graphRef.current
+    if (!current.nodes.some((item) => item.id === informationId))
+      throw Error('This node was deleted. Your information draft is kept locally.')
+    const next = {
+      ...current,
+      nodes: current.nodes.map((item) =>
+        item.id === informationId ? { ...item, information } : item
+      )
+    }
+    applyGraph(next)
+    await publish(next)
+    if (!auto) setEditingInformation(false)
   }
   function add(source: WebNode): void {
     try {
@@ -166,7 +214,6 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
   }, [onNodeSelect])
   useEffect(() => {
     if (!host.current) return
-    graphRef.current = graph
     setError('')
     setBusy(true)
     const worker = new Worker(new URL('./graph.worker.ts', import.meta.url), { type: 'module' })
@@ -190,7 +237,7 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
                   position: byId.get(item.id) ?? item.position
                 }))
               }
-              publish(graphRef.current)
+              void publish(graphRef.current).catch((reason: Error) => setError(reason.message))
             },
             onSelect(item) {
               setSelected(item?.id ?? null)
@@ -252,7 +299,7 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
       setError('Unable to prepare The Web.')
       setBusy(false)
     }
-    worker.postMessage(graph)
+    worker.postMessage(renderGraph)
     return () => {
       worker.terminate()
       view.current = renderer.current?.getView() ?? view.current
@@ -261,7 +308,7 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
     }
     // Event callbacks read stable refs; graph changes replace all renderer-owned resources.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graph])
+  }, [renderGraph])
   useEffect(() => () => clearTimeout(hideTimer.current), [])
 
   return (
@@ -350,6 +397,19 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
               </button>
               <button
                 type="button"
+                title="Node information"
+                aria-label={`Information for ${node.name}`}
+                disabled={busy}
+                onClick={() => {
+                  setInformationId(node.id)
+                  setEditingInformation(!node.information)
+                  dismiss()
+                }}
+              >
+                <NodeIcon kind="information" />
+              </button>
+              <button
+                type="button"
                 title="Delete node"
                 aria-label={`Delete ${node.name}`}
                 disabled={busy}
@@ -368,6 +428,26 @@ export default function KnowledgeWeb({ data, onNodeSelect }: KnowledgeWebProps):
             </div>
           )}
         </div>
+      )}
+      {informationNode && (
+        <SkillNodeContent
+          key={informationNode.id}
+          scope="web"
+          node={{
+            id: informationNode.id,
+            label: informationNode.name,
+            information: informationNode.information,
+            children: []
+          }}
+          editing={editingInformation}
+          onEdit={() => setEditingInformation(true)}
+          onSave={saveInformation}
+          onCancel={() => {
+            setEditingInformation(false)
+            if (!informationNode.information) setInformationId(null)
+          }}
+          onClose={() => setInformationId(null)}
+        />
       )}
       {selectedNode && (
         <>

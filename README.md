@@ -64,6 +64,12 @@ Existing tutorials and tree information are retained. The tree uses the applicat
 save flow in office mode and local storage in standalone mode. Existing filename references
 and `App-content/` references are supported; their files must be present in the selected library.
 
+On **The Web**, hover over a node and click its information icon to attach text, images,
+videos, links, and files using the Tree of Wisdom information dialog. Click the same icon
+to read, edit, or delete attached information. Web nodes have no tutorial format.
+Information saves with the web graph in office mode; standalone web edits remain in the
+current app session. Information edits preserve the camera and rendered canvas.
+
 ## Recommended IDE Setup
 
 - [VSCode](https://code.visualstudio.com/) + [ESLint](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint) + [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)

@@ -180,7 +180,14 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
         !Number.isFinite(node.importance) ||
         !vector(node.position) ||
         !vector(node.connectionDirection) ||
-        (node.color !== undefined && (!text(node.color) || !/^#[a-f0-9]{6}$/i.test(node.color)))
+        (node.color !== undefined && (!text(node.color) || !/^#[a-f0-9]{6}$/i.test(node.color))) ||
+        (node.information !== undefined &&
+          (!object(node.information) ||
+            node.information.format !== 'information' ||
+            !text(node.information.title) ||
+            !Array.isArray(node.information.blocks) ||
+            node.information.blocks.length === 0 ||
+            !validBlocks(node.information.blocks)))
       )
         return false
       ids.add(node.id)

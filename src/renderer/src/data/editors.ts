@@ -33,9 +33,11 @@ export function useDraft<T>(
       .filter((record: RecordData) =>
         key.startsWith('resource:')
           ? record.kind === 'software' || record.kind === 'tutorial'
-          : key.startsWith('information:')
-            ? record.id === 'node:' + key.slice('information:'.length, key.lastIndexOf(':'))
-            : record.kind === 'node' || record.kind === 'roots'
+          : key.startsWith('web-information:')
+            ? record.id === 'web:graph'
+            : key.startsWith('information:')
+              ? record.id === 'node:' + key.slice('information:'.length, key.lastIndexOf(':'))
+              : record.kind === 'node' || record.kind === 'roots'
       )
       .map((record: RecordData) => ({
         ...record,
