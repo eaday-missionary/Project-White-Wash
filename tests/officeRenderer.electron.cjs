@@ -16,6 +16,7 @@ if (!process.versions.electron) {
   })
 } else {
   const { app, BrowserWindow, ipcMain } = require('electron')
+  ipcMain.handle('updates:action', () => ({ current: 'test', phase: 'disabled' }))
   const temp = process.env.WHITE_WASH_OFFICE_TEST
   app.setPath('userData', temp)
   setTimeout(() => {

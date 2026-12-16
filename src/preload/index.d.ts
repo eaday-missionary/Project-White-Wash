@@ -6,6 +6,7 @@ declare global {
     electron: ElectronAPI
 
     api: {
+      updates: import('../shared/updates').UpdateApi
       workbook: {
         exportCsv: (csv: string) => Promise<boolean>
         importCsv: () => Promise<string | null>

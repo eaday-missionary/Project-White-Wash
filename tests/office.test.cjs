@@ -546,6 +546,20 @@ function clientHarness() {
     storage
   }
 }
+test('incompatible office protocol blocks writes until a supported snapshot arrives', async () => {
+  const h = clientHarness()
+  const client = new h.OfficeClient('protocol-test')
+  const snapshot = { officeId: 'office', cursor: 1, records: [] }
+  h.setRequest(async () => ({ status: 200, body: { ...snapshot, protocol: 2 } }))
+  await client.pull()
+  assert.match(client.status, /Incompatible/)
+  assert.equal(client.snapshot.cursor, 0)
+  await assert.rejects(client.save(), /Incompatible/)
+  h.setRequest(async () => ({ status: 200, body: snapshot }))
+  await client.pull()
+  assert.equal(client.snapshot.cursor, 1)
+  await client.save()
+})
 test('lost response survives restart and retry, edits during save remain pending', async () => {
   const db = await database(),
     h = clientHarness()

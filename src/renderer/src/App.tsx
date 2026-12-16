@@ -195,7 +195,11 @@ function App(): JSX.Element {
   return (
     <div className="desktop-app">
       <TitleBar />
-      <OfficeBar saveAll={saveAll} error={syncError} />
+      <OfficeBar
+        canRestart={currentPage === 'dashboard' && contentReady && !loadError}
+        saveAll={saveAll}
+        error={syncError}
+      />
 
       <div className="app-shell">
         <Sidebar currentPage={currentPage} onNavigate={setCurrentPage} />

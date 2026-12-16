@@ -95,6 +95,7 @@ export class OfficeClient {
   lastSaved = ''
   acknowledged: Record<string, number> = {}
   listeners = new Set<() => void>()
+  private incompatible = false
   private running?: Promise<void>
   private pulling?: Promise<void>
   private baseOverride?: RecordData[]
@@ -223,6 +224,14 @@ export class OfficeClient {
       try {
         const r = await window.api.office.request('/snapshot')
         if (r.status !== 200) throw Error(r.body.message)
+        // Servers through 1.0.2 sent the same snapshot without a protocol field.
+        this.incompatible =
+          (r.body?.protocol ?? 1) !== 1 ||
+          typeof r.body?.officeId !== 'string' ||
+          !Number.isSafeInteger(r.body.cursor) ||
+          !Array.isArray(r.body.records)
+        if (this.incompatible)
+          throw Error('Incompatible office server. Check the desktop and server versions.')
         if (this.snapshot.officeId && this.snapshot.officeId !== r.body.officeId)
           throw Error(
             'This is a different office database. Export pending work before changing offices.'
@@ -259,6 +268,8 @@ export class OfficeClient {
     return this.running
   }
   private async flush(initialize: boolean): Promise<void> {
+    if (this.incompatible)
+      throw Error('Incompatible office server. Check the desktop and server versions.')
     if (this.conflict) throw Error('Review the conflict before saving.')
     if (!this.pending.length && !this.inFlight) return
     // Resources are independent transactions; tree changes are one graph transaction.
