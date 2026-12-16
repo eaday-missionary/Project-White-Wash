@@ -108,6 +108,9 @@ export default function OfficeBar({
       >
         Save all
       </button>{' '}
+      <button disabled={!client || refreshing} onClick={() => void refreshOffice()}>
+        {refreshing ? 'Refreshing…' : 'Refresh'}
+      </button>{' '}
       <button onClick={() => setOpen(!open)}>Office settings</button>
       {(error || message) && <p role="alert">{error || message}</p>}
       {client?.conflict && (
@@ -222,9 +225,6 @@ export default function OfficeBar({
             }
           >
             Test saved connection
-          </button>{' '}
-          <button disabled={!client || refreshing} onClick={() => void refreshOffice()}>
-            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>{' '}
           <button onClick={() => void migrate()}>
             Initialize empty office with this computer’s tree, software, workbook, schedules and
