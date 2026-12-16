@@ -13,6 +13,7 @@ export default function OfficeBar({
   const [open, setOpen] = useState(false)
   const [settings, setSettings] = useState<OfficeSettings>()
   const [message, setMessage] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
   useEffect(() => {
     void window.api.office.settings().then(setSettings)
   }, [])
@@ -23,6 +24,23 @@ export default function OfficeBar({
     return () => draftEvents.removeEventListener('change', refresh)
   }, [])
   const client = officeClient
+  async function refreshOffice(): Promise<void> {
+    if (!client || refreshing) return
+    setRefreshing(true)
+    setMessage('')
+    try {
+      await client.pull()
+      setMessage(
+        client.status.startsWith('Server unavailable')
+          ? `Refresh failed. ${client.status}. Your local edits are preserved.`
+          : `Refreshed from server. Office revision ${client.snapshot.cursor}. Your local edits are preserved; use Save all to send them.`
+      )
+    } catch (e) {
+      setMessage(`Refresh failed: ${(e as Error).message}. Your local edits are preserved.`)
+    } finally {
+      setRefreshing(false)
+    }
+  }
   function standalonePlanner(): RecordData[] {
     const saved: RecordData[] = JSON.parse(localStorage.getItem('transfer-planner:v1') ?? '[]')
     return saved.filter(
@@ -204,6 +222,9 @@ export default function OfficeBar({
             }
           >
             Test saved connection
+          </button>{' '}
+          <button disabled={!client || refreshing} onClick={() => void refreshOffice()}>
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>{' '}
           <button onClick={() => void migrate()}>
             Initialize empty office with this computer’s tree, software, workbook, schedules and
