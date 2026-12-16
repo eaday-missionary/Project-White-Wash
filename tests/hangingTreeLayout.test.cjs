@@ -16,7 +16,7 @@ test('starting nodes share the canopy with room for hover, shrinking only when f
     let previous
     for (let i = 0; i < 100; i++) {
       ids.push('root-' + i)
-      const next = hangingTreeLayout(ids, undefined, width, height, i)
+      const next = hangingTreeLayout(ids, undefined, width, height)
       const { tree, positions, scale } = next
       assert.equal(positions.size, ids.length)
       assert.ok(scale > 0 && scale <= 1)
@@ -58,48 +58,47 @@ test('legacy timeline content is projected in order without mutating the origina
   assert.deepEqual(steps, before)
 })
 
-test('every child stays below its parent while swaying and across wrapped rows', () => {
+test('branches form a stationary, evenly spaced circle around their parent', () => {
   for (const [width, height] of [
     [1000, 600],
     [400, 600],
     [1200, 300]
   ]) {
-    for (const count of [0, 1, 2, 5, 20]) {
+    for (const count of [0, 1, 2, 5, 15]) {
       const ids = ['parent', ...Array.from({ length: count }, (_, i) => `child-${i}`)]
-      for (const time of [0, 1, 5, 100]) {
-        const { positions, scale } = hangingTreeLayout(ids, 'parent', width, height, time)
-        assert.equal(positions.size, count + 1)
-        assert.equal(scale, 1)
-        const parent = positions.get('parent')
-        for (const id of ids.slice(1)) {
-          const child = positions.get(id)
-          assert.ok(Number.isFinite(child.x) && Number.isFinite(child.y))
-          assert.ok(child.y > parent.y + 100)
-        }
-      }
+      const initial = hangingTreeLayout(ids, 'parent', width, height)
+      assert.deepEqual(initial.positions.get('parent'), { x: 0, y: 0 })
+      assert.equal(initial.positions.size, count + 1)
+      assert.equal(initial.scale, 1)
+      const children = ids.slice(1).map((id) => initial.positions.get(id))
+      const radius = children.length ? Math.hypot(children[0].x, children[0].y) : 0
+      children.forEach((child, index) => {
+        assert.ok(Number.isFinite(child.x) && Number.isFinite(child.y))
+        assert.ok(Math.abs(Math.hypot(child.x, child.y) - radius) < 1e-8)
+        const angle = -Math.PI / 2 + (index * Math.PI * 2) / count
+        assert.ok(Math.abs(child.x - Math.cos(angle) * radius) < 1e-8)
+        assert.ok(Math.abs(child.y - Math.sin(angle) * radius) < 1e-8)
+      })
+      assert.deepEqual(hangingTreeLayout(ids, 'parent', width, height), initial)
     }
   }
 })
 
-test('branches fill each row of five before starting the next', () => {
-  for (const width of [400, 1000, 2400]) {
-    for (const count of [5, 6, 10, 11, 15]) {
-      const ids = Array.from({ length: count }, (_, i) => String(i))
-      const { positions } = hangingTreeLayout(['parent', ...ids], 'parent', width, 600)
-      const rows = []
-      let start = -Infinity
-      for (const id of ids) {
-        const { y } = positions.get(id)
-        if (y > start + 50) {
-          rows.push(0)
-          start = y
-        }
-        rows[rows.length - 1]++
-      }
-      assert.deepEqual(
-        rows,
-        [5, Math.min(count - 5, 5), count - 10].filter((n) => n > 0)
-      )
+test('circular branches leave room for long labels and hover at maximum capacity', () => {
+  const ids = ['parent', ...Array.from({ length: 15 }, (_, i) => `child-${i}`)]
+  const width = 240
+  const height = 110
+  const { positions } = hangingTreeLayout(
+    ids,
+    'parent',
+    400,
+    600,
+    ids.map(() => ({ width, height }))
+  )
+  const points = [...positions.values()]
+  for (const [i, p] of points.entries()) {
+    for (const q of points.slice(i + 1)) {
+      assert.ok(Math.abs(p.x - q.x) > width * 1.08 || Math.abs(p.y - q.y) > height * 1.08)
     }
   }
 })
