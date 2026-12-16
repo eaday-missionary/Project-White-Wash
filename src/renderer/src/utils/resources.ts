@@ -36,7 +36,7 @@ export function hasRequiredTutorialFields(tutorial: Tutorial): boolean {
     !!tutorial.title.trim() &&
     !!tutorial.category.trim() &&
     Number.isFinite(tutorial.estimatedMinutes) &&
-    tutorial.estimatedMinutes >= 1 &&
+    tutorial.estimatedMinutes >= 0 &&
     tutorial.steps.length > 0 &&
     tutorial.steps.every((step) => step.title.trim() && step.body.trim())
   )
@@ -49,4 +49,17 @@ export function withStepTitles(tutorial: Tutorial): Tutorial {
       step.title.trim() ? step : { ...step, title: `Step ${index + 1}` }
     )
   }
+}
+
+// Legacy arrays stay intact until the user edits the ordered containers.
+export function stepBlocks(
+  step: import('../types/resources').TutorialStep
+): import('../../../shared/office').ContentBlock[] {
+  if (step.blocks) return step.blocks
+  return [
+    ...(step.files ?? []).map((value) => ({ kind: 'file' as const, value })),
+    ...(step.links ?? []).map((value) => ({ kind: 'link' as const, value })),
+    ...(step.videoFiles ?? []).map((value) => ({ kind: 'video' as const, value })),
+    ...(step.imageFiles ?? []).map((value) => ({ kind: 'image' as const, value }))
+  ]
 }

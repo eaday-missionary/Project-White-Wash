@@ -1,5 +1,7 @@
+import MediaViewer from './MediaViewer'
 import {
   useEffect,
+  useRef,
   useState,
   type ImgHTMLAttributes,
   type VideoHTMLAttributes,
@@ -8,11 +10,17 @@ import {
 
 type Props = {
   kind: 'video' | 'image'
+  expandable?: boolean
   attributes: ImgHTMLAttributes<HTMLImageElement> | VideoHTMLAttributes<HTMLVideoElement>
 }
-function SharedMedia({ kind, attributes }: Props): JSX.Element {
+function SharedMedia({ kind, attributes, expandable }: Props): JSX.Element {
   const [state, setState] = useState('checking')
   const [retry, setRetry] = useState(0)
+  const [viewer, setViewer] = useState<{ time: number } | null>(null)
+  const previewVideo = useRef<HTMLVideoElement | null>(null)
+  const label =
+    kind === 'image' ? (attributes as ImgHTMLAttributes<HTMLImageElement>).alt || 'Image' : 'Video'
+
   const src = typeof attributes.src === 'string' ? attributes.src : ''
   useEffect(() => {
     let active = true
@@ -67,20 +75,83 @@ function SharedMedia({ kind, attributes }: Props): JSX.Element {
         (kind === 'image' ? (
           <img
             {...(attributes as ImgHTMLAttributes<HTMLImageElement>)}
+            className={`${attributes.className ?? ''} ${expandable ? 'media-expandable' : ''}`}
+            role={expandable ? 'button' : attributes.role}
+            tabIndex={expandable ? 0 : attributes.tabIndex}
+            aria-label={expandable ? `Open ${label} full screen` : attributes['aria-label']}
+            onClick={
+              expandable
+                ? () => setViewer({ time: 0 })
+                : (attributes as ImgHTMLAttributes<HTMLImageElement>).onClick
+            }
+            onKeyDown={
+              expandable
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      setViewer({ time: 0 })
+                    }
+                  }
+                : (attributes as ImgHTMLAttributes<HTMLImageElement>).onKeyDown
+            }
             onError={() => setState('pending')}
           />
         ) : (
           <video
             {...(attributes as VideoHTMLAttributes<HTMLVideoElement>)}
+            className={`${attributes.className ?? ''} ${expandable ? 'media-expandable' : ''}`}
+            onClick={
+              expandable
+                ? (event) => {
+                    const preview = event.currentTarget
+                    preview.pause()
+                    previewVideo.current = preview
+                    setViewer({ time: preview.currentTime })
+                  }
+                : (attributes as VideoHTMLAttributes<HTMLVideoElement>).onClick
+            }
             onError={() => setState('pending')}
           />
         ))}
+      {expandable && kind === 'video' && (state === 'ready' || state === 'pending') && (
+        <button
+          type="button"
+          className="media-expand-button"
+          onClick={(event) => {
+            const preview = event.currentTarget.parentElement?.querySelector('video')
+            preview?.pause()
+            previewVideo.current = preview ?? null
+            setViewer({ time: preview?.currentTime ?? 0 })
+          }}
+        >
+          Open video full screen
+        </button>
+      )}
+      {viewer && (
+        <MediaViewer
+          kind={kind}
+          src={src}
+          label={label}
+          startTime={viewer.time}
+          onClose={(time) => {
+            if (previewVideo.current && time !== undefined) previewVideo.current.currentTime = time
+            previewVideo.current = null
+            setViewer(null)
+          }}
+        />
+      )}
     </div>
   )
 }
-export function SharedImage(props: ImgHTMLAttributes<HTMLImageElement>): JSX.Element {
-  return <SharedMedia kind="image" attributes={props} />
+export function SharedImage(
+  props: ImgHTMLAttributes<HTMLImageElement> & { expandable?: boolean }
+): JSX.Element {
+  const { expandable, ...attributes } = props
+  return <SharedMedia kind="image" attributes={attributes} expandable={expandable} />
 }
-export function SharedVideo(props: VideoHTMLAttributes<HTMLVideoElement>): JSX.Element {
-  return <SharedMedia kind="video" attributes={props} />
+export function SharedVideo(
+  props: VideoHTMLAttributes<HTMLVideoElement> & { expandable?: boolean }
+): JSX.Element {
+  const { expandable, ...attributes } = props
+  return <SharedMedia kind="video" attributes={attributes} expandable={expandable} />
 }

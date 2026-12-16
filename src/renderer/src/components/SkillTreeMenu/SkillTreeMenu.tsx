@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type JSX } fro
 import { defaultTheme as expertreeTheme, type ThemeInput } from '@expertrees/core'
 import { NODE_RADIUS } from './nodeCutouts'
 import Button from '../ui/Button'
+import Modal from '../ui/Modal'
 import SkillNodeContent from './SkillNodeContent'
 import TreeSearchField from './TreeSearchField'
 import SkillTreeNodeForm, { type NodeFields, type TreeDraft } from './SkillTreeNodeForm'
@@ -63,7 +64,11 @@ export default function SkillTreeMenu({
   const [editingContent, setEditingContent] = useState(false)
   const [editingNode, setEditingNode] = useState<SkillTreeNode>()
   const [search, setSearch] = useState('')
+  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const nodesById = useMemo(() => indexSkillNodes(definition.roots), [definition.roots])
+  const deleteNode = deleteId ? nodesById.get(deleteId) : undefined
   const query = search.trim().toLowerCase()
   const match = query
     ? ([...nodesById.entries()].find(([, node]) => node.label.toLowerCase() === query) ??
@@ -118,7 +123,9 @@ export default function SkillTreeMenu({
   )
   const canAddInformation = !!(onChange && hoveredItem && !hoveredItem.information)
   const hoverTarget =
-    !draft && !editingContent && (canAddBranch || canAddInformation) ? hoveredNode : null
+    !draft && !editingContent && (canAddBranch || canAddInformation || (onChange && hoverId))
+      ? hoveredNode
+      : null
   const ancestors: SkillTreeNode[] = []
   let ancestorId = matchId
   while (ancestorId) {
@@ -290,6 +297,30 @@ export default function SkillTreeMenu({
                     <InformationIcon edit />
                   </Button>
                 )}
+                {onChange && hoverId && (
+                  <Button
+                    variant="danger"
+                    data-tooltip="delete node"
+                    aria-label={`Delete ${hoverTarget.label}`}
+                    onClick={() => {
+                      setDeleteError('')
+                      setDeleteId(hoverId)
+                    }}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    >
+                      <path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7" />
+                    </svg>
+                  </Button>
+                )}
               </div>
             )}
             {availableNodes.map(({ id, label }) =>
@@ -310,7 +341,18 @@ export default function SkillTreeMenu({
             )}
           </div>
           {draft ? (
-            <SkillTreeNodeForm draft={draft} onSave={saveDraft} onDiscard={() => setDraft(null)} />
+            <Modal
+              open
+              title={draft.kind === 'add' ? 'New node' : 'Edit nodes'}
+              initialFocus="input"
+              onClose={() => setDraft(null)}
+            >
+              <SkillTreeNodeForm
+                draft={draft}
+                onSave={saveDraft}
+                onDiscard={() => setDraft(null)}
+              />
+            </Modal>
           ) : (
             <div className="skill-tree-menu__footer">
               <details className="skill-tree-menu__current-nodes">
@@ -367,6 +409,49 @@ export default function SkillTreeMenu({
             </div>
           )}
         </div>
+        {deleteNode && (
+          <Modal
+            open
+            title={`Delete ${deleteNode.label}?`}
+            onClose={() => {
+              if (!deleting) setDeleteId(null)
+            }}
+          >
+            <p>This deletes this node, its information and all its branches.</p>
+            {deleteError && <p role="alert">{deleteError}</p>}
+            <div className="ui-inline-actions">
+              <Button
+                variant="danger"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!onChange || !deleteId) return
+                  setDeleting(true)
+                  try {
+                    const parentId =
+                      graph.nodes.find((node) => node.id === deleteId)?.parentId ?? null
+                    const roots = updateSkillLevel(definition.roots, parentId, (nodes) =>
+                      nodes.filter((node) => skillNodeId(node.id) !== deleteId)
+                    )
+                    await onChange(roots)
+                    restoreContext(parentId)
+                    if (informationId && !indexSkillNodes(roots).has(informationId))
+                      setInformationId(null)
+                    setDeleteId(null)
+                  } catch (error) {
+                    setDeleteError((error as Error).message)
+                  } finally {
+                    setDeleting(false)
+                  }
+                }}
+              >
+                {deleting ? 'Deleting…' : 'Delete node'}
+              </Button>
+              <Button variant="secondary" disabled={deleting} onClick={() => setDeleteId(null)}>
+                Cancel
+              </Button>
+            </div>
+          </Modal>
+        )}
         {informationNode && (
           <SkillNodeContent
             key={informationId}

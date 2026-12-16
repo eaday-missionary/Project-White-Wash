@@ -643,3 +643,8 @@
 .tree-items__modal {
   display: contents;
 }
+
+.information-block-body {
+  display: grid;
+  gap: 12px;
+}

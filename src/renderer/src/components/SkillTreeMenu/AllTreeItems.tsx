@@ -1,3 +1,4 @@
+import Modal from '../ui/Modal'
 import { useLayoutEffect, useRef, useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import SelectField from '../ui/SelectField'
@@ -374,20 +375,27 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
         {selected || draft ? (
           <div className={draft ? 'tree-items__detail' : 'tree-items__modal'}>
             {draft ? (
-              <SkillTreeNodeForm
-                key={`${draft.node?.id ?? 'new'}-${draft.parentId}`}
-                draft={
-                  draft.node
-                    ? {
-                        kind: 'edit',
-                        parentId: draft.parentId,
-                        nodes: [{ id: skillNodeId(draft.node.id), label: draft.node.label }]
-                      }
-                    : { kind: 'add', parentId: draft.parentId, parentLabel: draft.parentLabel }
-                }
-                onSave={saveDraft}
-                onDiscard={() => setDraft(null)}
-              />
+              <Modal
+                open
+                title={draft.node ? 'Edit node' : 'New node'}
+                initialFocus="input"
+                onClose={() => setDraft(null)}
+              >
+                <SkillTreeNodeForm
+                  key={`${draft.node?.id ?? 'new'}-${draft.parentId}`}
+                  draft={
+                    draft.node
+                      ? {
+                          kind: 'edit',
+                          parentId: draft.parentId,
+                          nodes: [{ id: skillNodeId(draft.node.id), label: draft.node.label }]
+                        }
+                      : { kind: 'add', parentId: draft.parentId, parentLabel: draft.parentLabel }
+                  }
+                  onSave={saveDraft}
+                  onDiscard={() => setDraft(null)}
+                />
+              </Modal>
             ) : selected ? (
               <SkillNodeContent
                 key={selected.node.id}

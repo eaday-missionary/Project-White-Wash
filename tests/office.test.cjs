@@ -77,6 +77,46 @@ test('node information and tutorial files sync safely alongside legacy data', as
   assert.equal(check(info), false)
 })
 
+test('ordered tutorial blocks and optional titles validate with legacy fields and zero minutes', async () => {
+  const { tutorial, validBlocks } = await import('../out-server/shared/office.js')
+  const blocks = [
+    { kind: 'text', title: 'Reminder', value: 'Check the cable' },
+    { kind: 'image', title: '', value: 'image.png' },
+    { kind: 'link', title: 'Guide', value: 'https://example.com' },
+    { kind: 'video', value: 'App-content/video.webm' },
+    {
+      kind: 'file',
+      title: 'Spreadsheet',
+      value: { name: 'data.csv', stored: randomUUID() + '.csv' }
+    }
+  ]
+  const saved = {
+    id: 'x',
+    title: 'Guide',
+    category: 'Test',
+    summary: '',
+    estimatedMinutes: 0,
+    steps: [{ title: 'Step 1', body: 'Instructions', links: ['https://example.com/old'], blocks }]
+  }
+  assert.equal(tutorial(saved), true)
+  assert.equal(tutorial({ ...saved, estimatedMinutes: -1 }), false)
+  assert.equal(validBlocks([{ kind: 'text', value: 'Note', title: 42 }]), false)
+  assert.equal(validBlocks([{ kind: 'link', value: 'file:///private' }]), false)
+  assert.equal(validBlocks([{ kind: 'image', value: '../private.png' }]), false)
+  assert.equal(
+    tutorial({
+      ...saved,
+      steps: [
+        {
+          ...saved.steps[0],
+          blocks: [{ kind: 'file', value: { name: 'file.csv', stored: '../private' } }]
+        }
+      ]
+    }),
+    false
+  )
+})
+
 test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
   const db = await database()
   const row = {

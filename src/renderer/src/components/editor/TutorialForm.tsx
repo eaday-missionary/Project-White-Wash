@@ -3,7 +3,8 @@ import { useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import TextField from '../ui/TextField'
 import MediaFields from './MediaFields'
-import LinkFields from './LinkFields'
+import InformationList from '../SkillTreeMenu/InformationList'
+import { stepBlocks } from '../../utils/resources'
 import type { Tutorial, TutorialStep } from '../../types/resources'
 
 type TutorialFormProps = {
@@ -24,6 +25,7 @@ export default function TutorialForm({
   onBusyChange
 }: TutorialFormProps): JSX.Element {
   const [importing, setImporting] = useState(false)
+  const [estimatedMinutes, setEstimatedMinutes] = useState(String(tutorialDraft.estimatedMinutes))
   function updateImporting(busy: boolean): void {
     setImporting(busy)
     onBusyChange?.(busy)
@@ -84,14 +86,15 @@ export default function TutorialForm({
         <TextField
           label="Estimated minutes"
           type="number"
-          min={1}
-          value={tutorialDraft.estimatedMinutes}
-          onChange={(event) =>
+          min={0}
+          value={estimatedMinutes}
+          onChange={(event) => {
+            setEstimatedMinutes(event.target.value)
             setTutorialDraft({
               ...tutorialDraft,
               estimatedMinutes: Number(event.target.value)
             })
-          }
+          }}
         />
 
         <MediaFields
@@ -136,31 +139,14 @@ export default function TutorialForm({
               />
             </label>
 
-            <FileFields
-              files={step.files}
+            <InformationList
+              information={{ format: 'information', title: '', blocks: stepBlocks(step) }}
+              hideTitle
+              allowEmpty
+              textLabel="note"
               onBusyChange={updateImporting}
-              onChange={(files) => updateStep(index, { files })}
+              onChange={({ blocks }) => updateStep(index, { blocks })}
             />
-            <LinkFields
-              links={step.links ?? []}
-              onChange={(links) => updateStep(index, { links })}
-            />
-            <MediaFields
-              kind="video"
-              onBusyChange={updateImporting}
-              max={10}
-              files={step.videoFiles ?? []}
-              onChange={(videoFiles) => updateStep(index, { videoFiles })}
-            />
-            {allowImages && (
-              <MediaFields
-                kind="image"
-                onBusyChange={updateImporting}
-                max={10}
-                files={step.imageFiles ?? []}
-                onChange={(imageFiles) => updateStep(index, { imageFiles })}
-              />
-            )}
 
             <Button
               variant="danger"

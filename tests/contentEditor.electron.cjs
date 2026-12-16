@@ -196,6 +196,12 @@ if (!process.versions.electron) {
         )
         await field('Title', 'Test tutorial')
         await field('Category', 'Test category')
+        await field('Estimated minutes', '')
+        assert.equal(await evaluate(`document.querySelector('input[type=number]').value`), '')
+        await field('Estimated minutes', '12')
+        assert.equal(await evaluate(`document.querySelector('input[type=number]').value`), '12')
+        await field('Estimated minutes', '')
+
         assert.equal(await evaluate(`document.querySelector('.editor-step input').value`), 'Step 1')
         await field('Step title', 'Test step')
         await field('Instructions', 'Do the thing.')
@@ -209,15 +215,27 @@ if (!process.versions.electron) {
         await waitFor(
           `document.querySelector('.editor-form').textContent.includes('Download notes.csv')`
         )
-        await click('Attach file', '.editor-step')
+        await click('Add file', '.editor-step')
         await waitFor(
           `document.querySelector('.editor-step').textContent.includes('Download notes.csv')`
         )
         selectedFile = source
         await click('New video', '.editor-form > fieldset > fieldset')
         await waitFor(`document.querySelector('.editor-form video')?.readyState >= 1`)
-        await click('New video', '.editor-step')
+        await click('Add video', '.editor-step')
         await waitFor(`document.querySelector('.editor-step video')?.readyState >= 1`)
+        const imageFile = path.join(temp, 'preview.png')
+        await fs.writeFile(
+          imageFile,
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aM1kAAAAASUVORK5CYII=',
+            'base64'
+          )
+        )
+        selectedFile = imageFile
+        await click('Add image', '.editor-step')
+        await waitFor(`document.querySelector('.editor-step img')?.complete`)
+        selectedFile = source
         // Check range responses and playback after seeking, not just metadata availability.
         const response = await net.fetch('app-video://local/App-content%2Ftest-video.webm', {
           headers: { Range: 'bytes=100-199' }
@@ -246,14 +264,43 @@ if (!process.versions.electron) {
           `document.querySelector('.editor-step video').currentTime > 1.2 && !document.querySelector('.editor-step video').error`
         )
         await click('Add link', '.editor-step')
-        await field('Website URL 1', 'https://example.com/step')
+        await field('URL', 'https://example.com/step')
         await click('Save Tutorial')
         await waitFor(`!document.querySelector('.editor-form')`)
+        await waitFor(`!!document.querySelector('.tutorial-step img')`)
+        await evaluate(`document.querySelector('.tutorial-step img').click()`)
+        await waitFor(`document.querySelector('.media-viewer:modal img')?.naturalWidth > 0`)
+        assert.equal(
+          await evaluate(`(() => {
+          const box=document.querySelector('.media-viewer').getBoundingClientRect()
+          const close=document.querySelector('.media-viewer-close').getBoundingClientRect()
+          return Math.abs(box.width-innerWidth)<1 && Math.abs(box.height-innerHeight)<1 && close.right>innerWidth-30 && close.top<30
+        })()`),
+          true
+        )
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+        await waitFor(
+          `!document.querySelector('.media-viewer') && !!document.querySelector('.tree-items__modal .skill-tree-menu__content:modal')`
+        )
+        await evaluate(
+          `document.querySelector('.tutorial-step video').currentTime = 0.5; document.querySelector('.tutorial-step video').click()`
+        )
+        await waitFor(`document.querySelector('.media-viewer:modal video')?.readyState >= 2`)
+        assert.equal(await evaluate(`document.querySelector('.media-viewer video').controls`), true)
+        await waitFor(`document.querySelector('.media-viewer video').currentTime >= .5`)
+        await click('× Close', '.media-viewer')
+        await waitFor(`!document.querySelector('.media-viewer')`)
+        assert.equal(await evaluate(`document.querySelector('.tutorial-step video').paused`), true)
         let tree = await evaluate(`JSON.parse(localStorage.getItem('tree-of-wisdom:nodes'))`)
         let tutorial = tree.find((n) => n.label === 'Test category').children[0].information
           .tutorial
         let saved = { tutorials: [tutorial], software: [] }
-        assert.notEqual(tutorial.files[0].stored, tutorial.steps[0].files[0].stored)
+        assert.equal(tutorial.estimatedMinutes, 0)
+        assert.notEqual(
+          tutorial.files[0].stored,
+          tutorial.steps[0].blocks.find((b) => b.kind === 'file').value.stored
+        )
         assert.equal(
           await fs.readFile(path.join(temp, 'media', 'Files', tutorial.files[0].stored), 'utf8'),
           'column,value'
@@ -261,13 +308,16 @@ if (!process.versions.electron) {
         const output = path.join(temp, 'download.csv')
         dialog.showSaveDialog = async () => ({ canceled: false, filePath: output })
         await evaluate(
-          `window.api.content.downloadFile(${JSON.stringify(tutorial.steps[0].files[0])})`
+          `window.api.content.downloadFile(${JSON.stringify(tutorial.steps[0].blocks.find((b) => b.kind === 'file').value)})`
         )
         assert.equal(await fs.readFile(output, 'utf8'), 'column,value')
-        assert.equal(tutorial.steps[0].links.length, 1)
-        assert.equal(tutorial.steps[0].videoFiles.length, 1)
+        assert.equal(tutorial.steps[0].blocks.filter((b) => b.kind === 'link').length, 1)
+        assert.equal(tutorial.steps[0].blocks.filter((b) => b.kind === 'video').length, 1)
         assert.equal(tutorial.videoFile, 'App-content/test-video.webm')
-        assert.equal(tutorial.steps[0].videoFiles[0], 'App-content/test-video.webm')
+        assert.equal(
+          tutorial.steps[0].blocks.find((b) => b.kind === 'video').value,
+          'App-content/test-video.webm'
+        )
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         // Importing a file already in the destination directory is safe.
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [destination] })
@@ -275,8 +325,9 @@ if (!process.versions.electron) {
         // Simulate reopening an older tutorial with no attachment fields after an upgrade.
         delete tutorial.files
         delete tutorial.steps[0].files
+        delete tutorial.steps[0].blocks
         tutorial.steps[0].links = Array(10).fill('https://example.com/step')
-        tutorial.steps[0].videoFiles = Array(10).fill(tutorial.steps[0].videoFiles[0])
+        tutorial.steps[0].videoFiles = Array(10).fill(tutorial.videoFile)
         await evaluate(
           `localStorage.setItem('tree-of-wisdom:nodes', ${JSON.stringify(JSON.stringify(tree))})`
         )
@@ -309,29 +360,36 @@ if (!process.versions.electron) {
         )
         await waitFor(`document.querySelectorAll('.editor-step video').length === 10`)
         assert.equal(
-          await evaluate(
-            `[...document.querySelectorAll('.editor-step button')].find(b => b.textContent === 'Add link').disabled`
-          ),
-          true
+          await evaluate(`document.querySelectorAll('.editor-step .information-list > li').length`),
+          20
         )
-        assert.equal(
-          await evaluate(
-            `[...document.querySelectorAll('.editor-step button')].some(b => b.textContent === 'New video')`
-          ),
-          false
-        )
-        await click('Swap video', '.editor-step')
-        await waitFor(`!document.querySelector('.editor-form > fieldset').disabled`)
-        await click('Delete video', '.editor-step')
-        await waitFor(`document.querySelectorAll('.editor-step video').length === 9`)
-        await click('New video', '.editor-step')
-        await waitFor(`document.querySelectorAll('.editor-step video').length === 10`)
+        // Save without editing any container. Legacy data must survive byte-for-byte.
         await click('Save Tutorial')
         await waitFor(`!document.querySelector('.editor-form')`)
         const reopened = await evaluate(
           `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).find(n=>n.label==='Test category').children[0].information.tutorial`
         )
         assert.deepEqual(reopened, tutorial)
+        await click('Edit content')
+        await click('Add note', '.editor-step')
+        await field('Container title (optional)', 'Legacy link')
+        await evaluate(`(() => {
+          const box = document.querySelector('.editor-step .information-list > li:last-child textarea')
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'A useful note')
+          box.dispatchEvent(new Event('input', {bubbles:true}))
+          document.querySelector('.editor-step .information-list > li:last-child .information-handle').focus()
+        })()`)
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Up' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Up' })
+        await click('Save Tutorial')
+        await waitFor(`!document.querySelector('.editor-form')`)
+        const updated = await evaluate(
+          `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).find(n=>n.label==='Test category').children[0].information.tutorial`
+        )
+        assert.equal(updated.steps[0].blocks[0].title, 'Legacy link')
+        assert.equal(updated.steps[0].blocks[19].value, 'A useful note')
+        assert.deepEqual(updated.steps[0].links, tutorial.steps[0].links)
+        assert.deepEqual(updated.steps[0].videoFiles, tutorial.steps[0].videoFiles)
         await click('Close', '.tree-items__modal')
         await evaluate(`document.querySelector('.sidebar-toggle').click()`)
         await click('Software', '.nav-list')
