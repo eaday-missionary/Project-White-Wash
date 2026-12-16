@@ -18,6 +18,7 @@ import {
 } from './skillTreeGraph'
 
 interface SkillNodeContentProps {
+  scope?: 'tree' | 'web'
   node: SkillTreeNode
   editing: boolean
   onEdit?: () => void
@@ -28,15 +29,18 @@ interface SkillNodeContentProps {
 
 function ContentEditor({
   node,
+  scope = 'tree',
   onSave,
   onCancel
-}: Pick<SkillNodeContentProps, 'node' | 'onSave' | 'onCancel'>): JSX.Element {
+}: Pick<SkillNodeContentProps, 'node' | 'scope' | 'onSave' | 'onCancel'>): JSX.Element {
   const content = node.information
-  const key = `information:${node.id}`
-  const [format, setFormat, base] = useDraft<SkillNodeInformation['format']>(
+  const key = `${scope === 'web' ? 'web-information' : 'information'}:${node.id}`
+  const recordId = scope === 'web' ? 'web:graph' : `node:${node.id}`
+  const [savedFormat, setFormat, base] = useDraft<SkillNodeInformation['format']>(
     key + ':format',
-    () => content?.format ?? 'tutorial'
+    () => (scope === 'web' ? 'information' : (content?.format ?? 'tutorial'))
   )
+  const format = scope === 'web' ? 'information' : savedFormat
   const [tutorial, setTutorial] = useDraft<Tutorial>(key + ':tutorial', () =>
     content?.format === 'tutorial'
       ? content.tutorial
@@ -62,7 +66,8 @@ function ContentEditor({
 
   function cancel(): void {
     try {
-      officeClient?.discard([`node:${node.id}`])
+      // Web topology shares a record: canceling content must not discard node edits.
+      if (scope === 'tree') officeClient?.discard([recordId])
     } catch (e) {
       setNotice((e as Error).message)
       return
@@ -91,6 +96,7 @@ function ContentEditor({
         // making its unchanged parent projection silently drop the edit.
         const original = base.find((r) => r.id === `node:${node.id}`)
         if (
+          scope === 'tree' &&
           officeClient &&
           original &&
           !officeClient.snapshot.records.find((r) => r.id === original.id)?.value
@@ -124,7 +130,7 @@ function ContentEditor({
       await submit(true)
     },
     (ids) => {
-      if (ids.includes('node:' + node.id)) cancel()
+      if (ids.includes(recordId)) cancel()
     }
   )
   function saveTutorial(): Promise<void> {
@@ -133,20 +139,22 @@ function ContentEditor({
 
   return (
     <div className="editor-form">
-      <SelectField
-        label="Content format"
-        autoFocus
-        value={format === 'timeline' ? 'information' : format}
-        disabled={importing}
-        options={[
-          { value: 'tutorial', label: 'Tutorial' },
-          { value: 'information', label: 'Information' }
-        ]}
-        onChange={(event) => {
-          setNotice('')
-          setFormat(event.target.value === 'information' ? 'information' : 'tutorial')
-        }}
-      />
+      {scope === 'tree' && (
+        <SelectField
+          label="Content format"
+          autoFocus
+          value={format === 'timeline' ? 'information' : format}
+          disabled={importing}
+          options={[
+            { value: 'tutorial', label: 'Tutorial' },
+            { value: 'information', label: 'Information' }
+          ]}
+          onChange={(event) => {
+            setNotice('')
+            setFormat(event.target.value === 'information' ? 'information' : 'tutorial')
+          }}
+        />
+      )}
       {replacing && (
         <p role="status">
           Saving this format will replace the existing content. Switch back to keep editing the
@@ -192,6 +200,7 @@ function ContentEditor({
 
 export default function SkillNodeContent({
   node,
+  scope = 'tree',
   editing,
   onEdit,
   onSave,
@@ -210,7 +219,7 @@ export default function SkillNodeContent({
     try {
       await onSave(undefined)
       for (const part of ['format', 'tutorial', 'steps'])
-        clearDraft(`information:${node.id}:${part}`)
+        clearDraft(`${scope === 'web' ? 'web-information' : 'information'}:${node.id}:${part}`)
       setConfirmDelete(false)
     } catch (error) {
       setDeleteError((error as Error).message)
@@ -262,7 +271,8 @@ export default function SkillNodeContent({
       {confirmDelete && (
         <section aria-label="Confirm information deletion">
           <p>
-            Delete the information attached to {node.label}? The node and its branches will remain.
+            Delete the information attached to {node.label}? The node and its{' '}
+            {scope === 'web' ? 'connections' : 'branches'} will remain.
           </p>
           {deleteError && <p role="alert">{deleteError}</p>}
           <div className="ui-inline-actions">
@@ -276,7 +286,7 @@ export default function SkillNodeContent({
         </section>
       )}
       {editing ? (
-        <ContentEditor node={node} onSave={onSave} onCancel={onCancel} />
+        <ContentEditor node={node} scope={scope} onSave={onSave} onCancel={onCancel} />
       ) : content?.format === 'tutorial' ? (
         <TutorialDetails tutorial={content.tutorial} />
       ) : content ? (

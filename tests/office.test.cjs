@@ -878,7 +878,30 @@ test('two office clients share the web, nested tree items and software without s
       value: {
         id: 'graph',
         nodes: [
-          { id: 'a', name: 'A', importance: 2, position: [1, 2, 3], color: '#abcdef' },
+          {
+            id: 'a',
+            name: 'A',
+            importance: 2,
+            position: [1, 2, 3],
+            color: '#abcdef',
+            information: {
+              format: 'information',
+              title: 'Web attachments',
+              blocks: [
+                { kind: 'text', value: 'Notes attached to this node.' },
+                { kind: 'link', value: 'https://example.com' },
+                { kind: 'image', value: 'App-content/image.png' },
+                { kind: 'video', value: 'App-content/video.webm' },
+                {
+                  kind: 'file',
+                  value: {
+                    name: 'Reference.pdf',
+                    stored: '12345678-1234-1234-1234-123456789012.pdf'
+                  }
+                }
+              ]
+            }
+          },
           { id: 'b', name: 'B', importance: 2, position: [3, 2, 1] }
         ],
         links: [{ source: 'a', target: 'b' }]
@@ -906,6 +929,25 @@ test('two office clients share the web, nested tree items and software without s
     await b.save()
     await a.pull()
     assert.deepEqual(a.records.find((r) => r.kind === 'web').value, moved.value)
+    for (const information of [
+      { format: 'tutorial', tutorial: tree[0].children[0].information.tutorial },
+      { format: 'information', title: '', blocks: [] },
+      {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'link', value: 'javascript:alert(1)' }]
+      },
+      { format: 'information', title: '', blocks: [{ kind: 'image', value: '../image.png' }] },
+      {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'file', value: { name: 'bad', stored: '../file' } }]
+      }
+    ]) {
+      const invalid = structuredClone(moved)
+      invalid.value.nodes[0].information = information
+      assert.equal(db.commit(operation({ ...invalid, base: 2 })).status, 400)
+    }
     assert.equal(
       db.commit(operation({ ...moved, base: 2, value: { ...moved.value, nodes: [] } })).status,
       400

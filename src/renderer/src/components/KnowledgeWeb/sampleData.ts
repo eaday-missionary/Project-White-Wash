@@ -1,6 +1,9 @@
+import type { Information } from '../SkillTreeMenu/skillTreeGraph'
+
 export interface WebNode {
   id: string
   name: string
+  information?: Information
   color?: string
   parentId?: string
   position?: [number, number, number]
