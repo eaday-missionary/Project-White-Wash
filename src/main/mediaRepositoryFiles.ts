@@ -18,10 +18,13 @@ export async function repositoryCollections(
   root: string
 ): Promise<Record<MediaLocation['kind'], string | null>> {
   try {
-    return JSON.parse(await readFile(join(root, '.repository-collections.json'), 'utf8'))
+    return {
+      files: 'Files',
+      ...JSON.parse(await readFile(join(root, '.repository-collections.json'), 'utf8'))
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    return { images: 'images', videos: 'videos' }
+    return { images: 'images', videos: 'videos', files: 'Files' }
   }
 }
 
@@ -45,7 +48,7 @@ export async function renameRepositoryEntry(
   name: string
 ): Promise<void> {
   if (!validFolderName(name) || (entry?.type === 'file' && !validMediaFile(location.kind, name)))
-    throw Error('Use a valid name and keep a supported media extension.')
+    throw Error('Use a valid name and keep a file type supported by this collection.')
   const source = await repositoryEntryPath(root, location, entry)
   const target = join(source, '..', name)
   if (source === target) return
@@ -99,6 +102,10 @@ export function validFolderName(name: unknown): name is string {
 }
 
 export function validMediaFile(kind: MediaLocation['kind'], name: string): boolean {
+  if (kind === 'files')
+    return (
+      validFolderName(name) && !isImageFilename(name) && !/\.(mp4|webm|mov|m4v|ogv)$/i.test(name)
+    )
   return kind === 'images'
     ? isImageFilename(name)
     : /^[^<>:"/\\|?*]+\.(mp4|webm|mov|m4v|ogv)$/i.test(name)
@@ -111,7 +118,7 @@ export async function repositoryPath(
 ): Promise<string> {
   if (
     !location ||
-    !['images', 'videos'].includes(location.kind) ||
+    !['images', 'videos', 'files'].includes(location.kind) ||
     !Array.isArray(location.folders) ||
     !location.folders.every(validFolderName) ||
     (file !== undefined && (!validFolderName(file) || !validMediaFile(location.kind, file)))
@@ -173,11 +180,12 @@ export async function copyRepositoryFile(
 ): Promise<void> {
   const name = basename(source)
   if (!validFolderName(name) || !validMediaFile(location.kind, name))
-    throw Error('Choose a supported media file for this collection.')
+    throw Error('Choose a file type supported by this collection.')
   const directory = await repositoryPath(root, location)
   const extension = extname(name)
+  const stem = extension ? name.slice(0, -extension.length) : name
   for (let index = 0; index < 10000; index++) {
-    const target = index ? `${name.slice(0, -extension.length)} (${index})${extension}` : name
+    const target = index ? `${stem} (${index})${extension}` : name
     try {
       await copyFile(source, join(directory, target), constants.COPYFILE_EXCL)
       return

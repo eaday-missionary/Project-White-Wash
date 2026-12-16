@@ -60,6 +60,14 @@ export function registerMediaRepository(): void {
     check(event)
     return repositoryCollections(root())
   })
+  ipcMain.handle('repository:open', async (event, location: MediaLocation, name: string) => {
+    check(event)
+    if (location?.kind !== 'files') throw Error('Only the Files collection opens externally.')
+    const target = await repositoryPath(root(), location, name)
+    if (!(await stat(target)).isFile()) throw Error('Choose a file to open.')
+    const error = await shell.openPath(target)
+    if (error) throw Error(error)
+  })
   ipcMain.handle(
     'repository:rename',
     async (event, location: MediaLocation, entry: MediaEntry | undefined, name: string) => {
@@ -118,9 +126,14 @@ export function registerMediaRepository(): void {
       properties: ['openFile', 'multiSelections'],
       filters: [
         {
-          name: location.kind === 'images' ? 'Images' : 'Videos',
+          name:
+            location.kind === 'images' ? 'Images' : location.kind === 'files' ? 'Files' : 'Videos',
           extensions:
-            location.kind === 'images' ? imageExtensions : ['mp4', 'webm', 'mov', 'm4v', 'ogv']
+            location.kind === 'files'
+              ? ['*']
+              : location.kind === 'images'
+                ? imageExtensions
+                : ['mp4', 'webm', 'mov', 'm4v', 'ogv']
         }
       ]
     })
@@ -143,6 +156,7 @@ export function registerMediaRepository(): void {
       const url = new URL(request.url)
       if (url.host !== 'local') return new Response(null, { status: 400 })
       const [kind, ...parts] = url.pathname.slice(1).split('/').map(decodeURIComponent)
+      if (kind !== 'images' && kind !== 'videos') return new Response(null, { status: 400 })
       const name = parts.pop()
       if (!name) return new Response(null, { status: 400 })
       const path = await repositoryPath(root(), { kind, folders: parts } as MediaLocation, name)

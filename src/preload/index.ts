@@ -6,6 +6,8 @@ import { electronAPI } from '@electron-toolkit/preload'
 
 const api = {
   repository: {
+    open: (location: import('../shared/mediaRepository').MediaLocation, name: string) =>
+      ipcRenderer.invoke('repository:open', location, name),
     collections: () => ipcRenderer.invoke('repository:collections'),
     rename: (
       location: import('../shared/mediaRepository').MediaLocation,

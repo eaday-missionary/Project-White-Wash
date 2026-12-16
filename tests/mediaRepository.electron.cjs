@@ -21,6 +21,11 @@ if (!process.versions.electron) {
 } else {
   const { app, BrowserWindow, dialog, ipcMain, net, shell } = require('electron')
   let revealed
+  let opened
+  shell.openPath = async (target) => {
+    opened = target
+    return ''
+  }
   const realSpawn = require('node:child_process').spawn
   require('node:child_process').spawn = (command, args, options) => {
     if (command !== 'explorer.exe') return realSpawn(command, args, options)
@@ -52,6 +57,12 @@ if (!process.versions.electron) {
       await fs.mkdir(path.join(media, 'images', 'Events'), { recursive: true })
       await fs.mkdir(path.join(media, 'images', 'Temp'))
       await fs.mkdir(path.join(media, 'videos'), { recursive: true })
+      await fs.mkdir(path.join(media, 'Files', 'Documents'), { recursive: true })
+      await fs.writeFile(path.join(media, 'Files', 'guide.txt'), 'Shared guide')
+      await fs.writeFile(
+        path.join(media, '.repository-collections.json'),
+        JSON.stringify({ images: 'images', videos: 'videos' })
+      )
       const png = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
         'base64'
@@ -76,6 +87,7 @@ if (!process.versions.electron) {
           offscreen: !!process.env.WHITE_WASH_MEDIA_SCREENSHOT,
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
+          backgroundThrottling: false,
           autoplayPolicy: 'no-user-gesture-required'
         }
       })
@@ -101,7 +113,35 @@ if (!process.versions.electron) {
       await run(
         `[...document.querySelectorAll('.nav-button')].find(b => b.textContent.includes('Media Repository')).click(); document.querySelector('[aria-label="Close navigation menu"]').click()`
       )
-      await wait(`document.querySelectorAll('.repository-collection').length === 2`)
+      await wait(`document.querySelectorAll('.repository-collection').length === 3`)
+      await run(`document.querySelector('.repository-collection--files').click()`)
+      await wait(`document.querySelectorAll('.repository-tile').length === 1`)
+      await run(`document.querySelector('.repository-tile').focus()`)
+      assert.equal(
+        await run(
+          `document.querySelector('.repository-page img, .repository-page video, .repository-page iframe, .repository-page object, .repository-page embed') === null`
+        ),
+        true,
+        'Files never renders previews even on focus'
+      )
+      await run(`document.querySelector('.repository-tile').click()`)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      assert.equal(opened, await fs.realpath(path.join(media, 'Files', 'guide.txt')))
+      assert.equal(await run(`document.querySelector('.repository-viewer') === null`), true)
+      const documentResponse = await net.fetch('repository-media://local/files/guide.txt')
+      assert.equal(
+        documentResponse.status,
+        400,
+        'Documents cannot be displayed through the media protocol'
+      )
+      await run(
+        `document.querySelector('.repository-tile').parentElement.querySelector('[aria-label="File location"]').click()`
+      )
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      if (process.platform === 'win32') assert.deepEqual(revealed, ['/n,', '/select,', opened])
+      await run(`document.querySelector('.repository-subfolder').click()`)
+      await wait(`!!document.querySelector('.repository-empty')`)
+      await click('Media Repository')
       if (process.env.WHITE_WASH_MEDIA_SCREENSHOT)
         await fs.writeFile(
           process.env.WHITE_WASH_MEDIA_SCREENSHOT,
