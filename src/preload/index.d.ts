@@ -12,6 +12,10 @@ declare global {
         importCsv: () => Promise<string | null>
       }
       repository: {
+        open: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          name: string
+        ) => Promise<void>
         collections: () => Promise<
           Record<import('../shared/mediaRepository').MediaKind, string | null>
         >
