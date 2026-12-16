@@ -390,6 +390,35 @@ if (!process.versions.electron) {
         assert.equal(updated.steps[0].blocks[19].value, 'A useful note')
         assert.deepEqual(updated.steps[0].links, tutorial.steps[0].links)
         assert.deepEqual(updated.steps[0].videoFiles, tutorial.steps[0].videoFiles)
+        // Reordering whole steps must preserve their nested containers and legacy fields.
+        await click('Edit content')
+        await click('+ Add Step')
+        await evaluate(`(() => {
+          const box = document.querySelectorAll('.editor-step')[1].querySelector('textarea')
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Second step instructions')
+          box.dispatchEvent(new Event('input', { bubbles: true }))
+        })()`)
+        await evaluate(`document.querySelectorAll('.tutorial-step-handle')[1].focus()`)
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Up' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Up' })
+        await waitFor(`document.querySelector('.editor-step input').value === 'Step 2'`)
+        await click('Save Tutorial')
+        await waitFor(`!document.querySelector('.editor-form')`)
+        const reordered = await evaluate(
+          `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).find(n=>n.label==='Test category').children[0].information.tutorial`
+        )
+        assert.equal(reordered.steps[0].title, 'Step 2')
+        assert.deepEqual(reordered.steps[1], updated.steps[0])
+        await click('Edit content')
+        await waitFor(`document.querySelectorAll('.editor-step').length === 2`)
+        assert.equal(await evaluate(`document.querySelector('.editor-step input').value`), 'Step 2')
+        assert.equal(
+          await evaluate(
+            `document.querySelectorAll('.editor-step')[1].querySelectorAll('.information-list > li').length`
+          ),
+          21
+        )
+        await click('Cancel', '.editor-form')
         await click('Close', '.tree-items__modal')
         await evaluate(`document.querySelector('.sidebar-toggle').click()`)
         await click('Software', '.nav-list')

@@ -1,8 +1,9 @@
 import { FileFields } from '../FileAttachments'
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import TextField from '../ui/TextField'
 import MediaFields from './MediaFields'
+import useListDrag from './useListDrag'
 import InformationList from '../SkillTreeMenu/InformationList'
 import { stepBlocks } from '../../utils/resources'
 import type { Tutorial, TutorialStep } from '../../types/resources'
@@ -24,6 +25,18 @@ export default function TutorialForm({
   allowImages,
   onBusyChange
 }: TutorialFormProps): JSX.Element {
+  const [stepKeys, setStepKeys] = useState(() => tutorialDraft.steps.map(() => crypto.randomUUID()))
+  const stepList = useRef<HTMLOListElement>(null)
+  const { startDrag, cancelDrag } = useListDrag(stepList, moveStep)
+  function moveStep(from: number, to: number): void {
+    if (to < 0 || to >= tutorialDraft.steps.length || from === to) return
+    const steps = tutorialDraft.steps.slice()
+    steps.splice(to, 0, ...steps.splice(from, 1))
+    const keys = stepKeys.slice()
+    keys.splice(to, 0, ...keys.splice(from, 1))
+    setStepKeys(keys)
+    setTutorialDraft({ ...tutorialDraft, steps })
+  }
   const [importing, setImporting] = useState(false)
   const [estimatedMinutes, setEstimatedMinutes] = useState(String(tutorialDraft.estimatedMinutes))
   function updateImporting(busy: boolean): void {
@@ -121,51 +134,74 @@ export default function TutorialForm({
         />
         <h3>Instruction Steps</h3>
 
-        {tutorialDraft.steps.map((step, index) => (
-          <div className="editor-step" key={index}>
-            <TextField
-              label="Step title"
-              value={step.title}
-              placeholder={`Step ${index + 1}`}
-              onChange={(event) => updateStep(index, { title: event.target.value })}
-            />
-
-            <label className="editor-field">
-              Instructions
-              <textarea
-                rows={5}
-                value={step.body}
-                onChange={(event) => updateStep(index, { body: event.target.value })}
+        <ol className="tutorial-step-list" ref={stepList}>
+          {tutorialDraft.steps.map((step, index) => (
+            <li className="editor-step" key={stepKeys[index]}>
+              <div className="information-toolbar">
+                <button
+                  type="button"
+                  className="information-handle tutorial-step-handle"
+                  title="Drag to reorder or use the up and down arrows"
+                  aria-label={`Move step ${index + 1}`}
+                  onPointerDown={(event) => startDrag(event, index)}
+                  onKeyDown={(event) => {
+                    if (cancelDrag.current) return
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                      event.preventDefault()
+                      moveStep(index, index + (event.key === 'ArrowUp' ? -1 : 1))
+                    }
+                  }}
+                >
+                  {'\u2630'}
+                </button>
+                <span>{step.title || `Step ${index + 1}`}</span>
+              </div>
+              <TextField
+                label="Step title"
+                value={step.title}
+                placeholder={`Step ${index + 1}`}
+                onChange={(event) => updateStep(index, { title: event.target.value })}
               />
-            </label>
 
-            <InformationList
-              information={{ format: 'information', title: '', blocks: stepBlocks(step) }}
-              hideTitle
-              allowEmpty
-              textLabel="note"
-              onBusyChange={updateImporting}
-              onChange={({ blocks }) => updateStep(index, { blocks })}
-            />
+              <label className="editor-field">
+                Instructions
+                <textarea
+                  rows={5}
+                  value={step.body}
+                  onChange={(event) => updateStep(index, { body: event.target.value })}
+                />
+              </label>
 
-            <Button
-              variant="danger"
-              disabled={saving || tutorialDraft.steps.length <= 1}
-              onClick={() =>
-                setTutorialDraft({
-                  ...tutorialDraft,
-                  steps: tutorialDraft.steps.filter((_, stepIndex) => stepIndex !== index)
-                })
-              }
-            >
-              Remove Step
-            </Button>
-          </div>
-        ))}
+              <InformationList
+                information={{ format: 'information', title: '', blocks: stepBlocks(step) }}
+                hideTitle
+                allowEmpty
+                textLabel="note"
+                onBusyChange={updateImporting}
+                onChange={({ blocks }) => updateStep(index, { blocks })}
+              />
+
+              <Button
+                variant="danger"
+                disabled={saving || tutorialDraft.steps.length <= 1}
+                onClick={() => {
+                  setStepKeys(stepKeys.filter((_, stepIndex) => stepIndex !== index))
+                  setTutorialDraft({
+                    ...tutorialDraft,
+                    steps: tutorialDraft.steps.filter((_, stepIndex) => stepIndex !== index)
+                  })
+                }}
+              >
+                Remove Step
+              </Button>
+            </li>
+          ))}
+        </ol>
 
         <Button
           variant="secondary"
-          onClick={() =>
+          onClick={() => {
+            setStepKeys([...stepKeys, crypto.randomUUID()])
             setTutorialDraft({
               ...tutorialDraft,
               steps: [
@@ -173,7 +209,7 @@ export default function TutorialForm({
                 { title: `Step ${tutorialDraft.steps.length + 1}`, body: '' }
               ]
             })
-          }
+          }}
         >
           + Add Step
         </Button>
