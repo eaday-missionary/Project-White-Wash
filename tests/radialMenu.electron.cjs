@@ -643,6 +643,32 @@ if (!process.versions.electron) {
             await clickListedNode('first')
             await waitForBranch('Foundations')
             await addNode('Disposable node')
+            await click(await hoverAction('Disposable node', 'Add info to'))
+            await clickNamed(pane, 'Add content')
+            await setField(`${pane} select`, 'information')
+            await setField(`${pane} textarea`, 'Text-only notes')
+            await clickNamed(pane, 'Save Information')
+            await waitFor(
+              `document.querySelector('${pane} .information-text')?.textContent === 'Text-only notes'`
+            )
+            await clickNamed(pane, 'Delete information')
+            await clickNamed('[aria-label="Confirm information deletion"]', 'Cancel')
+            assert.equal(
+              await evaluate(`document.querySelector('${pane} .information-text').textContent`),
+              'Text-only notes'
+            )
+            await clickNamed(pane, 'Delete information')
+            await clickNamed('[aria-label="Confirm information deletion"]', 'Delete information')
+            await waitFor(
+              `document.querySelector('${pane}')?.textContent.includes('No content yet.')`
+            )
+            await clickNamed(pane, 'Close')
+            assert.equal(
+              await evaluate(
+                `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).flatMap(n => n.children || []).find(n => n.label === 'Disposable node').information`
+              ),
+              undefined
+            )
             await click(await hoverAction('Disposable node', 'Delete'))
             await waitFor(
               `document.querySelector('.ui-modal:modal')?.textContent.includes('Delete Disposable node?')`
@@ -675,6 +701,9 @@ if (!process.versions.electron) {
 
             await clickNamed(pane, 'Add text')
             await setField(`${pane} li:nth-child(2) textarea`, 'Verify the connection')
+            await evaluate(
+              `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`
+            )
             await evaluate(
               `document.querySelector('.information-handle').scrollIntoView({block:'center'})`
             )
@@ -1134,6 +1163,28 @@ if (!process.versions.electron) {
               )
               await setNodeName('Temporary node')
               await click('.tree-items__detail .skill-tree-menu__form button[type=submit]')
+              await nodeAction('Temporary node', 'Add content')
+              await evaluate(`(() => {
+                const field = document.querySelector('.tree-items__modal select');
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(field, 'information');
+                field.dispatchEvent(new Event('change', {bubbles:true}));
+              })()`)
+              await waitFor(`!!document.querySelector('.tree-items__modal textarea')`)
+              await evaluate(`(() => {
+                const field = document.querySelector('.tree-items__modal textarea');
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Library notes');
+                field.dispatchEvent(new Event('input', {bubbles:true}));
+              })()`)
+              await clickNamed('.tree-items__modal', 'Save Information')
+              await waitFor(
+                `document.querySelector('.tree-items__modal .information-text')?.textContent === 'Library notes'`
+              )
+              await clickNamed('.tree-items__modal', 'Delete information')
+              await clickNamed('[aria-label="Confirm information deletion"]', 'Delete information')
+              await waitFor(
+                `document.querySelector('.tree-items__modal')?.textContent.includes('No content yet.')`
+              )
+              await clickNamed('.tree-items__modal', 'Close')
               await nodeAction('Temporary node', 'Edit Node')
               await waitFor(
                 `document.querySelector('.tree-items__detail .skill-tree-menu__form input')?.value === 'Temporary node'`

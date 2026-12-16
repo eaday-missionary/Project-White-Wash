@@ -312,7 +312,10 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
     setEditing(false)
   }
 
-  async function saveInformation(information: SkillNodeInformation, auto = false): Promise<void> {
+  async function saveInformation(
+    information: SkillNodeInformation | undefined,
+    auto = false
+  ): Promise<void> {
     if (!selected) return
     await onChange(
       updateSkillLevel(roots, selected.parentId, (nodes) =>

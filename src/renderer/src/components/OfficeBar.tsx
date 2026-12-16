@@ -236,7 +236,11 @@ export default function OfficeBar({
                 .then((r) =>
                   setMessage(
                     r.status === 200
-                      ? `Connected. Office revision ${r.body.cursor}.`
+                      ? `Connected. Office revision ${r.body.cursor}. ${
+                          (r.body.treeContentVersion ?? 0) >= 1
+                            ? 'Information and tutorial containers are supported.'
+                            : 'Tree content update is not confirmed. If Information saves are rejected, replace the server app folder with the matching office-server package and restart the server.'
+                        }`
                       : r.body.message
                   )
                 )

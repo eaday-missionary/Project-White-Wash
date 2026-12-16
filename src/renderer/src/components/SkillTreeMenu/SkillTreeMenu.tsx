@@ -208,7 +208,10 @@ export default function SkillTreeMenu({
     setDraft(null)
   }
 
-  async function saveInformation(information: SkillNodeInformation, auto = false): Promise<void> {
+  async function saveInformation(
+    information: SkillNodeInformation | undefined,
+    auto = false
+  ): Promise<void> {
     if (!onChange || !informationId) return
     const parentId = graph.nodes.find((node) => node.id === informationId)?.parentId ?? null
     await onChange(

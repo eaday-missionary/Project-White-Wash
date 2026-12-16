@@ -21,7 +21,7 @@ interface SkillNodeContentProps {
   node: SkillTreeNode
   editing: boolean
   onEdit?: () => void
-  onSave: (information: SkillNodeInformation, auto?: boolean) => Promise<void>
+  onSave: (information: SkillNodeInformation | undefined, auto?: boolean) => Promise<void>
   onCancel: () => void
   onClose: () => void
 }
@@ -200,6 +200,24 @@ export default function SkillNodeContent({
 }: SkillNodeContentProps): JSX.Element {
   const content = node.information
   const panel = useRef<HTMLDialogElement>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+
+  async function deleteInformation(): Promise<void> {
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await onSave(undefined)
+      for (const part of ['format', 'tutorial', 'steps'])
+        clearDraft(`information:${node.id}:${part}`)
+      setConfirmDelete(false)
+    } catch (error) {
+      setDeleteError((error as Error).message)
+    } finally {
+      setDeleting(false)
+    }
+  }
   useEffect(() => {
     const dialog = panel.current!
     dialog.showModal()
@@ -213,6 +231,11 @@ export default function SkillNodeContent({
       ref={panel}
       onCancel={(event) => {
         event.preventDefault()
+        if (deleting) return
+        if (confirmDelete) {
+          setConfirmDelete(false)
+          return
+        }
         onClose()
       }}
       className="skill-tree-menu__content"
@@ -221,16 +244,37 @@ export default function SkillNodeContent({
       <header className="skill-tree-menu__content-header">
         <h2>{node.label}</h2>
         <div className="ui-inline-actions">
-          {!editing && onEdit && (
+          {!editing && !confirmDelete && onEdit && (
             <Button variant="secondary" onClick={onEdit}>
               {content ? 'Edit content' : 'Add content'}
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>
+          {!editing && !confirmDelete && content && onEdit && (
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>
+              Delete information
+            </Button>
+          )}
+          <Button variant="secondary" disabled={deleting} onClick={onClose}>
             Close
           </Button>
         </div>
       </header>
+      {confirmDelete && (
+        <section aria-label="Confirm information deletion">
+          <p>
+            Delete the information attached to {node.label}? The node and its branches will remain.
+          </p>
+          {deleteError && <p role="alert">{deleteError}</p>}
+          <div className="ui-inline-actions">
+            <Button variant="danger" disabled={deleting} onClick={() => void deleteInformation()}>
+              {deleting ? 'Deleting…' : 'Delete information'}
+            </Button>
+            <Button variant="secondary" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+          </div>
+        </section>
+      )}
       {editing ? (
         <ContentEditor node={node} onSave={onSave} onCancel={onCancel} />
       ) : content?.format === 'tutorial' ? (

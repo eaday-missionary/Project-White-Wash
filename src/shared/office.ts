@@ -35,6 +35,7 @@ export interface Operation {
 }
 export interface Snapshot {
   protocol?: number
+  treeContentVersion?: number
   cursor: number
   records: RecordData[]
   officeId: string
