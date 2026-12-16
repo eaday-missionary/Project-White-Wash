@@ -35,6 +35,7 @@ export interface Operation {
 }
 export interface Snapshot {
   protocol?: number
+  treeContentVersion?: number
   cursor: number
   records: RecordData[]
   officeId: string
@@ -91,6 +92,29 @@ export function validFile(v: unknown): v is FileAttachment {
   )
 }
 
+export type ContentBlock = (
+  | { kind: 'text' | 'link' | 'image' | 'video'; value: string }
+  | { kind: 'file'; value: FileAttachment }
+) & { title?: string }
+
+export function validBlocks(v: unknown): boolean {
+  return (
+    Array.isArray(v) &&
+    v.every(
+      (b) =>
+        object(b) &&
+        (b.title === undefined || text(b.title)) &&
+        ((b.kind === 'text' && text(b.value)) ||
+          (b.kind === 'link' && website(b.value)) ||
+          (b.kind === 'image' &&
+            filename(b.value) &&
+            /\.(png|jpg|jpeg|gif|webp|bmp|avif|svg)$/i.test(b.value)) ||
+          (b.kind === 'video' && filename(b.value) && /\.(mp4|webm|mov|m4v|ogv)$/i.test(b.value)) ||
+          (b.kind === 'file' && validFile(b.value)))
+    )
+  )
+}
+
 export function validFiles(v: unknown): boolean {
   return v === undefined || (Array.isArray(v) && v.every(validFile))
 }
@@ -124,11 +148,18 @@ export function tutorial(v: unknown): boolean {
     text(v.summary) &&
     typeof v.estimatedMinutes === 'number' &&
     Number.isFinite(v.estimatedMinutes) &&
-    v.estimatedMinutes >= 1 &&
+    v.estimatedMinutes >= 0 &&
     attachments(v) &&
     Array.isArray(v.steps) &&
     v.steps.length > 0 &&
-    v.steps.every((s) => object(s) && required(s.title) && required(s.body) && attachments(s))
+    v.steps.every(
+      (s) =>
+        object(s) &&
+        required(s.title) &&
+        required(s.body) &&
+        attachments(s) &&
+        (s.blocks === undefined || validBlocks(s.blocks))
+    )
   )
 }
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
@@ -289,27 +320,17 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
       (i.format === 'tutorial'
         ? tutorial(i.tutorial)
         : i.format === 'information'
-          ? text(i.title) &&
-            Array.isArray(i.blocks) &&
-            i.blocks.length > 0 &&
-            i.blocks.every(
-              (b) =>
-                object(b) &&
-                ((b.kind === 'text' && text(b.value)) ||
-                  (b.kind === 'link' && website(b.value)) ||
-                  (b.kind === 'image' &&
-                    filename(b.value) &&
-                    /\.(png|jpg|jpeg|gif|webp|bmp|avif|svg)$/i.test(b.value)) ||
-                  (b.kind === 'video' &&
-                    filename(b.value) &&
-                    /\.(mp4|webm|mov|m4v|ogv)$/i.test(b.value)) ||
-                  (b.kind === 'file' && validFile(b.value)))
-            )
+          ? text(i.title) && Array.isArray(i.blocks) && i.blocks.length > 0 && validBlocks(i.blocks)
           : i.format === 'timeline' &&
             Array.isArray(i.steps) &&
             i.steps.length > 0 &&
             i.steps.every((s) =>
-              typeof s === 'string' ? required(s) : object(s) && required(s.body) && attachments(s)
+              typeof s === 'string'
+                ? required(s)
+                : object(s) &&
+                  required(s.body) &&
+                  attachments(s) &&
+                  (s.blocks === undefined || validBlocks(s.blocks))
             )))
   )
 }

@@ -25,6 +25,7 @@ export class OfficeDatabase {
   snapshot(): Snapshot {
     const meta = this.db.prepare('SELECT * FROM meta').get()!
     return {
+      treeContentVersion: 1,
       cursor: Number(meta.cursor),
       officeId: String(meta.office),
       records: this.db

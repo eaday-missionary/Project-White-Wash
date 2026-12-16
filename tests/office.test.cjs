@@ -77,6 +77,46 @@ test('node information and tutorial files sync safely alongside legacy data', as
   assert.equal(check(info), false)
 })
 
+test('ordered tutorial blocks and optional titles validate with legacy fields and zero minutes', async () => {
+  const { tutorial, validBlocks } = await import('../out-server/shared/office.js')
+  const blocks = [
+    { kind: 'text', title: 'Reminder', value: 'Check the cable' },
+    { kind: 'image', title: '', value: 'image.png' },
+    { kind: 'link', title: 'Guide', value: 'https://example.com' },
+    { kind: 'video', value: 'App-content/video.webm' },
+    {
+      kind: 'file',
+      title: 'Spreadsheet',
+      value: { name: 'data.csv', stored: randomUUID() + '.csv' }
+    }
+  ]
+  const saved = {
+    id: 'x',
+    title: 'Guide',
+    category: 'Test',
+    summary: '',
+    estimatedMinutes: 0,
+    steps: [{ title: 'Step 1', body: 'Instructions', links: ['https://example.com/old'], blocks }]
+  }
+  assert.equal(tutorial(saved), true)
+  assert.equal(tutorial({ ...saved, estimatedMinutes: -1 }), false)
+  assert.equal(validBlocks([{ kind: 'text', value: 'Note', title: 42 }]), false)
+  assert.equal(validBlocks([{ kind: 'link', value: 'file:///private' }]), false)
+  assert.equal(validBlocks([{ kind: 'image', value: '../private.png' }]), false)
+  assert.equal(
+    tutorial({
+      ...saved,
+      steps: [
+        {
+          ...saved.steps[0],
+          blocks: [{ kind: 'file', value: { name: 'file.csv', stored: '../private' } }]
+        }
+      ]
+    }),
+    false
+  )
+})
+
 test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
   const db = await database()
   const row = {
@@ -582,6 +622,83 @@ function clientHarness() {
     storage
   }
 }
+
+test('text-only Information saves, syncs and deletes without losing the node or branches', async () => {
+  const db = await database()
+  const h = clientHarness()
+  const a = new h.OfficeClient('information-a')
+  const b = new h.OfficeClient('information-b')
+  h.setRequest(async (route, op) =>
+    route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+  )
+  try {
+    await a.pull()
+    const content = { software: [], tutorials: [] }
+    const tree = [{ id: 'notes', label: 'Notes', children: [{ id: 'child', label: 'Child' }] }]
+    a.stage([], h.recordsFrom(content, tree))
+    await a.save()
+    const edited = structuredClone(tree)
+    edited[0].information = {
+      format: 'information',
+      title: '',
+      blocks: [{ kind: 'text', value: 'Just text, with no title or attachments.' }]
+    }
+    a.stage(h.recordsFrom(content, tree), h.recordsFrom(content, edited))
+    await a.save()
+    await b.pull()
+    assert.equal(b.snapshot.treeContentVersion, 1)
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(h.contentFrom(b.records).roots[0].information)),
+      edited[0].information
+    )
+    b.stage(h.recordsFrom(content, edited), h.recordsFrom(content, tree))
+    await b.save()
+    await a.pull()
+    assert.equal(h.contentFrom(a.records).roots[0].information, undefined)
+    assert.equal(h.contentFrom(a.records).roots[0].label, 'Notes')
+    assert.equal(h.contentFrom(a.records).roots[0].children[0].id, 'child')
+  } finally {
+    db.db.close()
+  }
+})
+
+test('a legacy server rejection explains the server update and retains Information for retry', async () => {
+  const db = await database()
+  const h = clientHarness()
+  const client = new h.OfficeClient('legacy-information')
+  const tree = [
+    {
+      id: 'notes',
+      label: 'Notes',
+      information: {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'text', value: 'Keep my notes' }]
+      }
+    }
+  ]
+  const records = h.recordsFrom({ software: [], tutorials: [] }, tree)
+  client.stage([], records)
+  h.setRequest(async () => ({
+    status: 400,
+    body: { message: 'Invalid record; check required fields, links and attachments.' }
+  }))
+  await assert.rejects(client.save(), /Update the office server/)
+  assert.equal(client.pending.length, records.length)
+  assert.equal(client.inFlight, undefined)
+  const restored = new h.OfficeClient('legacy-information')
+  h.setRequest(async (_route, op) => db.commit(op))
+  try {
+    await restored.save()
+    assert.equal(restored.pending.length, 0)
+    assert.equal(
+      db.snapshot().records.find((r) => r.kind === 'node').value.information.blocks[0].value,
+      'Keep my notes'
+    )
+  } finally {
+    db.db.close()
+  }
+})
 test('incompatible office protocol blocks writes until a supported snapshot arrives', async () => {
   const h = clientHarness()
   const client = new h.OfficeClient('protocol-test')

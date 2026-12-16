@@ -175,3 +175,27 @@
 .step-attachments a {
   overflow-wrap: anywhere;
 }
+
+.tutorial-step-list {
+  display: grid;
+  gap: 15px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tutorial-step-list > .editor-step {
+  position: relative;
+  min-width: 0;
+  transition: transform 180ms ease;
+}
+.tutorial-step-list > .editor-step.is-dragging {
+  z-index: 2;
+  transition: none;
+  box-shadow: 0 10px 34px #0004;
+  border-color: var(--accent-label);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-step-list > .editor-step {
+    transition: none;
+  }
+}

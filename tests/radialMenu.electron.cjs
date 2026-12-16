@@ -465,6 +465,15 @@ if (!process.versions.electron) {
             await click(plus)
             const form = '.skill-tree-menu__form'
             await waitFor(`document.activeElement === document.querySelector('${form} input')`)
+            assert.equal(
+              await evaluate(`(() => {
+              const dialog = document.querySelector('${form}').closest('dialog')
+              const r = dialog.getBoundingClientRect()
+              return dialog.matches(':modal') && Math.abs(r.top+r.height/2-innerHeight/2)<2
+            })()`),
+              true
+            )
+
             await win.webContents.insertText('Resolver settings')
             await waitFor(`document.querySelector('${form} input')?.value === 'Resolver settings'`)
             await waitFor(`!document.querySelector('${form} button[type=submit]').disabled`)
@@ -545,6 +554,71 @@ if (!process.versions.electron) {
               Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, ${JSON.stringify(value)});
               field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
             })()`)
+            const checkDragScroll = async (listSelector) => {
+              await evaluate(
+                `document.querySelector('${listSelector} .information-handle').scrollIntoView({block:'center'})`
+              )
+              const point = await evaluate(`(() => {
+                const list = document.querySelector('${listSelector}')
+                const handle = list.querySelector('.information-handle').getBoundingClientRect()
+                const panel = list.closest('dialog')
+                const box = panel.getBoundingClientRect()
+                return {x:Math.round(handle.left+10), y:Math.round(handle.top+10),
+                  bottom:Math.round(box.bottom-16), top:Math.round(box.top+96), scroll:panel.scrollTop}
+              })()`)
+              win.webContents.sendInputEvent({ type: 'mouseMove', x: point.x, y: point.y })
+              win.webContents.sendInputEvent({
+                type: 'mouseDown',
+                button: 'left',
+                clickCount: 1,
+                x: point.x,
+                y: point.y
+              })
+              win.webContents.sendInputEvent({
+                type: 'mouseMove',
+                modifiers: ['leftButtonDown'],
+                x: point.x,
+                y: point.bottom
+              })
+              await waitFor(
+                `document.querySelector('${listSelector}').closest('dialog').scrollTop > ${point.scroll + 100}`
+              )
+              const lower = await evaluate(
+                `document.querySelector('${listSelector}').closest('dialog').scrollTop`
+              )
+              assert.equal(
+                await evaluate(
+                  `document.querySelectorAll('${listSelector} > li.is-dragging').length`
+                ),
+                1
+              )
+              win.webContents.sendInputEvent({
+                type: 'mouseMove',
+                modifiers: ['leftButtonDown'],
+                x: point.x,
+                y: point.top
+              })
+              await waitFor(
+                `document.querySelector('${listSelector}').closest('dialog').scrollTop < ${lower - 60}`
+              )
+              // Cancelling a drag must leave the saved order intact.
+              await evaluate(
+                `document.querySelector('${listSelector} .information-handle').dispatchEvent(new PointerEvent('pointercancel'))`
+              )
+              win.webContents.sendInputEvent({
+                type: 'mouseUp',
+                button: 'left',
+                clickCount: 1,
+                x: point.x,
+                y: point.top
+              })
+              assert.equal(
+                await evaluate(
+                  `document.querySelectorAll('${listSelector} > li.is-dragging').length`
+                ),
+                0
+              )
+            }
             const addNode = async (
               name,
               trigger = '.skill-tree-menu__actions button:first-child'
@@ -568,6 +642,44 @@ if (!process.versions.electron) {
             }
             await clickListedNode('first')
             await waitForBranch('Foundations')
+            await addNode('Disposable node')
+            await click(await hoverAction('Disposable node', 'Add info to'))
+            await clickNamed(pane, 'Add content')
+            await setField(`${pane} select`, 'information')
+            await setField(`${pane} textarea`, 'Text-only notes')
+            await clickNamed(pane, 'Save Information')
+            await waitFor(
+              `document.querySelector('${pane} .information-text')?.textContent === 'Text-only notes'`
+            )
+            await clickNamed(pane, 'Delete information')
+            await clickNamed('[aria-label="Confirm information deletion"]', 'Cancel')
+            assert.equal(
+              await evaluate(`document.querySelector('${pane} .information-text').textContent`),
+              'Text-only notes'
+            )
+            await clickNamed(pane, 'Delete information')
+            await clickNamed('[aria-label="Confirm information deletion"]', 'Delete information')
+            await waitFor(
+              `document.querySelector('${pane}')?.textContent.includes('No content yet.')`
+            )
+            await clickNamed(pane, 'Close')
+            assert.equal(
+              await evaluate(
+                `JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).flatMap(n => n.children || []).find(n => n.label === 'Disposable node').information`
+              ),
+              undefined
+            )
+            await click(await hoverAction('Disposable node', 'Delete'))
+            await waitFor(
+              `document.querySelector('.ui-modal:modal')?.textContent.includes('Delete Disposable node?')`
+            )
+            await clickNamed('.ui-modal', 'Cancel')
+            assert.ok(await canvasNode('Disposable node'))
+            await click(await hoverAction('Disposable node', 'Delete'))
+            await clickNamed('.ui-modal', 'Delete node')
+            await waitFor(
+              `!JSON.parse(localStorage.getItem('tree-of-wisdom:nodes')).some(n => JSON.stringify(n).includes('Disposable node'))`
+            )
             await addNode('Setup order')
             const addInfo = await hoverAction('Setup order', 'Add info to')
             assert.equal(
@@ -582,16 +694,24 @@ if (!process.versions.electron) {
             await clickNamed(pane, 'Add content')
             await setField(`${pane} select`, 'information')
             await setField(`${pane} textarea`, 'Connect the workstation')
+            await setField(
+              `${pane} .information-list > li:first-child input`,
+              'Connection checklist'
+            )
+
             await clickNamed(pane, 'Add text')
             await setField(`${pane} li:nth-child(2) textarea`, 'Verify the connection')
             await evaluate(
-              `document.querySelector('.information-list').scrollIntoView({block:'center'})`
+              `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`
+            )
+            await evaluate(
+              `document.querySelector('.information-handle').scrollIntoView({block:'center'})`
             )
             {
               const { x, y, end } = await evaluate(`(() => {
               const first = document.querySelector('.information-handle').getBoundingClientRect()
               const second = document.querySelector('.information-list li:nth-child(2)').getBoundingClientRect()
-              return {x: Math.round(first.left+10),y: Math.round(first.top+10),end: Math.round(second.top+28)}
+              return {x: Math.round(first.left+10),y: Math.round(first.top+10),end: Math.round(Math.min(second.top+28, document.querySelector('.skill-tree-menu__content').getBoundingClientRect().bottom-16))}
             })()`)
               win.webContents.sendInputEvent({ type: 'mouseMove', x, y })
               win.webContents.sendInputEvent({
@@ -635,6 +755,7 @@ if (!process.versions.electron) {
             await waitFor(
               `document.querySelector('.information-list').textContent.includes('Download worksheet.xlsx')`
             )
+            await checkDragScroll('.skill-tree-menu__content .information-list')
             await clickNamed(pane, 'Save Information')
             await waitFor(
               `document.querySelectorAll('${pane} ol li').length === 6 && !!document.querySelector('${pane} ol img') && !!document.querySelector('${pane} ol video') && document.querySelector('${pane} ol a')?.href === 'https://example.com/guide'`
@@ -647,6 +768,16 @@ if (!process.versions.electron) {
             await waitFor(
               `document.querySelector('${pane}:modal')?.offsetHeight > innerHeight * .9 && !document.querySelector('${pane}').textContent.includes('Full screen')`
             )
+            assert.equal(
+              await evaluate(
+                `document.querySelector('${pane} li:nth-child(2) .information-toggle').textContent.includes('Connection checklist')`
+              ),
+              true
+            )
+            await evaluate(`document.querySelector('${pane} img').click()`)
+            await waitFor(`!!document.querySelector('.media-viewer:modal')`)
+            await click('.media-viewer-close')
+            await waitFor(`!document.querySelector('.media-viewer')`)
             await click(`${pane} .information-toggle`)
             await waitFor(`!document.querySelector('${pane} li:first-child .information-text')`)
             await clickNamed(pane, 'Close')
@@ -688,14 +819,37 @@ if (!process.versions.electron) {
             await setField(`${pane} .editor-step textarea`, 'Review the network settings.')
             await clickNamed(`${pane} .editor-step`, 'Add link')
             await setField(`${pane} .editor-step input[type=url]`, 'https://example.com/network')
-            await clickNamed(`${pane} .editor-step`, 'New video')
+            await clickNamed(`${pane} .editor-step`, 'Add video')
             await waitFor(`!!document.querySelector('${pane} .editor-step video')`)
             await clickNamed(`${pane} .media-fields:has(.editor-new-image)`, 'New image')
             await waitFor(`!!document.querySelector('${pane} img[alt="tree-image-1.png"]')`)
-            await clickNamed(`${pane} .editor-step`, 'New image')
+            await clickNamed(`${pane} .editor-step`, 'Add image')
             await waitFor(
               `!!document.querySelector('${pane} .editor-step img[alt="tree-image-2.png"]')`
             )
+            await clickNamed(`${pane} .editor-step`, 'Add note')
+            await setField(
+              `${pane} .editor-step li:last-child textarea`,
+              'Keep this reference nearby.'
+            )
+            await setField(`${pane} .editor-step li:last-child input`, 'Helpful note')
+            await evaluate(
+              `new Promise(resolve => requestAnimationFrame(() => {
+                document.querySelector('${pane} .editor-step li:last-child .information-handle').focus()
+                requestAnimationFrame(resolve)
+              }))`
+            )
+            await key('Up')
+            await waitFor(
+              `document.querySelector('${pane} .editor-step li:nth-child(3) input').value === 'Helpful note'`
+            )
+            assert.equal(
+              await evaluate(
+                `document.querySelector('${pane} .editor-step li:nth-child(3) input').value`
+              ),
+              'Helpful note'
+            )
+            await checkDragScroll('.skill-tree-menu__content .editor-step .information-list')
             await clickNamed(pane, 'Save Tutorial')
             await waitFor(
               `document.querySelector('${pane} .tutorial-step[open]')?.textContent.includes('Review the network settings.')`
@@ -707,6 +861,12 @@ if (!process.versions.electron) {
             assert.equal(
               await evaluate(`document.querySelector('${pane} .tutorial-step video').src`),
               'app-video://local/tree-test.mp4'
+            )
+            assert.equal(
+              await evaluate(
+                `document.querySelector('${pane} .tutorial-step li:nth-child(3) .information-toggle').textContent.includes('Helpful note')`
+              ),
+              true
             )
             await clickNamed(pane, 'Close')
             const doc = '.skill-tree-menu__info[aria-label="View info for Reference guide"]'
@@ -1003,6 +1163,28 @@ if (!process.versions.electron) {
               )
               await setNodeName('Temporary node')
               await click('.tree-items__detail .skill-tree-menu__form button[type=submit]')
+              await nodeAction('Temporary node', 'Add content')
+              await evaluate(`(() => {
+                const field = document.querySelector('.tree-items__modal select');
+                Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(field, 'information');
+                field.dispatchEvent(new Event('change', {bubbles:true}));
+              })()`)
+              await waitFor(`!!document.querySelector('.tree-items__modal textarea')`)
+              await evaluate(`(() => {
+                const field = document.querySelector('.tree-items__modal textarea');
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, 'Library notes');
+                field.dispatchEvent(new Event('input', {bubbles:true}));
+              })()`)
+              await clickNamed('.tree-items__modal', 'Save Information')
+              await waitFor(
+                `document.querySelector('.tree-items__modal .information-text')?.textContent === 'Library notes'`
+              )
+              await clickNamed('.tree-items__modal', 'Delete information')
+              await clickNamed('[aria-label="Confirm information deletion"]', 'Delete information')
+              await waitFor(
+                `document.querySelector('.tree-items__modal')?.textContent.includes('No content yet.')`
+              )
+              await clickNamed('.tree-items__modal', 'Close')
               await nodeAction('Temporary node', 'Edit Node')
               await waitFor(
                 `document.querySelector('.tree-items__detail .skill-tree-menu__form input')?.value === 'Temporary node'`

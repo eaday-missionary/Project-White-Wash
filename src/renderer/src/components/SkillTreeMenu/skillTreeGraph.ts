@@ -3,9 +3,7 @@ import type { Tutorial } from '../../types/resources'
 
 export type SkillNodeKind = 'normal' | 'information' | 'hybrid'
 
-export type InformationBlock =
-  | { kind: 'text' | 'link' | 'image' | 'video'; value: string }
-  | { kind: 'file'; value: import('../../../../shared/office').FileAttachment }
+export type InformationBlock = import('../../../../shared/office').ContentBlock
 
 export interface Information {
   format: 'information'

@@ -310,6 +310,16 @@ export class OfficeClient {
       }
       if (r.status !== 200) {
         this.inFlight = undefined
+        if (
+          r.status === 400 &&
+          (this.snapshot.treeContentVersion ?? 0) < 1 &&
+          r.body.message === 'Invalid record; check required fields, links and attachments.' &&
+          sent.changes.some((c) => c.kind === 'node' && c.value?.information) &&
+          sent.changes.every((c) => validValue(c.kind, c.value))
+        )
+          throw Error(
+            'The office server rejected tree content supported by this app. Update the office server using the matching office-server package, then retry Save. Your edits are kept locally.'
+          )
         throw Error(r.body.message)
       }
       if (r.body.cursor >= this.snapshot.cursor) this.snapshot = r.body

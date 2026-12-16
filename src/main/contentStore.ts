@@ -10,7 +10,13 @@ import {
 
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { defaultMediaFolder, validFile, validFiles, type FileAttachment } from '../shared/office'
+import {
+  defaultMediaFolder,
+  validFile,
+  validFiles,
+  validBlocks,
+  type FileAttachment
+} from '../shared/office'
 import {
   copyFile,
   access,
@@ -95,6 +101,7 @@ function isTutorial(value: unknown): boolean {
     typeof value.summary === 'string' &&
     typeof value.estimatedMinutes === 'number' &&
     Number.isFinite(value.estimatedMinutes) &&
+    value.estimatedMinutes >= 0 &&
     Array.isArray(value.steps) &&
     value.steps.every(
       (step: unknown) =>
@@ -102,6 +109,7 @@ function isTutorial(value: unknown): boolean {
         typeof step.title === 'string' &&
         typeof step.body === 'string' &&
         validFiles(step.files) &&
+        (step.blocks === undefined || validBlocks(step.blocks)) &&
         isList(step.videoFiles, isVideoReference) &&
         isList(step.imageFiles, isImageReference) &&
         isList(step.links, isWebsite)

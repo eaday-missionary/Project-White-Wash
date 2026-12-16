@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type JSX, type PointerEvent } from 'react'
+import { useRef, useState, type JSX } from 'react'
+import useListDrag from '../editor/useListDrag'
 import { SharedImage, SharedVideo } from '../SharedMedia'
 import { DownloadFile } from '../FileAttachments'
 import Button from '../ui/Button'
@@ -10,6 +11,9 @@ type Props = {
   information: Information
   onChange?: (next: Information) => void
   onBusyChange?: (busy: boolean) => void
+  hideTitle?: boolean
+  allowEmpty?: boolean
+  textLabel?: string
 }
 
 const labels = { text: 'Text', link: 'Link', image: 'Image', video: 'Video', file: 'File' }
@@ -23,15 +27,17 @@ function reorder<T>(items: T[], from: number, to: number): T[] {
 export default function InformationList({
   information,
   onChange,
-  onBusyChange
+  onBusyChange,
+  hideTitle = false,
+  allowEmpty = false,
+  textLabel = 'text'
 }: Props): JSX.Element {
   const { title, blocks } = information
   const [keys, setKeys] = useState(() => blocks.map(() => crypto.randomUUID()))
   const [collapsed, setCollapsed] = useState(new Set<string>())
   const [error, setError] = useState('')
   const list = useRef<HTMLOListElement>(null)
-  const cancelDrag = useRef<(() => void) | null>(null)
-  useEffect(() => () => cancelDrag.current?.(), [])
+  const { startDrag, cancelDrag } = useListDrag(list, move)
 
   function update(next: InformationBlock[]): void {
     onChange?.({ ...information, blocks: next })
@@ -40,73 +46,6 @@ export default function InformationList({
     if (to < 0 || to >= blocks.length || from === to) return
     setKeys(reorder(keys, from, to))
     update(reorder(blocks, from, to))
-  }
-
-  function startDrag(event: PointerEvent<HTMLButtonElement>, from: number): void {
-    if (event.button !== 0 || cancelDrag.current) return
-    const handle = event.currentTarget
-    const panel = handle.closest('dialog')!
-    const rows = Array.from(list.current!.children) as HTMLElement[]
-    const row = rows[from]
-    const boxes = rows.map((item) => item.getBoundingClientRect())
-    const start = event.clientY
-    const scroll = panel.scrollTop
-    const gap = parseFloat(getComputedStyle(list.current!).rowGap) || 0
-    const offset = boxes[from].height + gap
-    let y = start
-    let to = from
-    let frame = 0
-    handle.setPointerCapture(event.pointerId)
-    row.classList.add('is-dragging')
-
-    // Keep document order fixed while dragging. Only the visual gap changes.
-    function paint(): void {
-      const dy = y - start + panel.scrollTop - scroll
-      row.style.transform = `translateY(${dy}px)`
-      to = from
-      while (to > 0 && boxes[from].top + dy < boxes[to - 1].top + boxes[to - 1].height / 2) to--
-      while (
-        to < rows.length - 1 &&
-        boxes[from].bottom + dy > boxes[to + 1].top + boxes[to + 1].height / 2
-      )
-        to++
-      rows.forEach((item, i) => {
-        if (i === from) return
-        const shift = i >= to && i < from ? offset : i <= to && i > from ? -offset : 0
-        item.style.transform = `translateY(${shift}px)`
-      })
-    }
-    const bounds = panel.getBoundingClientRect()
-    function tick(): void {
-      const edge = Math.max(0, y - bounds.bottom + 56) - Math.max(0, bounds.top + 110 - y)
-      if (edge) panel.scrollTop += Math.max(-16, Math.min(16, edge / 4))
-      paint()
-      frame = requestAnimationFrame(tick)
-    }
-    function finish(): void {
-      cancelAnimationFrame(frame)
-      handle.onpointermove = handle.onpointerup = handle.onlostpointercapture = null
-      cancelDrag.current = null
-      row.classList.remove('is-dragging')
-      for (const item of rows) {
-        item.style.transition = 'none'
-        item.style.transform = ''
-      }
-      void row.offsetHeight
-      for (const item of rows) item.style.transition = ''
-    }
-    cancelDrag.current = finish
-    handle.onlostpointercapture = finish
-    handle.onpointermove = (e) => {
-      y = e.clientY
-    }
-    handle.onpointerup = (e) => {
-      y = e.clientY
-      paint()
-      finish()
-      move(from, to)
-    }
-    frame = requestAnimationFrame(tick)
   }
 
   async function add(kind: InformationBlock['kind']): Promise<void> {
@@ -146,10 +85,13 @@ export default function InformationList({
     const { kind, value } = block
     if (kind === 'file') return <DownloadFile file={value} />
     if (kind === 'image')
-      return <SharedImage className="tutorial-image" src={imageSource(value)} alt={value} />
+      return (
+        <SharedImage expandable className="tutorial-image" src={imageSource(value)} alt={value} />
+      )
     if (kind === 'video')
       return (
         <SharedVideo
+          expandable
           className="tutorial-video"
           src={videoSource(value)}
           controls
@@ -165,7 +107,7 @@ export default function InformationList({
         <div className="information-text">{value}</div>
       )
     const change = (next: string): void => {
-      update(blocks.map((item, i) => (i === index ? { kind, value: next } : item)))
+      update(blocks.map((item, i) => (i === index ? { ...block, kind, value: next } : item)))
     }
     return kind === 'link' ? (
       <TextField
@@ -185,20 +127,23 @@ export default function InformationList({
 
   return (
     <>
-      {onChange ? (
-        <TextField
-          label="Title (optional)"
-          value={title}
-          onChange={(e) => onChange({ ...information, title: e.target.value })}
-        />
-      ) : (
-        title && <h3>{title}</h3>
-      )}
+      {!hideTitle &&
+        (onChange ? (
+          <TextField
+            label="Title (optional)"
+            value={title}
+            onChange={(e) => onChange({ ...information, title: e.target.value })}
+          />
+        ) : (
+          title && <h3>{title}</h3>
+        ))}
       <ol className="information-list" ref={list}>
         {blocks.map((block, index) => {
           const key = keys[index] ?? String(index)
           const hidden = collapsed.has(key)
-          const label = labels[block.kind]
+          const label =
+            block.title?.trim() ||
+            (block.kind === 'text' && textLabel === 'note' ? 'Note' : labels[block.kind])
           return (
             <li key={key}>
               <div className="information-toolbar">
@@ -233,12 +178,13 @@ export default function InformationList({
                 >
                   {hidden ? '▸' : '▾'} {label}
                   {hidden &&
+                    !block.title?.trim() &&
                     ' · ' + (block.kind === 'file' ? block.value.name : block.value.slice(0, 80))}
                 </button>
                 {onChange && (
                   <Button
                     variant="danger"
-                    disabled={blocks.length === 1}
+                    disabled={!allowEmpty && blocks.length === 1}
                     onClick={() => {
                       setKeys(keys.filter((_, i) => i !== index))
                       update(blocks.filter((_, i) => i !== index))
@@ -248,7 +194,24 @@ export default function InformationList({
                   </Button>
                 )}
               </div>
-              {!hidden && renderBlock(block, index)}
+              {!hidden && (
+                <div className="information-block-body">
+                  {onChange && (
+                    <TextField
+                      label="Container title (optional)"
+                      value={block.title ?? ''}
+                      onChange={(e) =>
+                        update(
+                          blocks.map((item, i) =>
+                            i === index ? { ...item, title: e.target.value } : item
+                          )
+                        )
+                      }
+                    />
+                  )}
+                  {renderBlock(block, index)}
+                </div>
+              )}
             </li>
           )
         })}
@@ -257,7 +220,7 @@ export default function InformationList({
         <div className="ui-inline-actions">
           {(['text', 'image', 'video', 'link', 'file'] as const).map((kind) => (
             <Button key={kind} variant="secondary" onClick={() => void add(kind)}>
-              Add {kind}
+              Add {kind === 'text' ? textLabel : kind}
             </Button>
           ))}
         </div>

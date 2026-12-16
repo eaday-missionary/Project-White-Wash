@@ -50,9 +50,10 @@ export default function MediaFields({
       {files.map((file, index) => (
         <div className="editor-form" key={`${file}-${index}`}>
           {kind === 'image' ? (
-            <SharedImage className="tutorial-image" src={imageSource(file)} alt={file} />
+            <SharedImage expandable className="tutorial-image" src={imageSource(file)} alt={file} />
           ) : (
             <SharedVideo
+              expandable
               key={revision}
               className="tutorial-video"
               src={`${videoSource(file)}?revision=${revision}`}
