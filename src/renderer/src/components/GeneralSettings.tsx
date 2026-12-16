@@ -26,6 +26,7 @@ export default function GeneralSettings({
   return (
     <form
       className="planner-general"
+      data-unsaved={Object.keys(changes).length > 0}
       onSubmit={(e) => {
         e.preventDefault()
         const ok = save({ ...draft, stayingMessage: draft.stayingMessage.trim() })

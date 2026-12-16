@@ -107,7 +107,7 @@ const server = createServer(
         return
       }
       if (req.method === 'GET' && req.url === '/snapshot') {
-        reply(200, store.snapshot())
+        reply(200, { ...store.snapshot(), protocol: 1 })
         return
       }
       if (req.method === 'GET' && req.url === '/events') {

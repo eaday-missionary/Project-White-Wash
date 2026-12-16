@@ -1,20 +1,28 @@
+import Updates from './Updates'
 import { useEffect, useState, type JSX } from 'react'
 import type { OfficeSettings, RecordData } from '../../../shared/office'
 import { draftEvents, dirtyDrafts } from '../data/editors'
 import { officeClient, recordsFrom } from '../data/officeClient'
 
 export default function OfficeBar({
+  canRestart,
   saveAll,
   error
 }: {
+  canRestart: boolean
   saveAll: () => Promise<void>
   error: string
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const [settings, setSettings] = useState<OfficeSettings>()
+  const [original, setOriginal] = useState<OfficeSettings>()
+  const changed = JSON.stringify(original) !== JSON.stringify(settings)
   const [message, setMessage] = useState('')
   useEffect(() => {
-    void window.api.office.settings().then(setSettings)
+    void window.api.office.settings().then((value) => {
+      setSettings(value)
+      setOriginal(value)
+    })
   }, [])
   const [, render] = useState(0)
   useEffect(() => {
@@ -90,7 +98,14 @@ export default function OfficeBar({
       >
         Save all
       </button>{' '}
-      <button onClick={() => setOpen(!open)}>Office settings</button>
+      <button onClick={() => setOpen(!open)}>Office settings{changed ? ' *' : ''}</button>{' '}
+      <Updates
+        settingsChanged={changed}
+        canRestart={
+          canRestart && !changed && !open && (settings?.mode === 'standalone' || !!client)
+        }
+        saveAll={saveAll}
+      />
       {(error || message) && <p role="alert">{error || message}</p>}
       {client?.conflict && (
         <section aria-label="Resolve save conflict">
@@ -183,12 +198,19 @@ export default function OfficeBar({
             onClick={() =>
               void window.api.office
                 .configure(settings)
-                .then(() => location.reload())
+                .then(() => {
+                  setOriginal(settings)
+                  // Let the unload guard observe the saved settings.
+                  setTimeout(() => location.reload(), 0)
+                })
                 .catch((e) => setMessage(e.message))
             }
           >
             Apply and reload
           </button>{' '}
+          {changed && (
+            <button onClick={() => setSettings(original)}>Discard settings changes</button>
+          )}{' '}
           <button
             onClick={() =>
               void window.api.office

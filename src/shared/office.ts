@@ -34,6 +34,7 @@ export interface Operation {
   initialize?: boolean
 }
 export interface Snapshot {
+  protocol?: number
   cursor: number
   records: RecordData[]
   officeId: string

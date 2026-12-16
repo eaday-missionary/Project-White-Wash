@@ -4,6 +4,45 @@ An Electron application with React and TypeScript
 A local Windows 11 application for Tech Office
 training, resources, and transfer planning.
 
+## Windows updates and recovery
+
+For versions through 1.0.2, save your work, close the app and run the 1.0.3 or newer
+setup executable once over the existing installation under the same Windows account.
+Keep the existing app installed. The installed app checks GitHub at startup and
+every six hours. Use **Updates** beside **Office settings** to check manually,
+read release notes and download. Finish editing, resolve outstanding saves,
+close settings and return to the Dashboard to choose **Restart and update**.
+In office mode reconnect to the same compatible server first. The server is
+maintained separately. Earlier servers without a protocol field use protocol 1.
+
+**Updates → Open backups** opens `%APPDATA%\Project White Wash\update-backups`.
+Keep these folders private. They include local records, drafts, legacy media
+and settings that may contain a Windows-encrypted credential. Back up OneDrive
+and the office database separately. Backups stay on this computer until manually
+removed. Leave room for two copies of local data per upgrade.
+
+- Before installation the app saves a logical `local-storage.json` snapshot.
+- The first packaged launch of a different version copies the closed
+  `Local Storage` directory before migrating the profile. A failed backup
+  blocks migration. Ignore incomplete folders ending in `.partial`.
+- To recover on the same account, close White Wash, make a separate copy of
+  the current profile and select a complete `before-start` backup using
+  `backup.json`. Restore its profile files and folders into a fresh profile
+  at the original path. Replace the entire Local Storage folder as a unit.
+  Leave out backup.json. Start a compatible app version and review your records
+  before editing. A pre-install JSON export is for record recovery and cannot
+  be substituted for a LevelDB directory.
+
+### Publishing a Windows update
+
+Keep the app ID, product name and executable name stable. Increase the package
+version with `npm version patch --no-git-tag-version`, run `npm run test:updates`
+and `npm run test:office`, commit and push. Build using `npm run build:win`.
+Create a stable GitHub release tagged `vX.Y.Z` at that commit with release notes.
+Attach the matching setup EXE, its .blockmap and latest.yml from the same build
+before publishing as latest. Never attach profile data. The integration test
+uses a temporary profile and local feed and intercepts the installer launch.
+
 ## Media storage
 
 Development and installed builds use the same OneDrive media library:
