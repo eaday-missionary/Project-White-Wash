@@ -316,21 +316,7 @@ button:focus-visible {
 }
 
 .nav-button.active {
-  background: var(--selected-button-background);
   color: var(--text-emphasis);
-}
-
-.nav-button.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 6px;
-  height: 24px;
-  border: solid var(--accent-rust);
-  border-width: 2px 0 2px 2px;
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 
 .nav-brush {
@@ -494,38 +480,6 @@ button:focus-visible {
   margin-top: auto;
   color: var(--accent);
   font-size: 12px;
-}
-
-/* ===================================
-   Placeholder Pages
-=================================== */
-
-.placeholder-card {
-  max-width: 600px;
-  padding: 35px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.placeholder-label {
-  color: var(--accent);
-  font-size: 11px;
-  letter-spacing: 2px;
-}
-
-.placeholder-card h2 {
-  margin: 18px 0 10px;
-}
-
-.placeholder-card p {
-  color: var(--text-secondary);
-  line-height: 1.7;
-  font-size: 14px;
-}
-
-.placeholder-card .ui-button {
-  margin-top: 20px;
 }
 
 /* ===================================
@@ -723,11 +677,6 @@ button:focus-visible {
   border-color: var(--accent-rust);
 }
 
-.eyebrow,
-.placeholder-label {
+.eyebrow {
   color: var(--accent-label);
-}
-
-.placeholder-card {
-  border-top-color: var(--accent-line);
 }

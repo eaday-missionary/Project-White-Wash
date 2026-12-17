@@ -112,12 +112,24 @@ if (!process.versions.electron) {
         await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', {
           enabled: true
         })
-        await waitFor(`${paths}.length === 8`)
+        await waitFor(`${paths}.length === 6`)
         assert.equal(await evaluate(`document.querySelector('.sidebar').hidden`), true)
         await click('.sidebar-toggle')
         await waitFor(`!document.querySelector('.sidebar').hidden`)
         await click('.nav-button:nth-child(2)')
         await waitFor(`document.querySelector('main h1')?.textContent === 'Transfer Planner'`)
+        assert.equal(
+          await evaluate(
+            `getComputedStyle(document.querySelector('.nav-button.active')).backgroundColor`
+          ),
+          'rgba(0, 0, 0, 0)'
+        )
+        assert.equal(
+          await evaluate(
+            `getComputedStyle(document.querySelector('.nav-button.active'), '::before').content`
+          ),
+          'none'
+        )
         assert.equal(await evaluate(`document.querySelector('.sidebar').hidden`), false)
         assert.equal(
           await evaluate(`(() => {
@@ -130,7 +142,7 @@ if (!process.versions.electron) {
           true
         )
         await click('.sidebar-home')
-        await waitFor(`${paths}.length === 8`)
+        await waitFor(`${paths}.length === 6`)
         assert.equal(await evaluate(`document.querySelector('.sidebar').hidden`), false)
         await click('.sidebar-toggle')
         await waitFor(`document.querySelector('.sidebar').hidden`)
@@ -162,9 +174,7 @@ if (!process.versions.electron) {
           ['playground', 'UI Playground'],
           ['tree-of-wisdom', 'Tree of Wisdom'],
           ['the-web', 'The Web'],
-          ['tech-support', 'Tech Support'],
-          ['media-repository', 'Media Repository'],
-          ['secret-scrolls', 'Secret Scrolls']
+          ['media-repository', 'Media Repository']
         ]) {
           await click(`[data-item-id="${id}"]`)
           await waitFor(
@@ -675,27 +685,10 @@ if (!process.versions.electron) {
             await waitForBranch('Reference guide')
             await waitFor(`document.querySelector('${nodes}')?.textContent === 'More resources'`)
           }
-          if (
-            [
-              'tree-of-wisdom',
-              'the-web',
-              'tech-support',
-              'media-repository',
-              'secret-scrolls'
-            ].includes(id)
-          ) {
-            if (id === 'tree-of-wisdom' || id === 'the-web' || id === 'media-repository') {
-              if (id === 'the-web')
-                await waitFor(`!!document.querySelector('.knowledge-web canvas')`)
-              await click('.sidebar-home')
-            } else {
-              assert.equal(
-                await evaluate(`document.querySelector('.placeholder-card h2')?.textContent`),
-                'Coming Soon'
-              )
-              await click('.placeholder-card button')
-            }
-            await waitFor(`${paths}.length === 8`)
+          if (['tree-of-wisdom', 'the-web', 'media-repository'].includes(id)) {
+            if (id === 'the-web') await waitFor(`!!document.querySelector('.knowledge-web canvas')`)
+            await click('.sidebar-home')
+            await waitFor(`${paths}.length === 6`)
             await click('.sidebar-toggle')
             await evaluate(
               `[...document.querySelectorAll('.nav-button')].find(button => button.textContent.endsWith(${JSON.stringify(title)})).click()`
@@ -1113,7 +1106,7 @@ if (!process.versions.electron) {
             await click('.sidebar-toggle')
           }
           await click('.sidebar-home')
-          await waitFor(`${paths}.length === 8`)
+          await waitFor(`${paths}.length === 6`)
         }
         await evaluate(`${paths}[0].focus()`)
         await key('Right')
@@ -1121,7 +1114,7 @@ if (!process.versions.electron) {
         await key('Return')
         await waitFor(`document.querySelector('main h1')?.textContent === 'Useful Software'`)
         await click('.nav-button')
-        await waitFor(`${paths}.length === 8`)
+        await waitFor(`${paths}.length === 6`)
         await click('.sidebar-toggle')
         await waitFor(`document.querySelector('.sidebar').hidden`)
         await new Promise((resolve) => setTimeout(resolve, 250))
@@ -1259,7 +1252,7 @@ if (!process.versions.electron) {
           await waitFor(
             `document.querySelector('.radial-background').getAttribute('width') === String(document.querySelector('main').clientWidth)`
           )
-          assert.equal(await evaluate(`${paths}.length`), 8)
+          assert.equal(await evaluate(`${paths}.length`), 6)
         }
         win.setContentSize(1200, 800)
         await waitFor(

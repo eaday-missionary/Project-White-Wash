@@ -180,7 +180,7 @@ if (!process.versions.electron) {
         )
         assert.deepEqual(await fs.readFile(destination), await fs.readFile(source))
         selectedFile = source
-        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
+        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 6`)
         await evaluate(
           `document.querySelector('[data-item-id="tree-of-wisdom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
         )
@@ -279,7 +279,7 @@ if (!process.versions.electron) {
           true
         )
         win.webContents.reload()
-        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 8`)
+        await waitFor(`document.querySelectorAll('.radial-segment-path').length === 6`)
         await evaluate(
           `document.querySelector('[data-item-id="tree-of-wisdom"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`
         )

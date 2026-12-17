@@ -10,14 +10,12 @@ import Sidebar, { type PageId } from './components/Sidebar'
 import TitleBar from './components/TitleBar'
 
 import DashboardPage from './pages/DashboardPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import UIPlaygroundPage from './pages/UIPlaygroundPage'
 import SoftwarePage from './pages/SoftwarePage'
 import TransferPlannerPage from './pages/TransferPlannerPage'
 import MediaRepositoryPage from './pages/MediaRepositoryPage'
 
 import defaultSoftware from './data/software.json'
-import { additionalPages } from './data/placeholderPages'
 
 import type { AppContent } from './types/resources'
 
@@ -189,14 +187,6 @@ function App(): JSX.Element {
           <Suspense fallback={<p>Loading The Web...</p>}>
             <KnowledgeWeb />
           </Suspense>
-        )
-      case 'tech-support':
-      case 'secret-scrolls':
-        return (
-          <PlaceholderPage
-            title={additionalPages[currentPage]}
-            onReturn={() => setCurrentPage('dashboard')}
-          />
         )
     }
   }

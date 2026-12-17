@@ -1,5 +1,4 @@
 import { useRef, useState, type JSX } from 'react'
-import { additionalPages } from '../data/placeholderPages'
 import { brushUrls } from './RadialMenu/brushImages'
 
 export type PageId =
@@ -8,7 +7,8 @@ export type PageId =
   | 'software'
   | 'media-repository'
   | 'playground'
-  | keyof typeof additionalPages
+  | 'tree-of-wisdom'
+  | 'the-web'
 
 type SidebarProps = {
   currentPage: PageId
@@ -21,7 +21,8 @@ const menuItems: { id: PageId; label: string }[] = [
   { id: 'software', label: 'Software' },
   { id: 'media-repository', label: 'Media Repository' },
   { id: 'playground', label: 'UI Playground' },
-  ...Object.entries(additionalPages).map(([id, label]) => ({ id: id as PageId, label }))
+  { id: 'tree-of-wisdom', label: 'Tree of Wisdom' },
+  { id: 'the-web', label: 'The Web' }
 ]
 
 export default function Sidebar({ currentPage, onNavigate }: SidebarProps): JSX.Element {
