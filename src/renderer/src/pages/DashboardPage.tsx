@@ -2,7 +2,6 @@ import { lazy, Suspense, useMemo, useState, type ReactNode, type JSX } from 'rea
 import { RadialMenu } from '../components/RadialMenu'
 import type { RadialMenuItem } from '../components/RadialMenu'
 import type { PageId } from '../components/Sidebar'
-import { additionalPages } from '../data/placeholderPages'
 import '../assets/DashboardPage.css'
 
 const DevelopmentPlayground = import.meta.env.DEV
@@ -94,23 +93,46 @@ const features: {
       </svg>
     )
   },
-  ...Object.entries(additionalPages).map(([id, title]) => ({
-    id: id as PageId,
-    title,
-    description: id === 'the-web' ? 'Explore your knowledge in a living 3D web.' : 'Coming soon.',
+  {
+    id: 'tree-of-wisdom',
+    title: 'Tree of Wisdom',
+    description: 'Explore branching guides and everyday Tech Office knowledge.',
     icon: (
       <svg
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
       >
-        <rect x="4" y="3" width="16" height="18" rx="2" />
-        <path d="M8 8h8M8 12h8M8 16h5" />
+        <path d="M8 15H5a3 3 0 0 1-1.6-5.5A3.5 3.5 0 0 1 7 5a5.2 5.2 0 0 1 10 0 3.5 3.5 0 0 1 3.6 4.5A3 3 0 0 1 19 15h-3" />
+        <path d="M12 7v10m0-5L8 8m4 6 5-5m-5 8-3 4m3-4 3 4m-3-4v5M8 12l4 3m0-4 3-4M6 21h3m6 0h3" />
       </svg>
     )
-  }))
+  },
+  {
+    id: 'the-web',
+    title: 'The Web',
+    description: 'Explore your knowledge in a living 3D web.',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="4" y="10" width="16" height="12" rx="2" />
+        <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+        <circle cx="12" cy="15" r="1.5" />
+        <path d="M12 16.5V19" />
+      </svg>
+    )
+  }
 ]
 
 export default function DashboardPage({ onNavigate }: DashboardProps): JSX.Element {

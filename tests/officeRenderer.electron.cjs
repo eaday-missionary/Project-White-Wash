@@ -91,7 +91,7 @@ if (!process.versions.electron) {
           `(() => { const l = [...document.querySelectorAll('.editor-form label')].find(l => l.textContent.trim() === ${JSON.stringify(label)}); const input = l.control || l.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(value)}); input.dispatchEvent(new Event('input',{bubbles:true})) })()`
         )
       const softwarePage = async () => {
-        await wait(`document.querySelectorAll('.radial-segment-path').length === 8`)
+        await wait(`document.querySelectorAll('.radial-segment-path').length === 6`)
         await run(`document.querySelector('.sidebar-toggle').click()`)
         await click('Software', '.nav-list')
         await wait(`document.querySelector('h1')?.textContent === 'Useful Software'`)
