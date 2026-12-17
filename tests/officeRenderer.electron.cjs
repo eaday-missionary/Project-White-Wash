@@ -136,7 +136,11 @@ if (!process.versions.electron) {
           }
         ]
       })
-      await click('Office settings')
+      assert.equal(
+        await run(`!!document.querySelector('[aria-label="Office connection settings"]')`),
+        false,
+        'manual refresh is available with office settings collapsed'
+      )
       await click('Refresh')
       await wait(`document.body.textContent.includes('Refreshed from server. Office revision 3.')`)
       assert.ok(

@@ -56,7 +56,7 @@ function bindCamera(
     if (event.type !== 'pan:change') return
     const centerX = canvas.clientWidth / 2
     const centerY = canvas.clientHeight / 2
-    // Wrapped branch rows must remain reachable at every zoom level.
+    // All branch nodes must remain reachable at every zoom level.
     const points = [...positions.values()]
     const limitX = Math.max(
       centerX * 0.7,

@@ -58,7 +58,6 @@ export function hangingTreeLayout(
   anchorId: string | undefined,
   width: number,
   height: number,
-  time = 0,
   labels: readonly { width: number; height: number }[] = []
 ): HangingLayout {
   const treeWidth = Math.min(width * 0.94, height * 1.42)
@@ -73,23 +72,20 @@ export function hangingTreeLayout(
   const widest = Math.max(0, ...labels.map((label) => label.width))
   const tallest = Math.max(0, ...labels.map((label) => label.height))
   if (!anchorId) return canopy(tree, children, widest, tallest)
-  positions.set(anchorId, { x: 0, y: -height * 0.28 })
-  const pitch = Math.max(112, widest * 1.08 + 16)
-  const rowHeight = Math.max(145, tallest * 1.08 + 40)
-  const columns = 5
+  positions.set(anchorId, { x: 0, y: 0 })
+  // The chord between neighbours must leave room for both labels and hover.
+  const spacing = Math.hypot(Math.max(72, widest), Math.max(72, tallest)) * 1.08 + 24
+  const radius = Math.max(
+    160,
+    Math.min(width, height) * 0.32,
+    spacing,
+    children.length > 1 ? spacing / (2 * Math.sin(Math.PI / children.length)) : 0
+  )
   children.forEach((id, index) => {
-    const row = Math.floor(index / columns)
-    const count = Math.min(columns, children.length - row * columns)
-    const slot = count === 1 ? 0 : (index % columns) / (count - 1) - 0.5
-    const x = slot * Math.max(width * 0.72, (count - 1) * pitch)
-    const phase = [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0)
-    const sway = Math.sin(time * 0.65 + phase) * 4
+    const angle = -Math.PI / 2 + (index * Math.PI * 2) / children.length
     positions.set(id, {
-      x: x + sway,
-      y:
-        Math.max(height * 0.12, -height * 0.28 + tallest * 1.08 + 16) +
-        Math.abs(slot) * 50 +
-        row * rowHeight
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius
     })
   })
   return { tree, positions, scale: 1 }

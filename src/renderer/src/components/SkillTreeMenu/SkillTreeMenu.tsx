@@ -91,7 +91,7 @@ export default function SkillTreeMenu({
         : undefined
   const branchColor = theme.edge?.color ?? expertreeTheme.edge.color
   const graph = useMemo(() => createSkillGraph(definition, branchColor), [definition, branchColor])
-  // The tree renderer draws the vines. Hide the automatic dotted parent lines.
+  // The tree renderer draws solid connections. Hide the automatic dotted parent lines.
   const canvasTheme = useMemo(
     () => ({ ...theme, edge: { ...theme.edge, color: 'transparent' } }),
     [theme]

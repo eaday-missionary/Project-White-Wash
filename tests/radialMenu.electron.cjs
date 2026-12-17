@@ -222,7 +222,7 @@ if (!process.versions.electron) {
                 `document.querySelector('${current}')?.textContent === ${JSON.stringify(label)}`
               )
 
-            // Use the rendered label to aim a real pointer click at the moving canvas node.
+            // Use the rendered label to aim a real pointer click at the canvas node.
             const canvasNode = (label) =>
               evaluate(`new Promise((resolve, reject) => {
                 const canvas = document.querySelector('${canvas}');
@@ -230,6 +230,9 @@ if (!process.versions.electron) {
                 const fillText = ctx.fillText;
                 const arc = ctx.arc;
                 const stroke = ctx.stroke;
+                const fill = ctx.fill;
+                const connections = [];
+                let labelShadow;
                 const drawImage = ctx.drawImage;
                 const artwork = [];
                 let nodeCenter;
@@ -242,6 +245,7 @@ if (!process.versions.electron) {
                   ctx.fillText = fillText;
                   ctx.arc = arc;
                   ctx.stroke = stroke;
+                  ctx.fill = fill;
                   ctx.drawImage = drawImage;
                 };
                 const timeout = setTimeout(() => {
@@ -252,7 +256,13 @@ if (!process.versions.electron) {
                   arc.call(this, x, y, radius, ...rest);
                 };
                 ctx.stroke = function(...args) {
+                  if (this.strokeStyle === '#ffffff' && this.lineWidth === 5)
+                    connections.push({glow: this.shadowBlur});
                   stroke.apply(this, args);
+                };
+                ctx.fill = function(...args) {
+                  labelShadow = this.shadowBlur;
+                  fill.apply(this, args);
                 };
                 ctx.drawImage = function(image, ...args) {
                   artwork.push(image.src.split('/').pop());
@@ -282,7 +292,7 @@ if (!process.versions.electron) {
                            y: Math.round(r.y + p.y * r.height / canvas.height - offset),
                            panX: cameraPanX * r.width / canvas.width,
                            zoom: transform.a * r.width / canvas.width,
-                           nodeGlow, nodeArtwork, artwork, renderedLabel});
+                           nodeGlow, labelShadow, connections, nodeArtwork, artwork, renderedLabel});
                 };
               })`)
             const clickPoint = ({ x, y }) => {
@@ -422,8 +432,29 @@ if (!process.versions.electron) {
               workstation.artwork.some((name) => name.startsWith('Tree')),
               false
             )
-            assert.equal(workstation.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 3)
-            assert.ok(workstation.y > (await canvasNode('Foundations')).y + 60)
+            assert.equal(workstation.artwork.filter((name) => /^vines[1-5]/.test(name)).length, 0)
+            assert.equal(workstation.connections.length, 2)
+            assert.equal(workstation.labelShadow, workstation.nodeGlow)
+            const parentPosition = await canvasNode('Foundations')
+            const networking = await canvasNode('Networking')
+            assert.ok(Math.abs(workstation.x - parentPosition.x) < 2)
+            assert.ok(workstation.y < parentPosition.y - 60)
+            assert.ok(networking.y > parentPosition.y + 60)
+            win.webContents.sendInputEvent({
+              type: 'mouseMove',
+              x: workstation.x,
+              y: workstation.y
+            })
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            assert.equal(
+              (await canvasNode('Workstation')).connections.filter((line) => line.glow > 0).length,
+              1
+            )
+            win.webContents.sendInputEvent({ type: 'mouseMove', x: 0, y: 0 })
+            await new Promise((resolve) => setTimeout(resolve, 100))
+            assert.ok(
+              (await canvasNode('Workstation')).connections.every((line) => line.glow === 0)
+            )
             await new Promise((resolve) => setTimeout(resolve, 600))
             await require('node:fs/promises').writeFile(
               path.join(require('node:os').tmpdir(), 'white-wash-tree-branch.png'),
