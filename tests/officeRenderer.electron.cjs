@@ -16,6 +16,7 @@ if (!process.versions.electron) {
   })
 } else {
   const { app, BrowserWindow, ipcMain } = require('electron')
+  ipcMain.handle('updates:action', () => ({ current: 'test', phase: 'disabled' }))
   const temp = process.env.WHITE_WASH_OFFICE_TEST
   app.setPath('userData', temp)
   setTimeout(() => {
@@ -135,8 +136,13 @@ if (!process.versions.electron) {
           }
         ]
       })
-      win.webContents.send('office:changed')
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await click('Office settings')
+      await click('Refresh')
+      await wait(`document.body.textContent.includes('Refreshed from server. Office revision 3.')`)
+      assert.ok(
+        await run(`Object.values(localStorage).some(v => v.includes('Other computer version'))`),
+        'manual refresh persists the latest server content'
+      )
       assert.equal(
         await run(`document.querySelector('.editor-form input').value`),
         'Autosaved office resource',
@@ -160,6 +166,13 @@ if (!process.versions.electron) {
       console.log('Office UI: conflict resolved')
       online = false
       await field('Name', 'Offline retained work')
+      await click('Refresh')
+      await wait(`document.body.textContent.includes('Refresh failed.')`)
+      assert.equal(
+        await run(`document.querySelector('.editor-form input').value`),
+        'Offline retained work',
+        'failed manual refresh preserves unsaved editor text'
+      )
       await click('Save all')
       await wait(`document.body.textContent.includes('Test server offline')`)
       win.webContents.reload()

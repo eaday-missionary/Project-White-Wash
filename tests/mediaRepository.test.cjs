@@ -4,14 +4,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const os = require('node:os')
 const { test } = require('node:test')
-const ts = require('typescript')
-require.extensions['.ts'] = (mod, filename) =>
-  mod._compile(
-    ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-    }).outputText,
-    filename
-  )
+require('./registerTypescript.cjs')
 const {
   listRepository,
   repositoryPath,
@@ -19,8 +12,67 @@ const {
   copyRepositoryFile,
   resolveRepositoryRoot,
   renameRepositoryEntry,
+  markCollectionDeleted,
   repositoryCollections
 } = require('../src/main/mediaRepositoryFiles.ts')
+
+test('Files supports existing manifests, documents, nested folders and extensionless imports', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'white-wash-files-'))
+  try {
+    await fs.mkdir(path.join(root, 'Files'))
+    await fs.writeFile(
+      path.join(root, '.repository-collections.json'),
+      JSON.stringify({ images: 'Photos', videos: null })
+    )
+    const location = { kind: 'files', folders: [] }
+    assert.deepEqual(await repositoryCollections(root), {
+      images: 'Photos',
+      videos: null,
+      files: 'Files'
+    })
+    for (const name of [
+      'notes.txt',
+      'schedule.pdf',
+      'workbook.xlsx',
+      'README',
+      'image.png',
+      'video.mp4'
+    ])
+      await fs.writeFile(path.join(root, 'Files', name), name)
+    await fs.mkdir(path.join(root, 'Files', 'Temp'))
+    assert.deepEqual(
+      (await listRepository(root, location)).map((e) => e.name),
+      ['notes.txt', 'README', 'schedule.pdf', 'workbook.xlsx']
+    )
+    await createRepositoryFolder(root, location, 'Documents')
+    const nested = { kind: 'files', folders: ['Documents'] }
+    const source = path.join(root, 'Files', 'README')
+    await copyRepositoryFile(root, nested, source)
+    await copyRepositoryFile(root, nested, source)
+    assert.equal(
+      await fs.readFile(path.join(root, 'Files', 'Documents', 'README (1)'), 'utf8'),
+      'README'
+    )
+    await renameRepositoryEntry(root, nested, { name: 'README', type: 'file' }, 'Guide.txt')
+    assert.equal(
+      await fs.readFile(await repositoryPath(root, nested, 'Guide.txt'), 'utf8'),
+      'README'
+    )
+    await assert.rejects(repositoryPath(root, nested, '../notes.txt'))
+    await assert.rejects(copyRepositoryFile(root, nested, path.join(root, 'Files', 'image.png')))
+    await assert.rejects(
+      renameRepositoryEntry(root, nested, { name: 'Guide.txt', type: 'file' }, 'image.png')
+    )
+    await renameRepositoryEntry(root, location, undefined, 'Shared documents')
+    assert.equal((await repositoryCollections(root)).files, 'Shared documents')
+    assert.equal((await listRepository(root, nested)).length, 2)
+    await markCollectionDeleted(root, 'files')
+    assert.equal((await repositoryCollections(root)).files, null)
+    await assert.rejects(listRepository(root, location))
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
 
 test('default repository resolves under each user’s OneDrive; custom roots remain configurable', () => {
   const home = path.join(os.tmpdir(), 'Another user')

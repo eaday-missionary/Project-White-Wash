@@ -81,7 +81,8 @@ export default function SkillTreeNodeForm({
     async () => {
       await submit(true)
     },
-    () => {
+    (ids) => {
+      if (!ids.some((id) => id === 'roots:tree' || id.startsWith('node:'))) return
       clearDraft(key)
       onDiscard()
     }

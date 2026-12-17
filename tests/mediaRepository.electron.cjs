@@ -21,6 +21,11 @@ if (!process.versions.electron) {
 } else {
   const { app, BrowserWindow, dialog, ipcMain, net, shell } = require('electron')
   let revealed
+  let opened
+  shell.openPath = async (target) => {
+    opened = target
+    return ''
+  }
   const realSpawn = require('node:child_process').spawn
   require('node:child_process').spawn = (command, args, options) => {
     if (command !== 'explorer.exe') return realSpawn(command, args, options)
@@ -31,14 +36,7 @@ if (!process.versions.electron) {
     return child
   }
   app.setPath('userData', process.env.WHITE_WASH_REPOSITORY_TEST)
-  const ts = require('typescript')
-  require.extensions['.ts'] = (mod, filename) =>
-    mod._compile(
-      ts.transpileModule(require('node:fs').readFileSync(filename, 'utf8'), {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
-      }).outputText,
-      filename
-    )
+  require('./registerTypescript.cjs')
   const { registerContentHandlers } = require('../src/main/contentStore.ts')
   const { registerMediaRepository } = require('../src/main/mediaRepository.ts')
   const { registerOfficeBridge } = require('../src/main/officeBridge.ts')
@@ -52,6 +50,12 @@ if (!process.versions.electron) {
       await fs.mkdir(path.join(media, 'images', 'Events'), { recursive: true })
       await fs.mkdir(path.join(media, 'images', 'Temp'))
       await fs.mkdir(path.join(media, 'videos'), { recursive: true })
+      await fs.mkdir(path.join(media, 'Files', 'Documents'), { recursive: true })
+      await fs.writeFile(path.join(media, 'Files', 'guide.txt'), 'Shared guide')
+      await fs.writeFile(
+        path.join(media, '.repository-collections.json'),
+        JSON.stringify({ images: 'images', videos: 'videos' })
+      )
       const png = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
         'base64'
@@ -76,6 +80,7 @@ if (!process.versions.electron) {
           offscreen: !!process.env.WHITE_WASH_MEDIA_SCREENSHOT,
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
+          backgroundThrottling: false,
           autoplayPolicy: 'no-user-gesture-required'
         }
       })
@@ -101,7 +106,35 @@ if (!process.versions.electron) {
       await run(
         `[...document.querySelectorAll('.nav-button')].find(b => b.textContent.includes('Media Repository')).click(); document.querySelector('[aria-label="Close navigation menu"]').click()`
       )
-      await wait(`document.querySelectorAll('.repository-collection').length === 2`)
+      await wait(`document.querySelectorAll('.repository-collection').length === 3`)
+      await run(`document.querySelector('.repository-collection--files').click()`)
+      await wait(`document.querySelectorAll('.repository-tile').length === 1`)
+      await run(`document.querySelector('.repository-tile').focus()`)
+      assert.equal(
+        await run(
+          `document.querySelector('.repository-page img, .repository-page video, .repository-page iframe, .repository-page object, .repository-page embed') === null`
+        ),
+        true,
+        'Files never renders previews even on focus'
+      )
+      await run(`document.querySelector('.repository-tile').click()`)
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      assert.equal(opened, await fs.realpath(path.join(media, 'Files', 'guide.txt')))
+      assert.equal(await run(`document.querySelector('.repository-viewer') === null`), true)
+      const documentResponse = await net.fetch('repository-media://local/files/guide.txt')
+      assert.equal(
+        documentResponse.status,
+        400,
+        'Documents cannot be displayed through the media protocol'
+      )
+      await run(
+        `document.querySelector('.repository-tile').parentElement.querySelector('[aria-label="File location"]').click()`
+      )
+      await new Promise((resolve) => setTimeout(resolve, 200))
+      if (process.platform === 'win32') assert.deepEqual(revealed, ['/n,', '/select,', opened])
+      await run(`document.querySelector('.repository-subfolder').click()`)
+      await wait(`!!document.querySelector('.repository-empty')`)
+      await click('Media Repository')
       if (process.env.WHITE_WASH_MEDIA_SCREENSHOT)
         await fs.writeFile(
           process.env.WHITE_WASH_MEDIA_SCREENSHOT,
@@ -146,10 +179,7 @@ if (!process.versions.electron) {
       await click('Close ×')
       await wait(`!document.querySelector('.repository-viewer')`)
       // Generate a playable video to verify autoplay, controls, and range streaming.
-      const bytes = await run(
-        `(async () => { const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 64; const ctx = canvas.getContext('2d'); const stream = canvas.captureStream(10); const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' }); const chunks = []; recorder.ondataavailable = e => chunks.push(e.data); const done = new Promise(resolve => recorder.onstop = resolve); recorder.start(); const timer = setInterval(() => { ctx.fillStyle = 'red'; ctx.fillRect(0,0,64,64) }, 50); await new Promise(resolve => setTimeout(resolve, 1500)); recorder.stop(); await done; clearInterval(timer); stream.getTracks().forEach(t => t.stop()); return Array.from(new Uint8Array(await new Blob(chunks).arrayBuffer())) })()`
-      )
-      await fs.writeFile(path.join(media, 'videos', 'sample.webm'), Buffer.from(bytes))
+      await require('./videoFixture.cjs')(BrowserWindow, path.join(media, 'videos', 'sample.webm'))
       await click('Media Repository')
       await run(`document.querySelector('.repository-collection--videos').click()`)
       await wait(`document.querySelectorAll('.repository-tile').length === 1`)
@@ -195,6 +225,22 @@ if (!process.versions.electron) {
         `!document.querySelector('.repository-viewer') && !!document.querySelector('.repository-empty')`
       )
       assert.ok((await fs.stat(path.join(directory, 'trashed.webm'))).isFile())
+      // Simulate a second computer syncing changes into the selected library.
+      await fs.copyFile(
+        path.join(directory, 'trashed.webm'),
+        path.join(media, 'videos', 'remote.webm')
+      )
+      await wait("document.querySelectorAll('.repository-tile').length === 1")
+      const { renameRepositoryEntry } = require('../src/main/mediaRepositoryFiles.ts')
+      await renameRepositoryEntry(
+        media,
+        { kind: 'images', folders: [] },
+        undefined,
+        'Shared pictures'
+      )
+      const attachment = await net.fetch('app-image://local/sample.png')
+      assert.equal(attachment.status, 200)
+      assert.deepEqual(Buffer.from(await attachment.arrayBuffer()), png)
       console.log(
         'Media repository UI: navigation, real folders, imports, image viewer, video autoplay and streaming passed.'
       )

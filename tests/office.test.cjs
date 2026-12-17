@@ -41,6 +41,82 @@ test('shared attachments accept App-content references without allowing nested p
   )
 })
 
+test('node information and tutorial files sync safely alongside legacy data', async () => {
+  const { validValue } = await import('../out-server/shared/office.js')
+  const check = (information) =>
+    validValue('node', { id: 'x', label: 'X', children: [], information })
+  const file = { name: 'Meeting notes.pdf', stored: randomUUID() + '.pdf' }
+  const blocks = [
+    { kind: 'text', value: 'Hello' },
+    { kind: 'file', value: file }
+  ]
+  const info = { format: 'information', title: '', blocks }
+  assert.ok(check(info))
+  assert.ok(
+    check({
+      format: 'timeline',
+      steps: ['Hello', { body: 'World', links: ['https://example.com'] }]
+    })
+  )
+  assert.ok(
+    check({
+      format: 'tutorial',
+      tutorial: {
+        id: 'x',
+        title: 'Guide',
+        category: 'Test',
+        summary: '',
+        estimatedMinutes: 2,
+        files: [file],
+        steps: [{ title: 'Custom', body: 'Body', files: [file] }]
+      }
+    })
+  )
+  assert.equal(check({ ...info, blocks: [{ kind: 'link', value: 'file:///private' }] }), false)
+  file.stored = '../private'
+  assert.equal(check(info), false)
+})
+
+test('ordered tutorial blocks and optional titles validate with legacy fields and zero minutes', async () => {
+  const { tutorial, validBlocks } = await import('../out-server/shared/office.js')
+  const blocks = [
+    { kind: 'text', title: 'Reminder', value: 'Check the cable' },
+    { kind: 'image', title: '', value: 'image.png' },
+    { kind: 'link', title: 'Guide', value: 'https://example.com' },
+    { kind: 'video', value: 'App-content/video.webm' },
+    {
+      kind: 'file',
+      title: 'Spreadsheet',
+      value: { name: 'data.csv', stored: randomUUID() + '.csv' }
+    }
+  ]
+  const saved = {
+    id: 'x',
+    title: 'Guide',
+    category: 'Test',
+    summary: '',
+    estimatedMinutes: 0,
+    steps: [{ title: 'Step 1', body: 'Instructions', links: ['https://example.com/old'], blocks }]
+  }
+  assert.equal(tutorial(saved), true)
+  assert.equal(tutorial({ ...saved, estimatedMinutes: -1 }), false)
+  assert.equal(validBlocks([{ kind: 'text', value: 'Note', title: 42 }]), false)
+  assert.equal(validBlocks([{ kind: 'link', value: 'file:///private' }]), false)
+  assert.equal(validBlocks([{ kind: 'image', value: '../private.png' }]), false)
+  assert.equal(
+    tutorial({
+      ...saved,
+      steps: [
+        {
+          ...saved.steps[0],
+          blocks: [{ kind: 'file', value: { name: 'file.csv', stored: '../private' } }]
+        }
+      ]
+    }),
+    false
+  )
+})
+
 test('transfer planner records share, validate, delete and reject concurrent overwrites', async () => {
   const db = await database()
   const row = {
@@ -181,6 +257,35 @@ async function database() {
   const { OfficeDatabase } = await import('../out-server/server/database/store.js')
   return new OfficeDatabase(':memory:')
 }
+test('office excludes local preferences and saves linked areas without requiring terminals', async () => {
+  const db = await database()
+  const { defaultGeneralSettings } = await import('../out-server/shared/tickets.js')
+  const area = (id, name, linked) => ({
+    id: 'route-area:' + id,
+    kind: 'route-area',
+    base: 0,
+    value: { id, name, notes: '', zone: '경기', connectedAreas: [linked], stations: [] }
+  })
+  const settings = {
+    id: 'planner-settings:general',
+    kind: 'planner-settings',
+    base: 0,
+    value: { ...defaultGeneralSettings, zoneBy: 'newArea' }
+  }
+  try {
+    const a = area('a', '수지', 'b'),
+      b = area('b', '분당', 'a')
+    assert.equal(db.commit(operation({ ...a, value: { ...a.value, zone: 'Invalid' } })).status, 400)
+    assert.equal(db.commit(operation(area('a', '수지', 'a'))).status, 400)
+    assert.equal(db.commit(operation(settings)).status, 400)
+    assert.equal(db.commit(operation(a, b)).status, 200)
+    const records = db.snapshot().records
+    assert.deepEqual(records.find((r) => r.id === a.id).value, a.value)
+    assert.ok(!records.some((r) => r.kind === 'planner-settings'))
+  } finally {
+    db.db.close()
+  }
+})
 test('route planner records validate, reject one-way links and save cleanup as one transaction', async () => {
   const db = await database()
   const station = {
@@ -257,8 +362,8 @@ function loadTS(filename, globals = {}) {
   const customRequire = (id) =>
     id.endsWith('shared/office')
       ? loadTS('src/shared/office.ts')
-      : id === './tickets.js'
-        ? loadTS('src/shared/tickets.ts')
+      : ['./tickets.js', './routes.js'].includes(id)
+        ? loadTS('src/shared/' + path.basename(id, '.js') + '.ts')
         : require(id)
   vm.runInNewContext(
     source,
@@ -517,6 +622,97 @@ function clientHarness() {
     storage
   }
 }
+
+test('text-only Information saves, syncs and deletes without losing the node or branches', async () => {
+  const db = await database()
+  const h = clientHarness()
+  const a = new h.OfficeClient('information-a')
+  const b = new h.OfficeClient('information-b')
+  h.setRequest(async (route, op) =>
+    route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+  )
+  try {
+    await a.pull()
+    const content = { software: [], tutorials: [] }
+    const tree = [{ id: 'notes', label: 'Notes', children: [{ id: 'child', label: 'Child' }] }]
+    a.stage([], h.recordsFrom(content, tree))
+    await a.save()
+    const edited = structuredClone(tree)
+    edited[0].information = {
+      format: 'information',
+      title: '',
+      blocks: [{ kind: 'text', value: 'Just text, with no title or attachments.' }]
+    }
+    a.stage(h.recordsFrom(content, tree), h.recordsFrom(content, edited))
+    await a.save()
+    await b.pull()
+    assert.equal(b.snapshot.treeContentVersion, 1)
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(h.contentFrom(b.records).roots[0].information)),
+      edited[0].information
+    )
+    b.stage(h.recordsFrom(content, edited), h.recordsFrom(content, tree))
+    await b.save()
+    await a.pull()
+    assert.equal(h.contentFrom(a.records).roots[0].information, undefined)
+    assert.equal(h.contentFrom(a.records).roots[0].label, 'Notes')
+    assert.equal(h.contentFrom(a.records).roots[0].children[0].id, 'child')
+  } finally {
+    db.db.close()
+  }
+})
+
+test('a legacy server rejection explains the server update and retains Information for retry', async () => {
+  const db = await database()
+  const h = clientHarness()
+  const client = new h.OfficeClient('legacy-information')
+  const tree = [
+    {
+      id: 'notes',
+      label: 'Notes',
+      information: {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'text', value: 'Keep my notes' }]
+      }
+    }
+  ]
+  const records = h.recordsFrom({ software: [], tutorials: [] }, tree)
+  client.stage([], records)
+  h.setRequest(async () => ({
+    status: 400,
+    body: { message: 'Invalid record; check required fields, links and attachments.' }
+  }))
+  await assert.rejects(client.save(), /Update the office server/)
+  assert.equal(client.pending.length, records.length)
+  assert.equal(client.inFlight, undefined)
+  const restored = new h.OfficeClient('legacy-information')
+  h.setRequest(async (_route, op) => db.commit(op))
+  try {
+    await restored.save()
+    assert.equal(restored.pending.length, 0)
+    assert.equal(
+      db.snapshot().records.find((r) => r.kind === 'node').value.information.blocks[0].value,
+      'Keep my notes'
+    )
+  } finally {
+    db.db.close()
+  }
+})
+test('incompatible office protocol blocks writes until a supported snapshot arrives', async () => {
+  const h = clientHarness()
+  const client = new h.OfficeClient('protocol-test')
+  const snapshot = { officeId: 'office', cursor: 1, records: [] }
+  h.setRequest(async () => ({ status: 200, body: { ...snapshot, protocol: 2 } }))
+  await client.pull()
+  assert.match(client.status, /Incompatible/)
+  assert.equal(client.snapshot.cursor, 0)
+  await assert.rejects(client.save(), /Incompatible/)
+  h.setRequest(async () => ({ status: 200, body: snapshot }))
+  await client.pull()
+  assert.equal(client.snapshot.cursor, 1)
+  await client.save()
+})
 test('lost response survives restart and retry, edits during save remain pending', async () => {
   const db = await database(),
     h = clientHarness()
@@ -629,6 +825,171 @@ test('new editor retains its creation baseline after autosave and remote changes
     await assert.rejects(c.save())
     assert.equal(c.status, 'Conflict')
     assert.equal(db.snapshot().records[0].value.name, 'someone else')
+  } finally {
+    db.db.close()
+  }
+})
+
+test('two office clients share the web, nested tree items and software without sharing settings', async () => {
+  const db = await database(),
+    h = clientHarness()
+  const a = new h.OfficeClient('a'),
+    b = new h.OfficeClient('b')
+  h.setRequest(async (route, op) =>
+    route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+  )
+  try {
+    await Promise.all([a.pull(), b.pull()])
+    const tree = [
+      {
+        id: 'parent',
+        label: 'Parent',
+        information: {
+          format: 'timeline',
+          steps: [
+            { body: 'Watch', videoFiles: ['App-content/clip.webm'], links: ['https://example.com'] }
+          ]
+        },
+        children: [
+          {
+            id: 'child',
+            label: 'Child',
+            information: {
+              format: 'tutorial',
+              tutorial: {
+                id: 'guide',
+                category: 'training',
+                title: 'Guide',
+                summary: '',
+                estimatedMinutes: 4,
+                steps: [{ title: 'Start', body: 'First', imageFiles: ['App-content/image.png'] }]
+              }
+            },
+            children: []
+          }
+        ]
+      }
+    ]
+    const content = { software: [software('app').value], tutorials: [] }
+    const graph = {
+      id: 'web:graph',
+      kind: 'web',
+      revision: 0,
+      value: {
+        id: 'graph',
+        nodes: [
+          {
+            id: 'a',
+            name: 'A',
+            importance: 2,
+            position: [1, 2, 3],
+            color: '#abcdef',
+            information: {
+              format: 'information',
+              title: 'Web attachments',
+              blocks: [
+                { kind: 'text', value: 'Notes attached to this node.' },
+                { kind: 'link', value: 'https://example.com' },
+                { kind: 'image', value: 'App-content/image.png' },
+                { kind: 'video', value: 'App-content/video.webm' },
+                {
+                  kind: 'file',
+                  value: {
+                    name: 'Reference.pdf',
+                    stored: '12345678-1234-1234-1234-123456789012.pdf'
+                  }
+                }
+              ]
+            }
+          },
+          { id: 'b', name: 'B', importance: 2, position: [3, 2, 1] }
+        ],
+        links: [{ source: 'a', target: 'b' }]
+      }
+    }
+    a.stage(
+      [],
+      [
+        ...h.recordsFrom(content, tree),
+        graph,
+        { id: 'planner-settings:general', kind: 'planner-settings', value: { id: 'general' } }
+      ]
+    )
+    await a.save()
+    await b.pull()
+    assert.deepEqual(JSON.parse(JSON.stringify(h.contentFrom(b.records))), { content, roots: tree })
+    assert.equal(
+      b.records.some((r) => r.kind === 'planner-settings'),
+      false
+    )
+    assert.deepEqual(b.records.find((r) => r.kind === 'web').value, graph.value)
+    const moved = structuredClone(graph)
+    moved.value.nodes[1].position = [5, 6, 7]
+    b.stage([graph], [moved])
+    await b.save()
+    await a.pull()
+    assert.deepEqual(a.records.find((r) => r.kind === 'web').value, moved.value)
+    for (const information of [
+      { format: 'tutorial', tutorial: tree[0].children[0].information.tutorial },
+      { format: 'information', title: '', blocks: [] },
+      {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'link', value: 'javascript:alert(1)' }]
+      },
+      { format: 'information', title: '', blocks: [{ kind: 'image', value: '../image.png' }] },
+      {
+        format: 'information',
+        title: '',
+        blocks: [{ kind: 'file', value: { name: 'bad', stored: '../file' } }]
+      }
+    ]) {
+      const invalid = structuredClone(moved)
+      invalid.value.nodes[0].information = information
+      assert.equal(db.commit(operation({ ...invalid, base: 2 })).status, 400)
+    }
+    assert.equal(
+      db.commit(operation({ ...moved, base: 2, value: { ...moved.value, nodes: [] } })).status,
+      400
+    )
+    assert.equal(db.commit({ ...operation(software('other')), officeId: 'wrong' }).status, 400)
+    const reduced = [{ ...tree[0], children: [] }]
+    a.stage(h.recordsFrom(content, tree), h.recordsFrom({ software: [], tutorials: [] }, reduced))
+    await a.save()
+    await b.pull()
+    assert.equal(h.contentFrom(b.records).roots[0].children.length, 0)
+    assert.equal(h.contentFrom(b.records).content.software.length, 0)
+  } finally {
+    db.db.close()
+  }
+})
+
+test('large workbook edits survive reload and commit together; unrelated conflicts preserve them', async () => {
+  const db = await database(),
+    h = clientHarness()
+  h.setRequest(async (route, op) =>
+    route === '/snapshot' ? { status: 200, body: db.snapshot() } : db.commit(op)
+  )
+  try {
+    const a = new h.OfficeClient('a')
+    await a.pull()
+    db.commit(operation(software('s')))
+    const workbook = Array.from({ length: 101 }, (_, i) => ({
+      kind: 'missionary',
+      id: 'missionary:' + i,
+      revision: 0,
+      value: { id: String(i), cells: { firstName: '이름' + i, notes: '한글'.repeat(450) } }
+    }))
+    a.stage([], [software('s', 'mine'), ...workbook])
+    assert.ok(h.storage.get('a').startsWith('deflate:'))
+    const restored = new h.OfficeClient('a')
+    await assert.rejects(restored.save())
+    restored.resolve(false)
+    assert.equal(restored.pending.length, 101)
+    await restored.save()
+    assert.equal(db.snapshot().cursor, 2)
+    assert.deepEqual(db.snapshot().records.at(-1).value, workbook.at(-1).value)
+    assert.equal(db.snapshot().records[0].value.name, 's')
   } finally {
     db.db.close()
   }

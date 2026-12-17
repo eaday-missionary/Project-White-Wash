@@ -16,6 +16,53 @@ type WorkbookView = 'detailed' | 'full'
 
 const stationNames = stationGroups.flatMap((group) => group.stations)
 
+function TrainingTerminals({
+  initial,
+  stations
+}: {
+  initial: string[]
+  stations: { id: string; name: string }[]
+}): JSX.Element {
+  const [ids, setIds] = useState(initial)
+  return (
+    <div className="planner-training-terminals">
+      <strong>Training arrival terminals</strong>
+      {ids.map((id, index) => (
+        <div key={index}>
+          <select
+            name="location"
+            required
+            aria-label={`Training arrival terminal ${index + 1}`}
+            value={stations.some((s) => s.id === id) ? id : ''}
+            onChange={(e) => setIds(ids.map((value, i) => (i === index ? e.target.value : value)))}
+          >
+            <option value="">Select a terminal / station</option>
+            {stations
+              .filter((s) => s.id === id || !ids.includes(s.id))
+              .map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+          </select>
+          {ids.length > 1 && (
+            <button type="button" onClick={() => setIds(ids.filter((_, i) => i !== index))}>
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        disabled={ids.includes('') || ids.length >= stations.length}
+        onClick={() => setIds([...ids, ''])}
+      >
+        Add terminal
+      </button>
+    </div>
+  )
+}
+
 function StationOptions(): JSX.Element {
   return (
     <>
@@ -54,9 +101,18 @@ export default function TransferPlannerPage(): JSX.Element {
         planner.ticketBatch,
         planner.stations,
         planner.missionaries,
-        general.stayingMessage
+        general.stayingMessage,
+        planner.areas,
+        general.zoneBy
       ),
-    [planner.ticketBatch, planner.stations, planner.missionaries, general.stayingMessage]
+    [
+      planner.ticketBatch,
+      planner.stations,
+      planner.missionaries,
+      general.stayingMessage,
+      planner.areas,
+      general.zoneBy
+    ]
   )
   const { columns, missionaries, schedules, shared, error, write } = planner
   const title = menus.find((item) => item.id === menu)?.title
@@ -347,6 +403,7 @@ export default function TransferPlannerPage(): JSX.Element {
                 </div>
                 <details className="planner-general-settings">
                   <summary>General settings</summary>
+                  <p className="planner-hint">Saved on this computer only.</p>
                   <GeneralSettings
                     settings={general}
                     save={(value) => write('planner-settings', 'general', value)}
@@ -354,12 +411,14 @@ export default function TransferPlannerPage(): JSX.Element {
                 </details>
                 <details className="planner-trainer-settings">
                   <summary>Trainer settings</summary>
+                  <p className="planner-hint">Saved on this computer only.</p>
                   {settingsError && <p role="alert">{settingsError}</p>}
                   <form
                     key={JSON.stringify(planner.trainerSettings)}
                     onSubmit={(e) => {
                       e.preventDefault()
                       const data = new FormData(e.currentTarget)
+                      const [location, ...additionalLocations] = data.getAll('location').map(String)
                       const arrivalBy = String(data.get('arrivalBy')),
                         trainingEnds = String(data.get('trainingEnds'))
                       if (arrivalBy >= trainingEnds) {
@@ -371,26 +430,20 @@ export default function TransferPlannerPage(): JSX.Element {
                           id: 'trainers',
                           arrivalBy,
                           trainingEnds,
-                          location: String(data.get('location'))
+                          location,
+                          ...(additionalLocations.length ? { additionalLocations } : {})
                         })
                       )
                         setSettingsError('')
                     }}
                   >
-                    <label>
-                      Training arrival terminal
-                      <select
-                        name="location"
-                        required
-                        defaultValue={planner.trainerSettings.location}
-                      >
-                        {planner.stations.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <TrainingTerminals
+                      stations={planner.stations}
+                      initial={[
+                        planner.trainerSettings.location,
+                        ...(planner.trainerSettings.additionalLocations ?? [])
+                      ]}
+                    />
                     <label>
                       Arrive by
                       <input
@@ -410,9 +463,9 @@ export default function TransferPlannerPage(): JSX.Element {
                       />
                     </label>
                     <p className="planner-hint">
-                      Travel to the 수지 church building before 10:45. Return to the selected
-                      terminal after training; onward departures start 45 minutes after training
-                      ends.
+                      The planner chooses the fewest legs to training. After training, any selected
+                      terminal can be used to arrive sooner. Onward departures start 45 minutes
+                      after training ends.
                     </p>
                     <button type="submit">Save trainer settings</button>
                   </form>

@@ -1,7 +1,10 @@
+import type { FileAttachment } from '../../../shared/office'
 export type TutorialStep = {
   title: string
   body: string
+  blocks?: import('../../../shared/office').ContentBlock[]
   videoFiles?: string[]
+  files?: FileAttachment[]
   imageFiles?: string[]
   links?: string[]
 }
@@ -14,6 +17,7 @@ export type Tutorial = {
   estimatedMinutes: number
   steps: TutorialStep[]
   videoFile?: string
+  files?: FileAttachment[]
   imageFiles?: string[]
 }
 

@@ -1,0 +1,2072 @@
+{
+  "stations": [
+    {
+      "id": "initial-공주종합버스터미널",
+      "name": "공주종합버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-c7e6942dbf7eafa9",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EA%B3%B5%EC%A3%BC%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-군산시외버스터미널",
+      "name": "군산시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-6c51e816636c0d5e",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EA%B5%B0%EC%82%B0%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-김제종합버스터미널",
+      "name": "김제종합버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-39bd7d298a27f239",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EA%B9%80%EC%A0%9C%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-남원공용버스터미널",
+      "name": "남원공용버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-5ddc2f4b85b6758a",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EB%82%A8%EC%9B%90%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-논산버스터미널",
+      "name": "논산버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-e1955d19b8a7d49f",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EB%85%BC%EC%82%B0%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%EA%B3%B5%EC%9A%A9%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-대전복합터미널",
+      "name": "대전복합터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-56f159f31e178af5",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EB%8C%80%EC%A0%84%EB%B3%B5%ED%95%A9%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-덕진정류장",
+      "name": "덕진동정류장",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-1a9438e9bd049333",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EB%8D%95%EC%A7%84%EA%B3%B5%EC%9A%A9%EC%A0%95%EB%A5%98%EC%9E%A5/"
+    },
+    {
+      "id": "initial-서산공용버스터미널",
+      "name": "서산공용버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-47e52e4f8dadbf03",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%84%9C%EC%82%B0%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-성남종합버스터미널",
+      "name": "성남종합버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-c4183cd360cbeaf1",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%84%B1%EB%82%A8%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-세종고속시외버스터미널",
+      "name": "세종고속시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-98ed38ba42097645",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%84%B8%EC%A2%85%EA%B3%A0%EC%86%8D%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-세종청사정류소",
+      "name": "세종청사정류소(하행)",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-57778e17be49e790",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%84%B8%EC%A2%85%EC%B2%AD%EC%82%AC%EC%A0%95%EB%A5%98%EC%86%8C-%ED%95%98%ED%96%89/"
+    },
+    {
+      "id": "initial-수원버스터미널",
+      "name": "수원버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-18e0d47540b3bc68",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%88%98%EC%9B%90%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-아산시외버스터미널",
+      "name": "아산시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-55d3bcec65ff4965",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%95%84%EC%82%B0%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-안성종합버스터미널",
+      "name": "안성종합버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-ec77f51d83d10c9f",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%95%88%EC%84%B1%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-완산동간이정류소",
+      "name": "완산동간이정류소",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-161cb556e60b2b0c",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%99%84%EC%82%B0%EA%B3%B5%EC%9A%A9%EC%A0%95%EB%A5%98%EC%86%8C/"
+    },
+    {
+      "id": "initial-유성시외버스정류소",
+      "name": "유성시외버스정류소",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-9b47b0fadcaab94e",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%9C%A0%EC%84%B1%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%EC%A0%95%EB%A5%98%EC%86%8C/"
+    },
+    {
+      "id": "initial-이천종합터미널",
+      "name": "이천종합터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-03fafc4b794c8792",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%9D%B4%EC%B2%9C%EC%A2%85%ED%95%A9%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-익산시외버스터미널",
+      "name": "익산시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-8b738bc1ffb778bd",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%9D%B5%EC%82%B0%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-전주고속버스터미널",
+      "name": "전주고속버스터미널",
+      "mode": "express",
+      "notes": "",
+      "sourceId": "AS-E-dcbe13202f4dda2b",
+      "sourceUrl": "https://transportation.asamaru.net/%EA%B3%A0%EC%86%8D%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%84%EC%A3%BC%EA%B3%A0%EC%86%8D%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-전주시외버스공용터미널",
+      "name": "전주시외버스공용터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-7a4d2a0a86bbb28d",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%84%EC%A3%BC%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%EA%B3%B5%EC%9A%A9%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-정읍공용버스터미널",
+      "name": "정읍공용버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-5ed9738c1f56c8a6",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%95%EC%9D%8D%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%EA%B3%B5%EC%9A%A9%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": false
+    },
+    {
+      "id": "initial-제천버스터미널",
+      "name": "제천버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-38f4bf3a788c2491",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%9C%EC%B2%9C%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-천안시외버스터미널",
+      "name": "천안시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-784a9e9d889e72ce",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%B2%9C%EC%95%88%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-청주시외버스터미널",
+      "name": "청주시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-6386d01d12bbac77",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%B2%AD%EC%A3%BC%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-충주공용버스터미널",
+      "name": "충주공용버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-f60d2e19e50ddf77",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%B6%A9%EC%A3%BC%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-평택시외버스터미널",
+      "name": "평택시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-b3ab575d2c91077f",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%ED%8F%89%ED%83%9D%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-흥덕터미널",
+      "name": "흥덕버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-960498b5000e7bf8",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%ED%9D%A5%EB%8D%95%EA%B3%B5%EC%9A%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-기흥역",
+      "name": "기흥역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-매교역",
+      "name": "매교역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-매탄권선역",
+      "name": "매탄권선역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-미금역",
+      "name": "미금역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-세류역",
+      "name": "세류역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-수원시청역",
+      "name": "수원시청역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-수지구청역",
+      "name": "수지구청역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-야탑역",
+      "name": "야탑역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-여주역",
+      "name": "여주역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-이천역",
+      "name": "이천역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-죽전역",
+      "name": "죽전역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "initial-김제역",
+      "name": "김제역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-cb3fe8aa8942e0bf",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EA%B9%80%EC%A0%9C%EC%97%AD-%ED%98%B8%EB%82%A8%EC%84%A0/"
+    },
+    {
+      "id": "initial-서대전역",
+      "name": "서대전역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-653fee439ebe5eda",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%84%9C%EB%8C%80%EC%A0%84%EC%97%AD-%ED%98%B8%EB%82%A8%EC%84%A0-%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84/"
+    },
+    {
+      "id": "initial-수원역",
+      "name": "수원역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-8a59e319a5ece19b",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%88%98%EC%9B%90%EC%97%AD-%EA%B2%BD%EB%B6%80%EC%84%A0-%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84/"
+    },
+    {
+      "id": "initial-아산역",
+      "name": "아산역 장항선",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-f3d11f9d902b2d43",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%95%84%EC%82%B0%EC%97%AD-%EC%9E%A5%ED%95%AD%EC%84%A0/"
+    },
+    {
+      "id": "initial-온양온천역",
+      "name": "온양온천역 장항선",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-67451759c019d45b",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%98%A8%EC%96%91%EC%98%A8%EC%B2%9C%EC%97%AD-%EC%9E%A5%ED%95%AD%EC%84%A0/"
+    },
+    {
+      "id": "initial-정읍역",
+      "name": "정읍역",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-5c5307b5ed7dfeae",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%A0%95%EC%9D%8D%EC%97%AD-%ED%98%B8%EB%82%A8%EC%84%A0-%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84/"
+    },
+    {
+      "id": "initial-제천역",
+      "name": "제천역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-856987c150a06daa",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%A0%9C%EC%B2%9C%EC%97%AD-%EC%A4%91%EC%95%99%EC%84%A0/"
+    },
+    {
+      "id": "initial-천안아산역",
+      "name": "천안아산역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-b8727e32891b4366",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%B2%9C%EC%95%88%EC%95%84%EC%82%B0%EC%97%AD-%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%84%A0/"
+    },
+    {
+      "id": "initial-천안역",
+      "name": "천안역 경부선",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-df5f95a19058874b",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%B2%9C%EC%95%88%EC%97%AD-%EA%B2%BD%EB%B6%80%EC%84%A0/"
+    },
+    {
+      "id": "initial-청주역",
+      "name": "청주역 충북선",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-ecb877785b70556f",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%B2%AD%EC%A3%BC%EC%97%AD-%EC%B6%A9%EB%B6%81%EC%84%A0/"
+    },
+    {
+      "id": "initial-충주역",
+      "name": "충주역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-1d188b6878979699",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%B6%A9%EC%A3%BC%EC%97%AD-%EC%B6%A9%EB%B6%81%EC%84%A0/"
+    },
+    {
+      "id": "initial-판교역",
+      "name": "판교역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-ae6304c30fc1501e",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%ED%8C%90%EA%B5%90%EC%97%AD-%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84/"
+    },
+    {
+      "id": "initial-평택역",
+      "name": "평택역 경부선",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-b5c68bd2993f1588",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%ED%8F%89%ED%83%9D%EC%97%AD-%EA%B2%BD%EB%B6%80%EC%84%A0/"
+    },
+    {
+      "id": "initial-평택지제역",
+      "name": "평택지제역 (고속철도)",
+      "mode": "train",
+      "notes": "",
+      "sourceId": "AS-T-231dea6d6652bef1",
+      "sourceUrl": "https://train.asamaru.net/%EC%97%B4%EC%B0%A8%EC%97%AD/%EC%A7%80%EC%A0%9C%EC%97%AD-%EC%88%98%EC%84%9C%ED%8F%89%ED%83%9D%EA%B3%A0%EC%86%8D%EC%84%A0/"
+    },
+    {
+      "id": "initial-정읍고속버스터미널",
+      "name": "정읍고속버스터미널",
+      "mode": "express",
+      "notes": "",
+      "sourceId": "AS-E-67f78b0c236ec820",
+      "sourceUrl": "https://transportation.asamaru.net/%EA%B3%A0%EC%86%8D%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%95%EC%9D%8D%EA%B3%A0%EC%86%8D%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-정읍시외버스터미널",
+      "name": "정읍시외버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-5ed9738c1f56c8a6",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%A0%95%EC%9D%8D%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4%EA%B3%B5%EC%9A%A9%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    },
+    {
+      "id": "initial-안성종합",
+      "name": "안성종합버스터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-ec77f51d83d10c9f",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%95%88%EC%84%B1%EC%A2%85%ED%95%A9%EB%B2%84%EC%8A%A4%ED%84%B0%EB%AF%B8%EB%84%90/"
+    },
+    {
+      "id": "initial-이매역",
+      "name": "이매역",
+      "mode": "subway",
+      "notes": ""
+    },
+    {
+      "id": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "name": "유성복합터미널",
+      "mode": "intercity",
+      "notes": "",
+      "sourceId": "AS-I-be5049e7a343b634",
+      "sourceUrl": "https://transportation.asamaru.net/%EC%8B%9C%EC%99%B8%EB%B2%84%EC%8A%A4/%ED%84%B0%EB%AF%B8%EB%84%90/%EC%9C%A0%EC%84%B1%EB%B3%B5%ED%95%A9%ED%84%B0%EB%AF%B8%EB%84%90/",
+      "inPersonTicket": true
+    }
+  ],
+  "connections": [
+    {
+      "id": "b35cb937-f26e-4db2-8970-07b2a9dfdcc7",
+      "name": "성남종합버스터미널-이천종합터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-이천종합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "bc6c89b0-7415-4937-9ca2-deeb784cb198",
+      "name": "성남종합버스터미널-천안시외버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "dd5116c4-f6ce-4c61-a4fb-c76eaf6f59a9",
+      "name": "성남종합버스터미널-서산공용버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-서산공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "aee74910-59c5-4c1b-aee2-716947581547",
+      "name": "성남종합버스터미널-전주고속버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-전주고속버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "19b1a58d-a705-43b4-90f6-60a08d68e284",
+      "name": "성남종합버스터미널-청주시외버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "82bf4e00-ba0f-45ed-9462-2a4531dc9f0c",
+      "name": "성남종합버스터미널-공주종합버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "a46f636a-54ec-4f64-a4e8-33da902bed3f",
+      "name": "성남종합버스터미널-아산시외버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-아산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "25a34f4c-0332-4df5-8528-0ff1e13e9262",
+      "name": "성남종합버스터미널-유성시외버스정류소",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-유성시외버스정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "15323fbe-7440-4e1a-a779-cbd3207e4ec7",
+      "name": "성남종합버스터미널-대전복합터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-대전복합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "958ec724-8d6c-4183-ba7a-fa1dd191202b",
+      "name": "성남종합버스터미널-제천버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-제천버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "1dcc7b96-1681-4d95-bda7-c3ff8e8bb800",
+      "name": "유성시외버스정류소-논산버스터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-논산버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "8d9d9e27-f076-45a0-95dc-dfd2fa83bbfd",
+      "name": "대전복합터미널-서산공용버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-서산공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "c990041c-3c3c-4a15-b7e0-01f6f019bc1d",
+      "name": "대전복합터미널-천안시외버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "311d00c1-db1d-4d44-a98a-eeb3192e8a96",
+      "name": "천안시외버스터미널-제천버스터미널",
+      "origin": "initial-천안시외버스터미널",
+      "destination": "initial-제천버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "1cf43d13-e1d3-4289-9747-d775719c6e41",
+      "name": "대전복합터미널-전주고속버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-전주고속버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "cd2fb297-a494-4f12-83b2-35ba3961b4b4",
+      "name": "전주고속버스터미널-덕진정류장",
+      "origin": "initial-전주고속버스터미널",
+      "destination": "initial-덕진정류장",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "66cb8634-b02c-4bd8-80dc-2d1d0fabb3df",
+      "name": "덕진정류장-익산시외버스터미널",
+      "origin": "initial-덕진정류장",
+      "destination": "initial-익산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "cba30f77-08e4-48c7-8e60-26ad3664b23d",
+      "name": "대전복합터미널-세종고속시외버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-세종고속시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "244826ea-4de4-4fdd-aad7-60ab9157a4ad",
+      "name": "대전복합터미널-청주시외버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d6b9d5f5-4d52-4b82-aca6-f80f809d9241",
+      "name": "대전복합터미널-전주시외버스공용터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "2a0d10b0-9c75-471b-b0a9-0a8969be01e4",
+      "name": "성남종합버스터미널-야탑역",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-야탑역",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "184e9786-e842-4189-92ef-8e5c14fb1921",
+      "name": "수원버스터미널-전주시외버스공용터미널",
+      "origin": "initial-수원버스터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "4712af10-5f21-4f72-816c-820206d299c6",
+      "name": "수원버스터미널-대전복합터미널",
+      "origin": "initial-수원버스터미널",
+      "destination": "initial-대전복합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "54dc58a6-5675-4cba-aaf2-261d7b425976",
+      "name": "대전복합터미널-군산시외버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-군산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "7a04003e-adf5-42dd-b58b-615d856393a2",
+      "name": "수원버스터미널-충주공용버스터미널",
+      "origin": "initial-수원버스터미널",
+      "destination": "initial-충주공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "354180cd-af63-4416-8e7a-16afeb8f02cc",
+      "name": "제천버스터미널-수원버스터미널",
+      "origin": "initial-제천버스터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "641714cd-f667-4832-bf4d-af2ee78d48a1",
+      "name": "공주종합버스터미널-세종고속시외버스터미널",
+      "origin": "initial-공주종합버스터미널",
+      "destination": "initial-세종고속시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "e32831ee-c0e9-433f-84ab-865c1076c53f",
+      "name": "공주종합버스터미널-수원버스터미널",
+      "origin": "initial-공주종합버스터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "33d0b202-5a4c-4bf1-ad4b-46add22e4c46",
+      "name": "김제종합버스터미널-전주시외버스공용터미널",
+      "origin": "initial-김제종합버스터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "47988202-b9aa-4ec9-8c18-b72815c61146",
+      "name": "전주시외버스공용터미널-청주시외버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b0f317a0-b8e5-46ca-900c-bf11e5cbf920",
+      "name": "전주시외버스공용터미널-성남종합버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-성남종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "aa387d35-cf5d-4a2b-820a-da3e4d9c8ba5",
+      "name": "전주시외버스공용터미널-충주공용버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-충주공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "70b944dc-01ef-44b8-88f8-31c65a592662",
+      "name": "전주시외버스공용터미널-평택시외버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-평택시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "390b1d1c-4d2d-490a-b30e-d65a640b86ff",
+      "name": "전주고속버스터미널-서산공용버스터미널",
+      "origin": "initial-전주고속버스터미널",
+      "destination": "initial-서산공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "43ec4157-edd7-4ee4-836b-b7588cf1ee4a",
+      "name": "대전복합터미널-공주종합버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "c3f14cb4-3934-4136-97dc-569ce3cecbe6",
+      "name": "전주시외버스공용터미널-정읍시외버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-정읍시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "14ce2390-d5c3-465d-9fad-024ee95dd29b",
+      "name": "이천종합터미널-청주시외버스터미널",
+      "origin": "initial-이천종합터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f3bc68dc-aef9-48f3-8ccc-12cf8a7402fd",
+      "name": "천안시외버스터미널-수원버스터미널",
+      "origin": "initial-천안시외버스터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "1e7ead6a-c1b1-4bc9-8852-c4cb5b7c454a",
+      "name": "서산공용버스터미널-천안시외버스터미널",
+      "origin": "initial-서산공용버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "925d2d94-38e6-4f0a-b447-1d3678edaea6",
+      "name": "청주시외버스터미널-충주공용버스터미널",
+      "origin": "initial-청주시외버스터미널",
+      "destination": "initial-충주공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "2d5383c4-7866-41a5-98e4-8936d0468045",
+      "name": "청주시외버스터미널-천안시외버스터미널",
+      "origin": "initial-청주시외버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "424f19e4-cfd1-4396-aa7b-99c34b6761fc",
+      "name": "평택시외버스터미널-청주시외버스터미널",
+      "origin": "initial-평택시외버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "8373285b-3c58-4844-b2be-fdee2b770a99",
+      "name": "평택시외버스터미널-천안시외버스터미널",
+      "origin": "initial-평택시외버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "8edc0d59-5dca-4041-8a29-cb20e01cb3b3",
+      "name": "세종청사정류소-평택시외버스터미널",
+      "origin": "initial-세종청사정류소",
+      "destination": "initial-평택시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d9d1173e-2812-4c9d-864a-8781b3a9ede4",
+      "name": "익산시외버스터미널-청주시외버스터미널",
+      "origin": "initial-익산시외버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "c04736c5-1ee9-45db-9bea-82c6bf96ea53",
+      "name": "덕진정류장-남원공용버스터미널",
+      "origin": "initial-덕진정류장",
+      "destination": "initial-남원공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "063854f7-e11b-48e7-b751-8d3aa4cf6119",
+      "name": "군산시외버스터미널-전주시외버스공용터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "e7b00f2e-f24b-494c-8b71-4e95ef995e60",
+      "name": "군산시외버스터미널-세종고속시외버스터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-세종고속시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "7c693939-4263-4615-99c6-b78c7ff7657e",
+      "name": "군산시외버스터미널-성남종합버스터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-성남종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "e788ffd1-0b8d-4ea5-974a-4a2aca8c4426",
+      "name": "충주공용버스터미널-대전복합터미널",
+      "origin": "initial-충주공용버스터미널",
+      "destination": "initial-대전복합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "159dd9fd-0256-4293-bec3-4dbebac1cc6a",
+      "name": "충주공용버스터미널-유성시외버스정류소",
+      "origin": "initial-충주공용버스터미널",
+      "destination": "initial-유성시외버스정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d008420a-6ee1-4663-b210-46447602f6c2",
+      "name": "아산시외버스터미널-천안시외버스터미널",
+      "origin": "initial-아산시외버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "da8042df-233f-49b0-9dee-68e81f52050c",
+      "name": "아산시외버스터미널-충주공용버스터미널",
+      "origin": "initial-아산시외버스터미널",
+      "destination": "initial-충주공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "9e41dfc5-0579-417a-94c0-df9bfbe08de8",
+      "name": "전주시외버스공용터미널-남원공용버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-남원공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "7ef97bb9-e8c2-465a-aae6-2dfa920c728e",
+      "name": "유성시외버스정류소-서산공용버스터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-서산공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "9c62af69-42b5-4a98-87f8-998948ead9ee",
+      "name": "유성시외버스정류소-전주시외버스공용터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "48f7875f-5898-49c7-b4c3-607846926c93",
+      "name": "군산시외버스터미널-유성시외버스정류소",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-유성시외버스정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "842265b7-6e97-45da-a624-cac80b77ea63",
+      "name": "공주종합버스터미널-천안시외버스터미널",
+      "origin": "initial-공주종합버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "fdc8b590-86ae-4a45-a081-f2eea274838e",
+      "name": "세종고속시외버스터미널-전주시외버스공용터미널",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "25557795-076e-4555-8647-a7a4365cdaa9",
+      "name": "청주시외버스터미널-공주종합버스터미널",
+      "origin": "initial-청주시외버스터미널",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "5646713a-04f2-48fb-8371-ef0a3be7eb8d",
+      "name": "천안시외버스터미널-전주시외버스공용터미널",
+      "origin": "initial-천안시외버스터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "a7f44e3f-8f3b-4571-9b02-b6f53da31d66",
+      "name": "평택시외버스터미널-성남종합버스터미널",
+      "origin": "initial-평택시외버스터미널",
+      "destination": "initial-성남종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "6763e827-e6e6-485a-a874-5749a43aa09d",
+      "name": "제천버스터미널-청주시외버스터미널",
+      "origin": "initial-제천버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "625eaf0f-a497-4c6b-a0fd-5c4d76ce560a",
+      "name": "세종고속시외버스터미널-성남종합버스터미널",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "initial-성남종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f67d7733-ede8-4ce0-b06a-8ca2ed98cf14",
+      "name": "정읍시외버스터미널-완산동간이정류소",
+      "origin": "initial-정읍시외버스터미널",
+      "destination": "initial-완산동간이정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "586e444d-d520-421f-83fc-3c35675912b7",
+      "name": "유성시외버스정류소-청주시외버스터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d5431be7-8144-4178-ae53-86f1b8fbb897",
+      "name": "천안시외버스터미널-유성시외버스정류소",
+      "origin": "initial-천안시외버스터미널",
+      "destination": "initial-유성시외버스정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "4cc19b95-47df-4d87-b697-525ebfb9d0d7",
+      "name": "이천종합터미널-수원버스터미널",
+      "origin": "initial-이천종합터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "81c51c21-40f4-4e98-ac91-92d22d32428f",
+      "name": "김제종합버스터미널-군산시외버스터미널",
+      "origin": "initial-김제종합버스터미널",
+      "destination": "initial-군산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "25b46c75-a5a8-40ae-ba48-4963c4b38820",
+      "name": "대전복합터미널-아산시외버스터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-아산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "9ff13f9d-1a54-49f1-b641-c4f20cd254dc",
+      "name": "남원공용버스터미널-대전복합터미널",
+      "origin": "initial-남원공용버스터미널",
+      "destination": "initial-대전복합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "3f083d08-b3d4-4b3a-9696-ce6d3d1611a2",
+      "name": "성남종합버스터미널-충주공용버스터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-충주공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "1b4e943d-cd23-4c75-8cc2-164e7a6e2c96",
+      "name": "세종고속시외버스터미널-수원버스터미널",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "979b97a1-851e-4c02-a02c-10ce1435cca8",
+      "name": "세종고속시외버스터미널-유성시외버스정류소",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "initial-유성시외버스정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "254627ac-6825-4180-b6c7-cd90a3f04322",
+      "name": "제천버스터미널-대전복합터미널",
+      "origin": "initial-제천버스터미널",
+      "destination": "initial-대전복합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f301f4c6-6879-41da-88a6-0f50cb9718f9",
+      "name": "서산공용버스터미널-군산시외버스터미널",
+      "origin": "initial-서산공용버스터미널",
+      "destination": "initial-군산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "33f8683c-d0a2-4354-8de9-73c94e267e50",
+      "name": "논산버스터미널-성남종합버스터미널",
+      "origin": "initial-논산버스터미널",
+      "destination": "initial-성남종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "c85533d2-975d-4aed-a3a3-38f95232724e",
+      "name": "익산시외버스터미널-수원버스터미널",
+      "origin": "initial-익산시외버스터미널",
+      "destination": "initial-수원버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "4a51b00a-6a58-412b-966f-c3c8b7e75264",
+      "name": "익산시외버스터미널-김제종합버스터미널",
+      "origin": "initial-익산시외버스터미널",
+      "destination": "initial-김제종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "ef071b8f-68ef-44b5-b455-c9c769e38bfa",
+      "name": "전주시외버스공용터미널-논산버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-논산버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f0d0977b-ae8c-4ef7-955c-26dd378fdc3b",
+      "name": "전주시외버스공용터미널-흥덕터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-흥덕터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "dbb67e40-3e12-41f7-97a4-3fca07a297c5",
+      "name": "군산시외버스터미널-천안시외버스터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-천안시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "92669ff0-260f-4e76-a200-5ec85c434d76",
+      "name": "군산시외버스터미널-청주시외버스터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "6d4451fa-8db8-49a8-9e93-e1ed7cd17962",
+      "name": "유성시외버스정류소-익산시외버스터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-익산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "4665018c-59c1-4541-bfc6-ae15180857ea",
+      "name": "이천종합터미널-전주시외버스공용터미널",
+      "origin": "initial-이천종합터미널",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f9cbb28d-423c-42b1-b845-001c47c784de",
+      "name": "대전복합터미널-이천종합터미널",
+      "origin": "initial-대전복합터미널",
+      "destination": "initial-이천종합터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "847a4688-7ae5-4b0d-a768-f4bb97665331",
+      "name": "안성종합-전주시외버스공용터미널",
+      "origin": "initial-안성종합",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "35d3266f-5f22-457c-9e95-7c90a265f29a",
+      "name": "안성종합-평택시외버스터미널",
+      "origin": "initial-안성종합",
+      "destination": "initial-평택시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "aa5516b4-8253-4242-a44a-9c476c8ea43b",
+      "name": "공주종합버스터미널-세종청사정류소",
+      "origin": "initial-공주종합버스터미널",
+      "destination": "initial-세종청사정류소",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "333fa078-071f-4b98-be30-335b563d2709",
+      "name": "전주고속버스터미널-남원공용버스터미널",
+      "origin": "initial-전주고속버스터미널",
+      "destination": "initial-남원공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b3506c45-f5e6-4080-be85-848d0e922755",
+      "name": "전주시외버스공용터미널-익산시외버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-익산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b5312303-75c6-4c3a-b58c-1fee658f7734",
+      "name": "공주종합버스터미널-논산버스터미널",
+      "origin": "initial-공주종합버스터미널",
+      "destination": "initial-논산버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "91440e89-85f4-42be-900d-0bab0bd98b4d",
+      "name": "유성시외버스정류소-공주종합버스터미널",
+      "origin": "initial-유성시외버스정류소",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "9d583bb6-bced-40ae-8e58-85f4dced4762",
+      "name": "서산공용버스터미널-공주종합버스터미널",
+      "origin": "initial-서산공용버스터미널",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "27c7ed5f-3aa1-46cd-aaff-26ddab874880",
+      "name": "세종고속시외버스터미널-청주시외버스터미널",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "2eb41e2d-b838-42a2-8b99-2317d843be3b",
+      "name": "논산버스터미널-청주시외버스터미널",
+      "origin": "initial-논산버스터미널",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b5209e21-55f2-4dac-8bc1-7c492867d6d3",
+      "name": "청주시외버스터미널-아산시외버스터미널",
+      "origin": "initial-청주시외버스터미널",
+      "destination": "initial-아산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "67fee0dd-0431-448a-97dd-e685c940677e",
+      "name": "야탑역+매교역",
+      "origin": "initial-야탑역",
+      "destination": "initial-매교역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "c2fb01c5-d082-4fde-aad4-75914e827118",
+      "name": "야탑역+죽전역",
+      "origin": "initial-야탑역",
+      "destination": "initial-죽전역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "ca2e0172-2600-464c-8a88-69aa6955177f",
+      "name": "수지구청역+판교역",
+      "origin": "initial-수지구청역",
+      "destination": "initial-판교역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "38944471-ee9c-4f85-888a-9cc8c6a9c97b",
+      "name": "죽전역+매교역",
+      "origin": "initial-죽전역",
+      "destination": "initial-매교역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "3bf29204-39d2-4a2e-8b82-d667d513a93f",
+      "name": "죽전역+매탄권선역",
+      "origin": "initial-죽전역",
+      "destination": "initial-매탄권선역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "73ee1efd-9c2f-455d-a063-903bebdb0eb1",
+      "name": "온양온천역+세류역",
+      "origin": "initial-온양온천역",
+      "destination": "initial-세류역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "8ecf2180-323b-424d-8b69-cde535f99ea3",
+      "name": "천안역+온양온천역",
+      "origin": "initial-천안역",
+      "destination": "initial-온양온천역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "c3972be2-d2d8-4423-875b-74aee67249b1",
+      "name": "세류역+평택역",
+      "origin": "initial-세류역",
+      "destination": "initial-평택역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "8498ec08-93c7-4e1d-8bab-21f9cceda71d",
+      "name": "평택역+수원역",
+      "origin": "initial-평택역",
+      "destination": "initial-수원역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "13af0dc2-4d26-4f51-92bb-129824f94b8e",
+      "name": "수원역+죽전역",
+      "origin": "initial-수원역",
+      "destination": "initial-죽전역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "c539f13b-af98-4fd0-9357-107d4148c5fb",
+      "name": "기흥역+수원역",
+      "origin": "initial-기흥역",
+      "destination": "initial-수원역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "d2b41c71-40bd-4362-bc9d-a298eb8b417d",
+      "name": "온양온천역+아산역",
+      "origin": "initial-온양온천역",
+      "destination": "initial-아산역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "08617a32-9fbe-488d-91fe-1a24ad5fa79c",
+      "name": "야탑역+이매역",
+      "origin": "initial-야탑역",
+      "destination": "initial-이매역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "be137f9f-7590-44a3-b650-1cf43f815e75",
+      "name": "이매역+이천역",
+      "origin": "initial-이매역",
+      "destination": "initial-이천역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "af91545d-e1e4-4877-8e9f-769d7c9abc4b",
+      "name": "야탑역+기흥역",
+      "origin": "initial-야탑역",
+      "destination": "initial-기흥역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "ba316d5f-ec27-4807-808d-283ed497e099",
+      "name": "야탑역+수원역",
+      "origin": "initial-야탑역",
+      "destination": "initial-수원역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "faefd22d-7444-40ae-a454-c653bbd0fd5f",
+      "name": "판교역+야탑역",
+      "origin": "initial-판교역",
+      "destination": "initial-야탑역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "207c2910-6346-4dd1-a31d-5292e458a09c",
+      "name": "이천역+판교역",
+      "origin": "initial-이천역",
+      "destination": "initial-판교역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "d695ac98-0e78-4c09-92f1-44c83777ac51",
+      "name": "야탑역+수원시청역",
+      "origin": "initial-야탑역",
+      "destination": "initial-수원시청역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "5f1e80ec-101e-41aa-8dc8-cf87faecb22d",
+      "name": "수지구청역+미금역",
+      "origin": "initial-수지구청역",
+      "destination": "initial-미금역",
+      "method": "subway",
+      "bidirectional": true,
+      "minutes": 60,
+      "notes": ""
+    },
+    {
+      "id": "0f37237f-f4d5-4217-b487-bd49d9a340ea",
+      "name": "천안역#평택역",
+      "origin": "initial-천안역",
+      "destination": "initial-평택역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f6e2ddc0-d8f7-45c5-b6d7-ed020904c2c1",
+      "name": "천안역#수원역",
+      "origin": "initial-천안역",
+      "destination": "initial-수원역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b7a75dec-5cf0-4510-9858-e2c2218e9756",
+      "name": "충주역#평택역",
+      "origin": "initial-충주역",
+      "destination": "initial-평택역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "93ad819e-4b87-435d-ba76-f4d368b1ff7b",
+      "name": "충주역#제천역",
+      "origin": "initial-충주역",
+      "destination": "initial-제천역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d5465e96-2745-460f-bb1a-a5e5141b52fc",
+      "name": "평택지제역#천안아산역",
+      "origin": "initial-평택지제역",
+      "destination": "initial-천안아산역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "af7294e9-2ca4-4474-8769-f90f038a9072",
+      "name": "청주역#제천역",
+      "origin": "initial-청주역",
+      "destination": "initial-제천역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d55450ee-0979-4250-82ce-a764b50ab70d",
+      "name": "충주역#판교역",
+      "origin": "initial-충주역",
+      "destination": "initial-판교역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "54598b21-f29a-48b8-9f68-2c86ca556afb",
+      "name": "김제역#서대전역",
+      "origin": "initial-김제역",
+      "destination": "initial-서대전역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b73baf0d-9ef5-432b-9bdc-37926bcc5651",
+      "name": "수지구청역=죽전역",
+      "origin": "initial-수지구청역",
+      "destination": "initial-죽전역",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "ec4b6027-eeee-451d-acb7-4c48a3054a6f",
+      "name": "전주시외버스공용터미널=전주고속버스터미널",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-전주고속버스터미널",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "5a8835a4-7eb8-4cc7-93e3-37df22a8bc91",
+      "name": "전주시외버스공용터미널=덕진정류장",
+      "origin": "initial-전주시외버스공용터미널",
+      "destination": "initial-덕진정류장",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "db94765e-7fb0-4055-900e-986265f2c295",
+      "name": "청주시외버스터미널=청주역",
+      "origin": "initial-청주시외버스터미널",
+      "destination": "initial-청주역",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "17e5c89c-c1b2-4d8e-8a41-1435f1bec786",
+      "name": "성남종합버스터미널=야탑역",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "initial-야탑역",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "01aaece1-a7ed-4362-be2b-34043b0023a9",
+      "name": "전주고속버스터미널=덕진정류장",
+      "origin": "initial-전주고속버스터미널",
+      "destination": "initial-덕진정류장",
+      "method": "walk",
+      "bidirectional": true,
+      "minutes": 20,
+      "notes": ""
+    },
+    {
+      "id": "efa3ddec-8b35-44ef-a22d-6dc332a8fa63",
+      "name": "성남종합버스터미널-유성복합터미널",
+      "origin": "initial-성남종합버스터미널",
+      "destination": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "5421d907-3ac6-4017-9f24-494fcd169669",
+      "name": "유성복합터미널-논산버스터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-논산버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "85be36e3-4fc2-44ef-a62b-5a71aec2dfd6",
+      "name": "충주공용버스터미널-유성복합터미널",
+      "origin": "initial-충주공용버스터미널",
+      "destination": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "683a6807-e831-4471-bc6d-cf4a043e2576",
+      "name": "유성복합터미널-서산공용버스터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-서산공용버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "2bca99b7-d98f-4dd4-8159-f6708d3f17a6",
+      "name": "유성복합터미널-전주시외버스공용터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-전주시외버스공용터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "f2e56ec2-cd4f-48bf-bc8c-ded857033701",
+      "name": "군산시외버스터미널-유성복합터미널",
+      "origin": "initial-군산시외버스터미널",
+      "destination": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b15bee4e-961b-44d5-b6fb-7da1e193d726",
+      "name": "유성복합터미널-청주시외버스터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-청주시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b6683a48-4ec0-4409-aa9d-6d47b77160c7",
+      "name": "천안시외버스터미널-유성복합터미널",
+      "origin": "initial-천안시외버스터미널",
+      "destination": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "6d6ebe24-af29-4c9c-a2be-dfb7f10592f7",
+      "name": "세종고속시외버스터미널-유성복합터미널",
+      "origin": "initial-세종고속시외버스터미널",
+      "destination": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "8f52c3f5-3b25-494c-8137-9c6818d8e9b8",
+      "name": "유성복합터미널-익산시외버스터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-익산시외버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "b8ec406d-3b00-41c9-954a-7b3c539b91c8",
+      "name": "유성복합터미널-공주종합버스터미널",
+      "origin": "c93a15f1-46a4-4392-bf3f-ce0936b58711",
+      "destination": "initial-공주종합버스터미널",
+      "method": "intercity",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": ""
+    },
+    {
+      "id": "d8328155-2960-4335-9e64-8b19c48926c4",
+      "origin": "initial-수원역",
+      "destination": "initial-정읍역",
+      "method": "train",
+      "bidirectional": true,
+      "minutes": null,
+      "notes": "",
+      "name": "수원역 (고속철도)#정읍역"
+    }
+  ],
+  "areas": [
+    {
+      "id": "initial-곡반정",
+      "name": "곡반정",
+      "stations": ["initial-수원버스터미널", "initial-매탄권선역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-공주",
+      "name": "공주",
+      "stations": ["initial-공주종합버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-군산",
+      "name": "군산",
+      "stations": ["initial-군산시외버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-김제",
+      "name": "김제",
+      "stations": ["initial-김제종합버스터미널", "initial-김제역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-남원",
+      "name": "남원",
+      "stations": ["initial-남원공용버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-논산",
+      "name": "논산",
+      "stations": ["initial-논산버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-대전1",
+      "name": "대전1",
+      "stations": ["initial-유성시외버스정류소", "c93a15f1-46a4-4392-bf3f-ce0936b58711"],
+      "notes": ""
+    },
+    {
+      "id": "initial-대전2",
+      "name": "대전2",
+      "stations": ["initial-대전복합터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-덕진",
+      "name": "덕진",
+      "stations": [
+        "initial-전주고속버스터미널",
+        "initial-전주시외버스공용터미널",
+        "initial-덕진정류장"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "initial-분당",
+      "name": "분당",
+      "stations": ["initial-성남종합버스터미널", "initial-야탑역", "initial-판교역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-상당",
+      "name": "상당",
+      "stations": ["initial-청주시외버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-서산",
+      "name": "서산",
+      "stations": ["initial-서산공용버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-세종",
+      "name": "세종",
+      "stations": ["initial-세종고속시외버스터미널", "initial-세종청사정류소"],
+      "notes": ""
+    },
+    {
+      "id": "initial-수지",
+      "name": "수지",
+      "stations": ["initial-수지구청역", "initial-죽전역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-신갈",
+      "name": "신갈",
+      "stations": ["initial-기흥역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-신풍",
+      "name": "신풍",
+      "stations": ["initial-수원버스터미널", "initial-수원시청역", "initial-수원역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-오산",
+      "name": "오산",
+      "stations": ["initial-수원버스터미널", "initial-수원역"],
+      "notes": "",
+      "connectedAreas": ["initial-평택"],
+      "zone": "수원"
+    },
+    {
+      "id": "initial-온양",
+      "name": "온양",
+      "stations": ["initial-아산시외버스터미널", "initial-온양온천역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-완산",
+      "name": "완산",
+      "stations": ["initial-전주시외버스공용터미널", "initial-완산동간이정류소"],
+      "notes": ""
+    },
+    {
+      "id": "initial-이천",
+      "name": "이천",
+      "stations": ["initial-이천종합터미널", "initial-이천역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-익산",
+      "name": "익산",
+      "stations": ["initial-익산시외버스터미널"],
+      "notes": ""
+    },
+    {
+      "id": "initial-정읍",
+      "name": "정읍",
+      "stations": [
+        "initial-정읍고속버스터미널",
+        "initial-정읍공용버스터미널",
+        "initial-정읍시외버스터미널",
+        "initial-정읍역"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "initial-제천",
+      "name": "제천",
+      "stations": ["initial-제천버스터미널", "initial-제천역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-천안",
+      "name": "천안",
+      "stations": ["initial-천안시외버스터미널", "initial-천안역", "initial-천안아산역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-충주",
+      "name": "충주",
+      "stations": ["initial-충주공용버스터미널", "initial-충주역"],
+      "notes": ""
+    },
+    {
+      "id": "initial-평택",
+      "name": "평택",
+      "stations": [
+        "initial-평택시외버스터미널",
+        "initial-평택역",
+        "initial-평택지제역",
+        "initial-매탄권선역"
+      ],
+      "notes": "",
+      "connectedAreas": ["initial-오산"],
+      "zone": "수원"
+    },
+    {
+      "id": "initial-험프리즈",
+      "name": "험프리즈",
+      "stations": [
+        "initial-평택시외버스터미널",
+        "initial-평택역",
+        "initial-평택지제역",
+        "initial-매탄권선역"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "initial-흥덕",
+      "name": "흥덕",
+      "stations": ["initial-청주시외버스터미널", "initial-흥덕터미널"],
+      "notes": ""
+    }
+  ]
+}

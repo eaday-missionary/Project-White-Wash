@@ -1,9 +1,11 @@
+import { zones } from './routes.js'
 import { validTicketBatch } from './tickets.js'
 
 export type Value = Record<string, unknown>
 export interface RecordData {
   id: string
   kind:
+    | 'web'
     | 'node'
     | 'roots'
     | 'software'
@@ -26,14 +28,32 @@ export interface Change {
   base: number
 }
 export interface Operation {
+  officeId?: string
   id: string
   changes: Change[]
   initialize?: boolean
 }
 export interface Snapshot {
+  protocol?: number
+  treeContentVersion?: number
   cursor: number
   records: RecordData[]
   officeId: string
+}
+// Older batches embedded the generating computer's settings in the input key.
+// Preserve the generated itinerary while comparing only shared inputs.
+export function sharedRecord<T extends RecordData | Change>(record: T): T {
+  if (record.kind !== 'planner-tickets' || typeof record.value?.inputKey !== 'string') return record
+  const key = record.value.inputKey
+  if (!key.includes('"trainerSettings":') && !key.includes('"routing":')) return record
+  try {
+    const data = JSON.parse(key)
+    delete data.trainerSettings
+    delete data.routing
+    return { ...record, value: { ...record.value, inputKey: JSON.stringify(data) } }
+  } catch {
+    return record
+  }
 }
 export interface OfficeSettings {
   mode: 'standalone' | 'office'
@@ -53,8 +73,55 @@ export const filename = (v: unknown): v is string =>
   /^[^<>:"/\\|?*\x00-\x1f]+\.(png|jpg|jpeg|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i.test(
     v.startsWith('App-content/') ? v.slice('App-content/'.length) : v
   )
+export interface FileAttachment {
+  name: string
+  stored: string
+}
+
+export function validFile(v: unknown): v is FileAttachment {
+  return (
+    object(v) &&
+    typeof v.name === 'string' &&
+    v.name.length <= 255 &&
+    // eslint-disable-next-line no-control-regex -- Only a plain Windows filename may be suggested.
+    /^[^<>:"/\\|?*\x00-\x1f]+$/.test(v.name) &&
+    !/[. ]$/.test(v.name) &&
+    !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(v.name) &&
+    typeof v.stored === 'string' &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(\.[a-z0-9]{1,24})?$/i.test(v.stored)
+  )
+}
+
+export type ContentBlock = (
+  | { kind: 'text' | 'link' | 'image' | 'video'; value: string }
+  | { kind: 'file'; value: FileAttachment }
+) & { title?: string }
+
+export function validBlocks(v: unknown): boolean {
+  return (
+    Array.isArray(v) &&
+    v.every(
+      (b) =>
+        object(b) &&
+        (b.title === undefined || text(b.title)) &&
+        ((b.kind === 'text' && text(b.value)) ||
+          (b.kind === 'link' && website(b.value)) ||
+          (b.kind === 'image' &&
+            filename(b.value) &&
+            /\.(png|jpg|jpeg|gif|webp|bmp|avif|svg)$/i.test(b.value)) ||
+          (b.kind === 'video' && filename(b.value) && /\.(mp4|webm|mov|m4v|ogv)$/i.test(b.value)) ||
+          (b.kind === 'file' && validFile(b.value)))
+    )
+  )
+}
+
+export function validFiles(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.every(validFile))
+}
+
 function attachments(v: Value): boolean {
   return (
+    validFiles(v.files) &&
     ['imageFiles', 'videoFiles', 'links'].every(
       (k) =>
         v[k] === undefined ||
@@ -81,22 +148,69 @@ export function tutorial(v: unknown): boolean {
     text(v.summary) &&
     typeof v.estimatedMinutes === 'number' &&
     Number.isFinite(v.estimatedMinutes) &&
-    v.estimatedMinutes >= 1 &&
+    v.estimatedMinutes >= 0 &&
     attachments(v) &&
     Array.isArray(v.steps) &&
     v.steps.length > 0 &&
-    v.steps.every((s) => object(s) && required(s.title) && required(s.body) && attachments(s))
+    v.steps.every(
+      (s) =>
+        object(s) &&
+        required(s.title) &&
+        required(s.body) &&
+        attachments(s) &&
+        (s.blocks === undefined || validBlocks(s.blocks))
+    )
   )
 }
 export function validValue(kind: RecordData['kind'], v: unknown): boolean {
   if (v === null) return true
   if (!object(v)) return false
+  if (kind === 'web') {
+    if (v.id !== 'graph' || !Array.isArray(v.nodes) || !Array.isArray(v.links)) return false
+    const ids = new Set<string>()
+    const vector = (a: unknown): boolean =>
+      a === undefined || (Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))
+    for (const node of v.nodes) {
+      if (
+        !object(node) ||
+        !text(node.id) ||
+        !node.id.trim() ||
+        ids.has(node.id) ||
+        !required(node.name) ||
+        !Number.isFinite(node.importance) ||
+        !vector(node.position) ||
+        !vector(node.connectionDirection) ||
+        (node.color !== undefined && (!text(node.color) || !/^#[a-f0-9]{6}$/i.test(node.color))) ||
+        (node.information !== undefined &&
+          (!object(node.information) ||
+            node.information.format !== 'information' ||
+            !text(node.information.title) ||
+            !Array.isArray(node.information.blocks) ||
+            node.information.blocks.length === 0 ||
+            !validBlocks(node.information.blocks)))
+      )
+        return false
+      ids.add(node.id)
+    }
+    return v.links.every(
+      (l) =>
+        object(l) &&
+        typeof l.source === 'string' &&
+        typeof l.target === 'string' &&
+        l.source !== l.target &&
+        ids.has(l.source) &&
+        ids.has(l.target) &&
+        (l.decorative === undefined || typeof l.decorative === 'boolean')
+    )
+  }
   if (kind === 'planner-settings' && v.id === 'general') {
     const modes = v.priority
     return (
       Array.isArray(modes) &&
       modes.length === 3 &&
       ['intercity', 'subway', 'train'].every((mode) => modes.includes(mode)) &&
+      (v.zoneBy === undefined || v.zoneBy === 'currentArea' || v.zoneBy === 'newArea') &&
+      (v.departureWarnings === undefined || typeof v.departureWarnings === 'boolean') &&
       typeof v.shortest === 'boolean' &&
       required(v.stayingMessage) &&
       [v.from, v.until].every(
@@ -109,6 +223,11 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
     return (
       required(v.id) &&
       required(v.location) &&
+      (v.additionalLocations === undefined ||
+        (Array.isArray(v.additionalLocations) &&
+          v.additionalLocations.every(required) &&
+          new Set([v.location, ...v.additionalLocations]).size ===
+            v.additionalLocations.length + 1)) &&
       [v.arrivalBy, v.trainingEnds].every(
         (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
       ) &&
@@ -146,6 +265,13 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
       required(v.id) &&
       required(v.name) &&
       text(v.notes) &&
+      (v.zone === undefined || zones.some((z) => z === v.zone)) &&
+      (v.connectedAreas === undefined ||
+        (Array.isArray(v.connectedAreas) &&
+          v.connectedAreas.length <= 2000 &&
+          v.connectedAreas.every(required) &&
+          !v.connectedAreas.includes(v.id) &&
+          new Set(v.connectedAreas).size === v.connectedAreas.length)) &&
       Array.isArray(v.stations) &&
       v.stations.length <= 2000 &&
       v.stations.every(required) &&
@@ -200,12 +326,19 @@ export function validValue(kind: RecordData['kind'], v: unknown): boolean {
     (object(i) &&
       (i.format === 'tutorial'
         ? tutorial(i.tutorial)
-        : i.format === 'timeline' &&
-          Array.isArray(i.steps) &&
-          i.steps.length > 0 &&
-          i.steps.every((s) =>
-            typeof s === 'string' ? required(s) : object(s) && required(s.body) && attachments(s)
-          )))
+        : i.format === 'information'
+          ? text(i.title) && Array.isArray(i.blocks) && i.blocks.length > 0 && validBlocks(i.blocks)
+          : i.format === 'timeline' &&
+            Array.isArray(i.steps) &&
+            i.steps.length > 0 &&
+            i.steps.every((s) =>
+              typeof s === 'string'
+                ? required(s)
+                : object(s) &&
+                  required(s.body) &&
+                  attachments(s) &&
+                  (s.blocks === undefined || validBlocks(s.blocks))
+            )))
   )
 }
 export function validateGraph(records: RecordData[]): void {

@@ -5,9 +5,16 @@ type ModalProps = {
   title: string
   onClose: () => void
   children: ReactNode
+  initialFocus?: string
 }
 
-export default function Modal({ open, title, onClose, children }: ModalProps): JSX.Element {
+export default function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  initialFocus
+}: ModalProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -18,10 +25,11 @@ export default function Modal({ open, title, onClose, children }: ModalProps): J
 
     if (open && !dialog.open) {
       dialog.showModal()
+      if (initialFocus) dialog.querySelector<HTMLElement>(initialFocus)?.focus()
     } else if (!open && dialog.open) {
       dialog.close()
     }
-  }, [open])
+  }, [open, initialFocus])
 
   return (
     <dialog

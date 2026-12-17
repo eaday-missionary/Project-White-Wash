@@ -4,19 +4,24 @@ All implementation work belongs on branch `office-sync`. Office mode is an expli
 
 ## Storage audit
 
-| Feature | Standalone authority | Office authority |
-|---|---|---|
-| Software and resource tutorials, links, attachments | Electron userData/white-wash-data/content.json | SQLite software/tutorial records |
-| Tree nodes, root/sibling ordering, information tutorials and timeline sectors | localStorage tree-of-wisdom:nodes | SQLite node records and roots:tree |
-| Node type | Derived from children and information | Same derivation |
-| Sidebar/dashboard/menu labels | Source code; no existing content editor | Source code |
-| Transfer planner, support, media repository, scrolls | Placeholder pages, no editable persisted content | Same |
-| The Web | Editable 3D knowledge graph; edits retained for the app session only, no persisted content | Same |
-| Playground controls | In-memory UI demonstration | Same |
-| Search, tabs, expanded items, scroll, zoom | Local React/UI state | Local React/UI state |
-| Connection mode, address, folder, token | userData/office-settings.json; token encrypted with Windows safeStorage | Local only |
-| Office working copy, pending operations and editor drafts | Not used by standalone content | Renderer localStorage, scoped to server address |
-| Media | Existing standalone images/videos directories | Configured OneDrive folder/images and /videos |
+Update the portable server and desktop clients together. New offices and standalone workspaces include 57 terminals and stations, 143 connections and 28 areas. The first route edit saves the complete network. Existing route libraries keep their saved entries and deletions. Other content starts empty. Existing office records stay in place. Local planner preferences affect the next generation on that computer. They do not transfer to coworkers. The Web uses one conflict check for the entire graph.
+
+| Feature                                                                        | Standalone authority                                                    | Office authority                                                                           |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Software and resource tutorials, links, attachments                            | Electron userData/white-wash-data/content.json                          | SQLite software/tutorial records                                                           |
+| Tree nodes, root/sibling ordering, information tutorials and timeline sectors  | localStorage tree-of-wisdom:nodes                                       | SQLite node records and roots:tree                                                         |
+| Node type                                                                      | Derived from children and information                                   | Same derivation                                                                            |
+| Sidebar/dashboard/menu labels                                                  | Source code; no existing content editor                                 | Source code                                                                                |
+| Transfer Planner workbook, schedules, stations, connections, areas and tickets | Local records                                                           | Shared SQLite records, including selected alternatives. Text outputs derive from tickets.  |
+| General and Trainer settings, workbook view                                    | Local preferences                                                       | Local preferences                                                                          |
+| Media Repository                                                               | OneDrive                                                                | OneDrive, including collection names. Only attachment references belong in shared records. |
+| Support and scrolls                                                            | Placeholder pages                                                       | Same                                                                                       |
+| The Web                                                                        | Session only                                                            | One shared graph revision for nodes, names, colors, links and positions                    |
+| Playground controls                                                            | In-memory UI demonstration                                              | Same                                                                                       |
+| Search, tabs, expanded items, scroll, zoom                                     | Local React/UI state                                                    | Local React/UI state                                                                       |
+| Connection mode, address, folder, token                                        | userData/office-settings.json; token encrypted with Windows safeStorage | Local only                                                                                 |
+| Office working copy, pending operations and editor drafts                      | Not used by standalone content                                          | Renderer localStorage, scoped to server address                                            |
+| Editor attachments                                                             | Selected OneDrive library                                               | Same library, including renamed collections                                                |
 
 Tutorial steps and timeline sectors belong to their containing record. Editing different nodes/resources is independent. Two people editing different steps of the same tutorial conflict intentionally. Tree changes from a single save are transactional. Concurrent edits to a parent/sibling list may conflict even if they seem visually separate.
 
@@ -60,8 +65,7 @@ Distribute the Electron Windows installer from dist and the entire generated `of
 C:\WhiteWashServer\Start-Office.cmd C:\WhiteWashConfig\office-config.json
 ```
 
-The console should say the office server is ready. It runs independently of Electron windows. Keep the window open for this first test.
-6. In Windows Defender Firewall with Advanced Security, create an inbound TCP rule for local port 47831, Private profile only, remote scope Local subnet (or the exact office subnet), and the bundled node.exe program. Do not allow Public profiles. Ensure Windows marks the office network Private. With administrator PowerShell, an equivalent rule is:
+The console should say the office server is ready. It runs independently of Electron windows. Keep the window open for this first test. 6. In Windows Defender Firewall with Advanced Security, create an inbound TCP rule for local port 47831, Private profile only, remote scope Local subnet (or the exact office subnet), and the bundled node.exe program. Do not allow Public profiles. Ensure Windows marks the office network Private. With administrator PowerShell, an equivalent rule is:
 
 ```powershell
 New-NetFirewallRule -DisplayName 'White Wash Office' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 47831 -Profile Private -RemoteAddress LocalSubnet -Program 'C:\WhiteWashServer\node.exe'
@@ -79,11 +83,19 @@ New-NetFirewallRule -DisplayName 'White Wash Office' -Direction Inbound -Action 
 C:\Users\KoreaSeoulSouthMissi\OneDrive - Church of Jesus Christ\Korea Seoul South Mission - 서울 남 선교부 B_Hive\5 Tech & Social Media Specialist\Project White Wash Media
 ```
 
-3. Test saved connection. On this computer only, choose Initialize empty office from this computer. Choose a backup JSON location when asked. Initialization copies legacy media into images/videos under OneDrive, hashes file contents to reuse duplicates, updates references, and commits records in one transaction. The legacy dataset is retained. Missing legacy media aborts import; resolve it and retry. A failed copy may leave an unreferenced media file, which a retry reuses. Initialization is allowed only on an empty server and has a durable retry ID. If the response was lost, reconnect/retry from pending state instead of initializing again.
+3. Test saved connection. **Skip initialization to use the built-in route network without importing personal data.** Only for an intentional import into an empty database, choose Initialize empty office on the source computer. This includes its saved tree, software, tutorials, workbook, manual schedules and tickets. Import station networks separately through Route Planner. Choose a backup JSON location when asked. Initialization copies legacy media into images/videos under OneDrive, hashes file contents to reuse duplicates, updates references, and commits records in one transaction. The legacy dataset is retained. Missing legacy media aborts import; resolve it and retry. A failed copy may leave an unreferenced media file, which a retry reuses. Initialization is allowed only on an empty server and has a durable retry ID. If the response was lost, reconnect/retry from pending state instead of initializing again.
 4. On every other computer, export any additional standalone work for human review first. Select Office shared, the same address/token, and that computer's corresponding local shared OneDrive folder. Test and apply. It downloads shared content; it never automatically uploads the old local dataset. Additional exported work must be reviewed and entered deliberately through editors; there is no automatic merge/import of additional exports.
 5. Media references are filenames within typed images/videos directories, never computer-specific absolute paths. Imports use SHA-256 filenames and byte comparison via hashes, with exclusive writes. Different bytes get distinct names; OneDrive handles transfer. Online-only access reads the existing file in place to trigger hydration. The UI displays a delayed-download message after one second, allows retry, and opens media when the read completes. Missing files have a separate message. There is no application media cache.
 
 ## Daily use, recovery, backups, and updates
+
+### Information saves rejected after a desktop update
+
+Information items with just text and empty optional titles are valid. Older server validators reject the newer Information format with `Invalid record; check required fields, links and attachments.` Updating the desktop installer does not update a separate office server.
+
+On the server computer, stop the White Wash Office Server scheduled task and any manually started server console. Back up the installed server program folder, then replace its `app` folder and bundled Node runtime with those from the matching generated `office-server` package. Keep the existing private configuration, certificates, live database and backups. Start the same task or `Start-Office.cmd` with the existing configuration path. Copying files without restarting leaves the old validator running.
+
+In the updated desktop app, open Office settings and choose **Test saved connection**. A matching restarted server reports **Information and tutorial containers are supported**. Retry **Save** in the Information editor. Pending edits and local drafts are retained when a save is rejected. If the server reports support but still rejects a save, export recovery data and review the rejected records rather than resetting the office database.
 
 Save buttons submit immediately. Save all collects open editors and saves valid records; incomplete input remains a local draft with an explanation. Autosave runs every 60 seconds. Network retry runs every 15 seconds and after live connection events. Edits during an in-progress save stay pending for the next save. The bar shows server status and the last acknowledged save time; locally preserved editor drafts are separately identified. To recover an unsubmitted editor after restart, navigate to the same item and open its editor (or Add for a new resource). Export recovery data before switching modes or clearing app data. Cancel/Discard removes the unsubmitted editor draft, but does not undo confirmed changes. If a submitted save has an unknown outcome, the editor explains that it must reconnect and confirm that outcome before it can discard safely.
 
@@ -140,7 +152,6 @@ Verified on branch `office-sync` with Node 26.13.1 and Electron 44:
 - The portable server was built locally with node.exe and NODE-LICENSE.txt. No office credentials, live office dataset, or OneDrive collection were initialized by these tests.
 
 The physical two-computer acceptance checklist remains to be performed on the office network. In particular, this environment cannot certify OneDrive's online-only hydration behavior, office certificate installation, Windows Firewall scope, reboot scheduling, or power policy.
-
 
 ### Connection troubleshooting and native TLS regression — 2026-12-02
 

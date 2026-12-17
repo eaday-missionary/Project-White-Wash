@@ -56,11 +56,21 @@ function ItemActions({
   )
 }
 
-function MediaIcon({ video = false }: { video?: boolean }): JSX.Element {
+function MediaIcon({
+  video = false,
+  file = false
+}: {
+  video?: boolean
+  file?: boolean
+}): JSX.Element {
   return (
     <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <rect x="7" y="9" width="34" height="30" rx="7" />
-      {video ? (
+      {file ? (
+        <path d="M12 5h16l10 10v28H12V5Zm16 0v12h10M18 25h14M18 32h14" />
+      ) : (
+        <rect x="7" y="9" width="34" height="30" rx="7" />
+      )}
+      {file ? null : video ? (
         <path d="m20 17 12 7-12 7Z" />
       ) : (
         <>
@@ -166,21 +176,26 @@ function MediaTile({
   const [failed, setFailed] = useState(false)
   const [preview, setPreview] = useState(false)
   const video = location.kind === 'videos'
+  const file = location.kind === 'files'
   return (
     <div className="repository-item">
       <button
         type="button"
         className="repository-tile repository-glass"
         onClick={onOpen}
-        onPointerEnter={() => setPreview(true)}
-        onFocus={() => setPreview(true)}
+        onPointerEnter={() => {
+          if (!file) setPreview(true)
+        }}
+        onFocus={() => {
+          if (!file) setPreview(true)
+        }}
         aria-label={`Open ${entry.name}`}
       >
         <div className="repository-thumbnail">
-          {!preview ? (
+          {file || !preview ? (
             <span className="repository-preview-placeholder">
-              <MediaIcon video={video} />
-              <span>Hover to preview</span>
+              <MediaIcon video={video} file={file} />
+              <span>{file ? 'Open in default app' : 'Hover to preview'}</span>
             </span>
           ) : failed ? (
             <span className="repository-unavailable">Preview unavailable</span>
@@ -207,7 +222,8 @@ function MediaTile({
           {entry.name}
         </span>
         <span className="repository-file-type">
-          {entry.name.split('.').pop()?.toUpperCase()} · {video ? 'Play video' : 'View image'}
+          {entry.name.includes('.') ? entry.name.split('.').pop()?.toUpperCase() : 'FILE'} ·{' '}
+          {file ? 'Open file' : video ? 'Play video' : 'View image'}
         </span>
       </button>
       <ItemActions icons onAction={(action) => onAction(action, location, entry)} />
@@ -228,7 +244,8 @@ export default function MediaRepositoryPage(): JSX.Element {
   const [selected, setSelected] = useState<string | null>(null)
   const [collections, setCollections] = useState<Record<MediaKind, string | null>>({
     images: 'Images',
-    videos: 'Videos'
+    videos: 'Videos',
+    files: 'Files'
   })
   const [renameTarget, setRenameTarget] = useState<{
     location: MediaLocation
@@ -236,42 +253,54 @@ export default function MediaRepositoryPage(): JSX.Element {
   } | null>(null)
   const [newName, setNewName] = useState('')
   const [actionError, setActionError] = useState('')
-  const requestId = useRef(0)
-  const refresh = useCallback(async (): Promise<void> => {
-    const id = ++requestId.current
-    if (!location) {
-      setEntries([])
-      setLoading(false)
-      try {
-        setCollections(await window.api.repository.collections())
-      } catch (e) {
-        setError((e as Error).message)
-      }
+  async function openFile(target: MediaLocation, name: string): Promise<void> {
+    if (target.kind !== 'files') {
+      setSelected(name)
       return
     }
-    setLoading(true)
-    setError('')
+    setActionError('')
     try {
-      setCollections(await window.api.repository.collections())
-      const next = await window.api.repository.list(location)
-      if (id === requestId.current) setEntries(next)
+      await window.api.repository.open(target, name)
     } catch (e) {
-      if (id === requestId.current) {
-        setEntries([])
-        setError(
-          `Unable to open this folder. Check that the shared media directory is available. ${(e as Error).message}`
-        )
-      }
-    } finally {
-      if (id === requestId.current) setLoading(false)
+      setActionError(`Could not open file. ${(e as Error).message}`)
     }
-  }, [location])
-  useEffect(() => {
-    void window.api.repository
-      .collections()
-      .then(setCollections)
-      .catch(() => {})
-  }, [])
+  }
+  const requestId = useRef(0)
+  const refreshing = useRef(false)
+  const refresh = useCallback(
+    async (background = false): Promise<void> => {
+      if (background && refreshing.current) return
+      const id = ++requestId.current
+      refreshing.current = true
+      if (!background) setLoading(!!location)
+      try {
+        const folders = await window.api.repository.collections()
+        if (id !== requestId.current) return
+        setCollections(folders)
+        const next = location ? await window.api.repository.list(location) : []
+        if (id !== requestId.current) return
+        setEntries(next)
+        setError('')
+        if (background)
+          setSelected((current) =>
+            next.some((e) => e.type === 'file' && e.name === current) ? current : null
+          )
+      } catch (e) {
+        if (id === requestId.current) {
+          if (!background) setEntries([])
+          setError(
+            `Unable to open this folder. Check that the shared media directory is available. ${(e as Error).message}`
+          )
+        }
+      } finally {
+        if (id === requestId.current) {
+          refreshing.current = false
+          setLoading(false)
+        }
+      }
+    },
+    [location]
+  )
   const itemAction: ActionHandler = (action, target, entry) => {
     setActionError('')
     if (action === 'rename') {
@@ -327,11 +356,15 @@ export default function MediaRepositoryPage(): JSX.Element {
     const onFocus = (): void => {
       void refresh()
     }
+    const timer = setInterval(() => {
+      if (!document.hidden && !busy && !renameTarget && !folderForm) void refresh(true)
+    }, 10000)
     window.addEventListener('focus', onFocus)
     return () => {
+      clearInterval(timer)
       window.removeEventListener('focus', onFocus)
     }
-  }, [refresh])
+  }, [refresh, busy, renameTarget, folderForm])
 
   const navigate = useCallback((next: MediaLocation | null): void => {
     setLocation(next)
@@ -388,8 +421,10 @@ export default function MediaRepositoryPage(): JSX.Element {
           <h1>{title}</h1>
           <p>
             {location
-              ? 'A shared space for your media. Open a file to take a closer look.'
-              : 'All your visuals. One shared space.'}
+              ? location.kind === 'files'
+                ? 'Shared documents and files. Open a file in its default application.'
+                : 'A shared space for your media. Open a file to take a closer look.'
+              : 'Your images, videos, and files. One shared space.'}
           </p>
         </div>
         <span className="repository-shared">
@@ -428,7 +463,7 @@ export default function MediaRepositoryPage(): JSX.Element {
             </span>
           </div>
           <div className="repository-collections">
-            {(['images', 'videos'] as MediaKind[])
+            {(['images', 'videos', 'files'] as MediaKind[])
               .filter((kind) => collections[kind])
               .map((kind, index) => (
                 <div className="repository-item" key={kind}>
@@ -448,13 +483,15 @@ export default function MediaRepositoryPage(): JSX.Element {
                       <span>↗</span>
                     </span>
                     <span className="repository-collection-icon">
-                      <MediaIcon video={kind === 'videos'} />
+                      <MediaIcon video={kind === 'videos'} file={kind === 'files'} />
                     </span>
                     <span className="repository-collection-title">{collections[kind]}</span>
                     <span className="repository-collection-description">
                       {kind === 'images'
                         ? 'The stills, details, and moments worth keeping.'
-                        : 'Stories in motion, ready when you need them.'}
+                        : kind === 'files'
+                          ? 'Documents and other files, ready to open.'
+                          : 'Stories in motion, ready when you need them.'}
                     </span>
                     <span className="repository-collection-footer">
                       Explore collection <span>→</span>
@@ -593,14 +630,14 @@ export default function MediaRepositoryPage(): JSX.Element {
                     key={[...location.folders, entry.name].join('/')}
                     entry={entry}
                     location={location}
-                    onOpen={() => setSelected(entry.name)}
+                    onOpen={() => void openFile(location, entry.name)}
                     onAction={itemAction}
                   />
                 ))}
               </div>
               {!visible.length && !error && (
                 <div className="repository-empty repository-glass">
-                  <MediaIcon video={location.kind === 'videos'} />
+                  <MediaIcon video={location.kind === 'videos'} file={location.kind === 'files'} />
                   <h2>{query ? 'No matches in this folder' : 'Room for something great'}</h2>
                   <p>
                     {query
@@ -613,7 +650,7 @@ export default function MediaRepositoryPage(): JSX.Element {
           )}
         </>
       )}
-      {selected && location && (
+      {selected && location && location.kind !== 'files' && (
         <MediaViewer
           key={selected}
           src={mediaUrl(location, selected)}

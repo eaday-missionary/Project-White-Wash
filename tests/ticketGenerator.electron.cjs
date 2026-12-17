@@ -64,8 +64,20 @@ if (!process.versions.electron) {
             minutes: null,
             notes: ''
           }),
-          record('route-area', { id: 'home', name: 'Test Home', stations: ['test-S'], notes: '' }),
-          record('route-area', { id: 'new', name: 'Test New', stations: ['test-B'], notes: '' }),
+          record('route-area', {
+            id: 'home',
+            name: 'Test Home',
+            zone: '경기',
+            stations: ['test-S'],
+            notes: ''
+          }),
+          record('route-area', {
+            id: 'new',
+            name: 'Test New',
+            zone: '수원',
+            stations: ['test-B'],
+            notes: ''
+          }),
           record('missionary', {
             id: 'kim',
             cells: {
@@ -269,6 +281,7 @@ if (!process.versions.electron) {
           plain,
           /Sister Test\nWARNING! Please make sure your bus card is charged before you travel!/
         )
+        assert.match(plain, /=== 경기 ===.*Sister Test.*=== 수원 ===/s)
         assert.match(plain, /Departure time: 09:00/)
         assert.match(plain, /Elder Test will be waiting/)
         assert.match(plain, /WARNING! You must purchase tickets in person at 출발터미널/)
@@ -417,27 +430,47 @@ if (!process.versions.electron) {
           false
         )
         await evaluate(`document.querySelector('.planner-general-settings').open=true`)
+        await evaluate(
+          `document.querySelector('[aria-label="Zone organization preference"]').click()`
+        )
+        await click('Tickets')
+        await waitFor(
+          `document.querySelectorAll('.ticket-generator .planner-zone')[1]?.closest('section').textContent.includes('Kim Test')`
+        )
+        assert.equal(
+          await evaluate(`!!document.querySelector('.ticket-generator [role="alert"]')`),
+          false
+        )
+        await click('Final Output')
+        await waitFor(
+          `/=== 수원 ===.*Sister Test/s.test(document.querySelector('[aria-label="Final ticket output"]')?.value)`
+        )
+        await click('Travel plans')
+        await click('Missionary workbook')
+        await evaluate(`document.querySelector('.planner-general-settings').open=true`)
         await evaluate(`document.querySelector('[aria-label="Move Subway up"]').click()`)
         await click('Save general settings')
         await evaluate(`document.querySelector('.planner-trainer-settings').open=true`)
         await evaluate(
-          `(()=>{const form=document.querySelector('.planner-trainer-settings form');const s=form.querySelector('select');s.value='test-A';form.requestSubmit()})()`
+          `(()=>{const form=document.querySelector('.planner-trainer-settings form');const s=form.querySelector('select');s.value='test-A';s.dispatchEvent(new Event('change',{bubbles:true}))})()`
         )
+        await click('Add terminal')
+        await evaluate(
+          `(()=>{const s=document.querySelectorAll('.planner-training-terminals select')[1];s.value='test-B';s.dispatchEvent(new Event('change',{bubbles:true}))})()`
+        )
+        await click('Save trainer settings')
         await click('Save all')
         await waitFor(
           `document.querySelector('[role="status"]')?.textContent.includes('Office shared Saved')`
         )
-        assert.ok(
-          snapshot.records.some(
-            (r) => r.kind === 'planner-settings' && r.value.location === 'test-A'
-          )
+        assert.ok(!snapshot.records.some((r) => r.kind === 'planner-settings'))
+        const localRules = await evaluate(
+          `JSON.parse(localStorage.getItem('transfer-planner:v1')).filter(r=>r.kind==='planner-settings').map(r=>r.value)`
         )
-
         assert.ok(
-          snapshot.records.some(
-            (r) => r.kind === 'planner-settings' && r.value.priority?.[0] === 'subway'
-          )
+          localRules.some((r) => r.location === 'test-A' && r.additionalLocations?.[0] === 'test-B')
         )
+        assert.ok(localRules.some((r) => r.priority?.[0] === 'subway'))
         await click('Tickets')
         await waitFor(`!!document.querySelector('.ticket-generator [role="alert"]')`)
         assert.equal(
@@ -472,7 +505,7 @@ if (!process.versions.electron) {
         )
         await click('Regenerate tickets')
         await waitFor(
-          `document.querySelector('.planner-ticket')?.textContent.includes('ROUTE NOT FOUND')`
+          `document.querySelector('[aria-label="Travel plan for Kim Test"]')?.closest('.planner-ticket').textContent.includes('ROUTE NOT FOUND')`
         )
         assert.equal(await evaluate(`document.querySelectorAll('.ticket-legs > li').length`), 0)
         assert.equal(

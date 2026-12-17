@@ -1,3 +1,4 @@
+import Modal from '../ui/Modal'
 import { useLayoutEffect, useRef, useState, type JSX } from 'react'
 import Button from '../ui/Button'
 import SelectField from '../ui/SelectField'
@@ -190,9 +191,9 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
         {node.information && (
           <span className="resource-muted">
             {node.information.format === 'tutorial'
-              ? node.information.tutorial.steps.length
-              : node.information.steps.length}{' '}
-            steps
+              ? `${node.information.tutorial.steps.length} steps`
+              : (node.information.format === 'information' && node.information.title) ||
+                'Information'}
           </span>
         )}
       </button>
@@ -284,7 +285,9 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
                 ? [{ ...node, label: rows[0].label }]
                 : []
           )
-        : [...nodes.filter((n) => n.id !== added.id), added]
+        : nodes.some((n) => n.id === added.id)
+          ? nodes.map((n) => (n.id === added.id ? { ...n, label: added.label } : n))
+          : [...nodes, added]
     )
     await onChange(next)
     if (auto) return
@@ -309,7 +312,10 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
     setEditing(false)
   }
 
-  async function saveInformation(information: SkillNodeInformation, auto = false): Promise<void> {
+  async function saveInformation(
+    information: SkillNodeInformation | undefined,
+    auto = false
+  ): Promise<void> {
     if (!selected) return
     await onChange(
       updateSkillLevel(roots, selected.parentId, (nodes) =>
@@ -320,7 +326,7 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
   }
 
   return (
-    <div className={`tree-items${selected || draft ? ' tree-items--split' : ''}`}>
+    <div className={`tree-items${draft ? ' tree-items--split' : ''}`}>
       <h1>Tree of Wisdom</h1>
       <div ref={filtersRef} className="tree-items__sticky-filters resource-filters">
         <TreeSearchField
@@ -364,30 +370,35 @@ export default function AllTreeItems({ roots, onChange }: Props): JSX.Element {
           Add Node
         </Button>
       </div>
-      <div
-        className={`tree-items__layout${selected || draft ? ' tree-items__layout--selected' : ''}`}
-      >
+      <div className={`tree-items__layout${draft ? ' tree-items__layout--selected' : ''}`}>
         <div ref={categoriesRef} className="tree-items__categories" inert={editing || !!draft}>
           {ordered(displayedRoots).map((node) => renderNode(node, activeEntry?.parentId ?? null))}
           {!matching.size && <p className="resource-muted">No tree items match your search.</p>}
         </div>
         {selected || draft ? (
-          <div className="tree-items__detail">
+          <div className={draft ? 'tree-items__detail' : 'tree-items__modal'}>
             {draft ? (
-              <SkillTreeNodeForm
-                key={`${draft.node?.id ?? 'new'}-${draft.parentId}`}
-                draft={
-                  draft.node
-                    ? {
-                        kind: 'edit',
-                        parentId: draft.parentId,
-                        nodes: [{ id: skillNodeId(draft.node.id), label: draft.node.label }]
-                      }
-                    : { kind: 'add', parentId: draft.parentId, parentLabel: draft.parentLabel }
-                }
-                onSave={saveDraft}
-                onDiscard={() => setDraft(null)}
-              />
+              <Modal
+                open
+                title={draft.node ? 'Edit node' : 'New node'}
+                initialFocus="input"
+                onClose={() => setDraft(null)}
+              >
+                <SkillTreeNodeForm
+                  key={`${draft.node?.id ?? 'new'}-${draft.parentId}`}
+                  draft={
+                    draft.node
+                      ? {
+                          kind: 'edit',
+                          parentId: draft.parentId,
+                          nodes: [{ id: skillNodeId(draft.node.id), label: draft.node.label }]
+                        }
+                      : { kind: 'add', parentId: draft.parentId, parentLabel: draft.parentLabel }
+                  }
+                  onSave={saveDraft}
+                  onDiscard={() => setDraft(null)}
+                />
+              </Modal>
             ) : selected ? (
               <SkillNodeContent
                 key={selected.node.id}

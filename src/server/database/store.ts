@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import {
   object,
   validValue,
+  sharedRecord,
   validateGraph,
   type Operation,
   type RecordData,
@@ -24,10 +25,11 @@ export class OfficeDatabase {
   snapshot(): Snapshot {
     const meta = this.db.prepare('SELECT * FROM meta').get()!
     return {
+      treeContentVersion: 1,
       cursor: Number(meta.cursor),
       officeId: String(meta.office),
       records: this.db
-        .prepare('SELECT * FROM records')
+        .prepare("SELECT * FROM records WHERE kind != 'planner-settings' ORDER BY rowid")
         .all()
         .map((r) => ({
           id: String(r.id),
@@ -35,6 +37,7 @@ export class OfficeDatabase {
           value: r.value === null ? null : JSON.parse(String(r.value)),
           revision: Number(r.revision)
         }))
+        .map((r) => sharedRecord(r))
     }
   }
   commit(input: unknown): { status: number; body: unknown } {
@@ -48,12 +51,17 @@ export class OfficeDatabase {
     )
       return { status: 400, body: { message: 'Invalid operation.' } }
     const op = input as unknown as Operation
+    if (op.officeId && op.officeId !== this.db.prepare('SELECT office FROM meta').get()!.office)
+      return { status: 400, body: { message: 'This draft belongs to another office database.' } }
     const request = JSON.stringify(op)
     const previous = this.db.prepare('SELECT * FROM operations WHERE id=?').get(op.id)
-    if (previous)
-      return previous.request === request
-        ? { status: 200, body: JSON.parse(String(previous.response)) }
-        : { status: 400, body: { message: 'Operation ID was reused.' } }
+    if (previous) {
+      if (previous.request !== request)
+        return { status: 400, body: { message: 'Operation ID was reused.' } }
+      const body: Snapshot = JSON.parse(String(previous.response))
+      body.records = body.records.filter((r) => r.kind !== 'planner-settings').map(sharedRecord)
+      return { status: 200, body }
+    }
     const ids = new Set<string>()
     for (const c of op.changes) {
       if (
@@ -72,12 +80,13 @@ export class OfficeDatabase {
           'planner-column',
           'schedule',
           'planner-tickets',
-          'planner-settings',
+          'web',
           'route-station',
           'route-connection',
           'route-area'
         ].includes(c.kind) ||
         !c.id.startsWith(c.kind + ':') ||
+        (c.kind === 'web' && c.id !== 'web:graph') ||
         (c.kind === 'roots' && c.id !== 'roots:tree') ||
         !validValue(c.kind, c.value) ||
         (c.value && c.kind !== 'roots' && c.id !== c.kind + ':' + c.value.id)

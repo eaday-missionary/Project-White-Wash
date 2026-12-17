@@ -89,7 +89,7 @@ export function importWorkbookCsv(text: string, columns: Column[], allowedAreas:
     if (record.length !== fields.length) throw Error(`${line} has the wrong number of columns.`)
     const cells: Record<string, string> = {}
     fields.forEach((field, i) => {
-      const value = record[i]
+      const value = field.id === 'training' ? record[i].toLowerCase() : record[i]
       if (value.length > 200000) throw Error(`${line}: a cell exceeds the workbook's text limit.`)
       if (field.id === 'title' && !['Elder', 'Sister'].includes(value))
         throw Error(line + ' requires Elder or Sister.')

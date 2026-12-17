@@ -20,13 +20,17 @@ test('train station links ignore line suffixes and leave ambiguous names unresol
   )
 })
 
-test('saved user route file preserves every exact line, station name, type and both directions', async () => {
+const { file: fixture, lines } = require('./routeFixture.cjs')
+function writeFixture(folder) {
+  const name = path.join(folder, 'synthetic.json')
+  fs.writeFileSync(name, JSON.stringify(fixture))
+  return name
+}
+test('synthetic route file preserves every exact line, station name, type and both directions', async () => {
   const { parseRouteFile, routeFileRecords } = await import('../out-server/shared/routeFile.js')
   const { connectionSection } = await import('../out-server/shared/routes.js')
-  const file = parseRouteFile(
-    JSON.parse(fs.readFileSync('data/route-planner-connections.json', 'utf8'))
-  )
-  const lines = fs.readFileSync('data/route-connections.txt', 'utf8').split(/\r?\n/).filter(Boolean)
+  const file = parseRouteFile(structuredClone(fixture))
+
   assert.deepEqual(
     file.connections.map((c) => c.name),
     lines
@@ -62,9 +66,7 @@ test('saved user route file preserves every exact line, station name, type and b
 
 test('file merges reuse exact existing station names without mutating records or adding reverse duplicates', async () => {
   const { parseRouteFile, routeFileRecords } = await import('../out-server/shared/routeFile.js')
-  const file = parseRouteFile(
-    JSON.parse(fs.readFileSync('data/route-planner-connections.json', 'utf8'))
-  )
+  const file = parseRouteFile(structuredClone(fixture))
   const first = file.connections[0]
   const origin = file.stations.find((station) => station.id === first.origin)
   const existing = [
@@ -100,7 +102,7 @@ test('one-time local import saves normal editable records and a durable pending 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'whitewash-route-import-'))
   const args = [
     'scripts/import-route-planner.cjs',
-    'data/route-planner-connections.json',
+    writeFixture(profile),
     '--local-profile',
     profile
   ]
@@ -137,7 +139,7 @@ test('office import backs up and saves matching local revisions without queuing 
       process.execPath,
       [
         'scripts/import-route-planner.cjs',
-        'data/route-planner-connections.json',
+        writeFixture(root),
         configPath,
         '--apply',
         '--local-profile',

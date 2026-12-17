@@ -397,6 +397,7 @@ export function createWebRenderer(
   function keydown(event: KeyboardEvent): void {
     const target = event.target instanceof HTMLElement ? event.target : null
     if (
+      document.querySelector('dialog[open]') ||
       target?.closest('input, textarea, select, [contenteditable="true"]') ||
       event.altKey ||
       event.ctrlKey ||

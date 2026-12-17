@@ -638,6 +638,48 @@ button:focus-visible {
   color: var(--text-emphasis);
 }
 
+.update-dialog {
+  margin: auto;
+  padding: 26px;
+  width: min(480px, 90vw);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.update-dialog::backdrop {
+  background: rgb(4 9 19 / 65%);
+}
+.update-dialog h2, .update-dialog p {
+  margin: 8px 0;
+}
+.update-dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 32vh;
+  overflow: auto;
+  padding: 12px;
+  font: inherit;
+}
+.update-dialog footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.update-dialog button {
+  padding: 7px 12px;
+  border-radius: 6px;
+}
+.update-dialog button:disabled {
+  opacity: 0.55;
+}
+.update-dialog progress {
+  width: 100%;
+}
+
 .office-bar input,
 .office-bar select {
   background: var(--input-background);

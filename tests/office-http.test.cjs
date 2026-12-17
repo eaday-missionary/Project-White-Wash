@@ -116,6 +116,7 @@ test(
       await start()
       assert.equal((await request('/snapshot', undefined, 'wrong')).status, 401)
       assert.equal((await request('/snapshot')).body.cursor, 0)
+      assert.equal((await request('/snapshot')).body.treeContentVersion, 1)
       assert.equal((await request('/transport/status', undefined, 'wrong')).status, 401)
       assert.equal((await request('/transport/status')).body.providers.length, 4)
       assert.equal(

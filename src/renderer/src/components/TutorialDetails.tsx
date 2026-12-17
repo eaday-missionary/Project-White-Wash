@@ -1,6 +1,9 @@
+import { DownloadFile } from './FileAttachments'
 import { SharedImage, SharedVideo } from './SharedMedia'
 import type { JSX, ReactNode } from 'react'
 import type { Tutorial } from '../types/resources'
+import InformationList from './SkillTreeMenu/InformationList'
+import { stepBlocks } from '../utils/resources'
 import { imageSource, videoSource } from '../utils/resources'
 import Card from './ui/Card'
 
@@ -24,48 +27,30 @@ export default function TutorialDetails({
           </p>
 
           {(tutorial.imageFiles ?? []).map((file) => (
-            <SharedImage key={file} className="tutorial-image" src={imageSource(file)} alt={file} />
+            <SharedImage
+              expandable
+              key={file}
+              className="tutorial-image"
+              src={imageSource(file)}
+              alt={file}
+            />
           ))}
 
+          {tutorial.files?.map((file) => (
+            <DownloadFile file={file} key={file.stored} />
+          ))}
           <h3>Step-by-step instructions</h3>
 
           {tutorial.steps.map((step, index) => (
             <details key={`${tutorial.id}-${index}`} className="tutorial-step" open={index === 0}>
-              <summary>
-                <span className="step-number">{String(index + 1).padStart(2, '0')}</span>
-                {step.title}
-              </summary>
+              <summary>{step.title.trim() || `Step ${index + 1}`}</summary>
 
               <div className="step-body">{step.body}</div>
               <div className="step-attachments">
-                {(step.links ?? []).map((link, i) => (
-                  <a
-                    key={i}
-                    className="resource-action"
-                    href={link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {link}
-                  </a>
-                ))}
-                {(step.videoFiles ?? []).map((file, i) => (
-                  <SharedVideo
-                    key={`${file}-${i}`}
-                    className="tutorial-video"
-                    controls
-                    preload="metadata"
-                    src={videoSource(file)}
-                  />
-                ))}
-                {(step.imageFiles ?? []).map((file) => (
-                  <SharedImage
-                    key={file}
-                    className="tutorial-image"
-                    src={imageSource(file)}
-                    alt={file}
-                  />
-                ))}
+                <InformationList
+                  hideTitle
+                  information={{ format: 'information', title: '', blocks: stepBlocks(step) }}
+                />
               </div>
             </details>
           ))}
@@ -75,6 +60,7 @@ export default function TutorialDetails({
               <h3>Training Video</h3>
 
               <SharedVideo
+                expandable
                 key={tutorial.videoFile}
                 className="tutorial-video"
                 controls

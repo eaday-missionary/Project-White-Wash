@@ -42,6 +42,13 @@ test('CSV round-trip preserves Korean, column order, custom fields, commas, quot
   assert.deepEqual(importWorkbookCsv(csv.slice(1), columns, areas), [{ cells }])
 })
 
+test('Training imports normalize Excel and mixed-case booleans', () => {
+  for (const value of ['TRUE', 'FALSE', 'True', 'fAlSe']) {
+    const input = csv.replace(',true,', ',' + value + ',')
+    assert.equal(importWorkbookCsv(input, columns, areas)[0].cells.training, value.toLowerCase())
+  }
+})
+
 test('blank departure preferences stay blank and unchecked training exports false', () => {
   const result = importWorkbookCsv(exportWorkbookCsv(columns, [{ cells: {} }]), columns, areas)[0]
   assert.equal(result.cells.training, 'false')

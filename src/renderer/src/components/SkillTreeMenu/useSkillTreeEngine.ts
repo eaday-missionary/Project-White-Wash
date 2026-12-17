@@ -1,3 +1,4 @@
+import type { TreePosition } from './hangingTreeLayout'
 import { officeClient } from '../../data/officeClient'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
@@ -17,7 +18,7 @@ import { installHangingTree } from './hangingTreeRenderer'
 interface EngineInternals {
   _findBubbleAtCanvas: () => null
   _interaction: InteractionController
-  _positions: Map<string, Position>
+  _positions: Map<string, TreePosition>
   _nav: NavigationController
   _internalStates: Map<string, string>
 }
@@ -55,7 +56,7 @@ function bindCamera(
     if (event.type !== 'pan:change') return
     const centerX = canvas.clientWidth / 2
     const centerY = canvas.clientHeight / 2
-    // Expanded root rows must remain reachable with pan at every zoom level.
+    // Wrapped branch rows must remain reachable at every zoom level.
     const points = [...positions.values()]
     const limitX = Math.max(
       centerX * 0.7,
@@ -258,7 +259,11 @@ export function useSkillTreeEngine(
     const position = engine?._positions.get(id)
     if (!engine || !position) return undefined
     const { pan, zoom } = engine._interaction.state
-    return { x: pan.x + position.x * zoom, y: pan.y + position.y * zoom, zoom }
+    return {
+      x: pan.x + position.x * zoom,
+      y: pan.y + position.y * zoom,
+      zoom: zoom * (position.scale ?? 1)
+    }
   }, [])
 
   return {

@@ -101,6 +101,8 @@ export function installHangingTree(engine: HangingEngine): () => void {
   const originalRun = physics.run
   const originalRender = renderer.render
   const originalBackground = background._renderBgStars
+  let canopyKey = ''
+  let onCanopy = false
   let layout: HangingLayout | undefined
   let frameState: RenderState | undefined
   let frameNodes: SkillNode[] = []
@@ -122,14 +124,21 @@ export function installHangingTree(engine: HangingEngine): () => void {
     hoverScales.set(node.id, scale)
     context.save()
     context.translate(position.x, position.y)
-    context.scale(scale, scale)
+    const size = scale * (layout?.scale ?? 1)
+    context.scale(size, size)
     context.globalAlpha = alpha
     const image = nodeCutout(node.id)
     if (image.complete && image.naturalWidth) {
       context.shadowColor = state === 'selected' ? 'rgba(255,255,255,0.9)' : 'rgba(0,0,0,0.3)'
       context.shadowBlur = state === 'selected' ? 12 : 3
+      if (onCanopy) {
+        context.shadowOffsetY = 5
+        context.shadowBlur = 14
+        context.shadowColor = 'rgba(17, 24, 35, 0.72)'
+      }
       context.drawImage(image, 40, 40, 1174, 1174, -NODE_RADIUS, -NODE_RADIUS, NODE_SIZE, NODE_SIZE)
     }
+    context.shadowOffsetY = 0
     context.shadowColor = 'transparent'
     const { lines, width, height } = labels.get(node.label)!
     context.fillStyle = '#ffffff'
@@ -150,21 +159,32 @@ export function installHangingTree(engine: HangingEngine): () => void {
     for (const { label } of nodes) {
       if (!labels.has(label)) labels.set(label, measureNodeLabel(metrics, label))
     }
-    layout = hangingTreeLayout(
-      nodes.map((node) => node.id),
-      anchor?.id,
-      renderer.canvas.clientWidth,
-      renderer.canvas.clientHeight,
-      reducedMotion.matches ? 0 : performance.now() / 1000,
-      nodes.map((node) => labels.get(node.label)!)
-    )
+    onCanopy = !anchor
+    const key = anchor
+      ? ''
+      : JSON.stringify([
+          renderer.canvas.clientWidth,
+          renderer.canvas.clientHeight,
+          nodes.map((n) => [n.id, n.label])
+        ])
+    if (!layout || !onCanopy || key !== canopyKey) {
+      canopyKey = key
+      layout = hangingTreeLayout(
+        nodes.map((node) => node.id),
+        anchor?.id,
+        renderer.canvas.clientWidth,
+        renderer.canvas.clientHeight,
+        reducedMotion.matches ? 0 : performance.now() / 1000,
+        nodes.map((node) => labels.get(node.label)!)
+      )
+    }
     state.positions.clear()
     layout.positions.forEach((position, id) => state.positions.set(id, position))
-    // Use the same compact hit area for every node, including branch nodes.
+    // Expertrees uses four times the supplied size as the leaf hit radius.
     camera.updateNodes(
       nodes.map((node) => ({ ...node, childIds: [] })),
       state.positions,
-      NODE_RADIUS / 4
+      (NODE_RADIUS * layout.scale) / 4
     )
     frameState = state
     frameNodes = nodes
@@ -184,13 +204,6 @@ export function installHangingTree(engine: HangingEngine): () => void {
       const tree = layout.tree
       if (treeImage.complete && treeImage.naturalWidth) {
         context.drawImage(treeImage, tree.x, tree.y, tree.width, tree.height)
-      }
-      for (const [id, from] of layout.attachments) {
-        const to = layout.positions.get(id)!
-        drawVine(context, `canopy:${id}`, from, {
-          x: to.x,
-          y: to.y - NODE_RADIUS * 0.76
-        })
       }
     } else {
       const to = layout.positions.get(anchor.id)!

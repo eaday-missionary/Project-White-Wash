@@ -19,18 +19,37 @@ if (!process.versions.electron) {
 } else {
   const { app, BrowserWindow, ipcMain } = require('electron')
   app.commandLine.appendSwitch('force-device-scale-factor', '1')
-  const timer = setTimeout(() => app.exit(1), 60000)
+  const timer = setTimeout(() => app.exit(1), 90000)
   app
     .whenReady()
     .then(async () => {
-      ipcMain.handle('office:settings', () => ({ mode: 'standalone' }))
+      let snapshot = { officeId: 'web-test', cursor: 0, records: [] }
+      ipcMain.handle('office:settings', () => ({
+        mode: 'office',
+        address: 'https://web-' + crypto.randomUUID()
+      }))
+      ipcMain.handle('office:request', (_event, route, op) => {
+        if (route === '/snapshot') return { status: 200, body: snapshot }
+        assert.equal(route, '/commit')
+        const [record] = op.changes
+        assert.equal(record.id, 'web:graph')
+        assert.equal(record.base, snapshot.cursor)
+        snapshot = {
+          ...snapshot,
+          cursor: snapshot.cursor + 1,
+          records: [{ ...record, revision: snapshot.cursor + 1 }]
+        }
+        return { status: 200, body: snapshot }
+      })
       ipcMain.handle('content:load', () => null)
+      ipcMain.handle('updates:action', () => null)
       ipcMain.handle('window:is-maximized', () => false)
       const win = new BrowserWindow({
         show: false,
         width: 1200,
         height: 850,
         webPreferences: {
+          partition: 'web-integration',
           preload: path.resolve('out/preload/index.js'),
           sandbox: false,
           backgroundThrottling: false,
@@ -42,7 +61,13 @@ if (!process.versions.electron) {
         if (/error|violat|refused/i.test(message) && !/Electron Security Warning/.test(message))
           errors.push(message)
       })
-      const run = (script) => win.webContents.executeJavaScript(script)
+      const run = async (script) => {
+        try {
+          return await win.webContents.executeJavaScript(script)
+        } catch (error) {
+          throw new Error(`${script}\n${error.message}\n${errors.join('\n')}`, { cause: error })
+        }
+      }
       const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
       const wait = async (script) => {
         for (let i = 0; i < 200; i++) {
@@ -66,6 +91,9 @@ if (!process.versions.electron) {
         await wait(`!!document.querySelector('.radial-menu')`)
         assert.equal(await run(`document.body.textContent.includes('The Vault')`), false)
         await navigate('The Web')
+        await wait("!!document.querySelector('.knowledge-web__empty')")
+        assert.equal(snapshot.cursor, 0)
+        await run("document.querySelector('.knowledge-web__empty').click()")
         await wait(
           `!!document.querySelector('.knowledge-web canvas') && !document.querySelector('.knowledge-web__selection').textContent`
         )
@@ -125,6 +153,94 @@ if (!process.versions.electron) {
         assert.equal(await run(`document.querySelectorAll('.knowledge-web__navigate').length`), 2)
         await saveEdit('My starting topic', '#ff3020')
         assert.equal(await label(), 'My starting topic')
+        // Web nodes reuse the information dialog, without the tutorial format.
+        const openInformation = async () => {
+          await homeNode()
+          await run(`document.querySelector('[title="Node information"]').click()`)
+          await wait(`!!document.querySelector('dialog[open]')`)
+        }
+        const dialogButton = async (text) => {
+          await run(
+            `[...document.querySelectorAll('dialog button')].find(b => b.textContent === ${JSON.stringify(text)}).click()`
+          )
+          await pause(100)
+        }
+        const fill = async (selector, value) => {
+          await run(`(() => {
+            const input = document.querySelector(${JSON.stringify(selector)});
+            const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+            Object.getOwnPropertyDescriptor(prototype, 'value').set.call(input, ${JSON.stringify(value)});
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          })()`)
+          await pause(50)
+        }
+        await run(`window.informationCanvas = document.querySelector('.knowledge-web canvas')`)
+        await openInformation()
+        assert.equal(await run(`document.querySelector('dialog select') === null`), true)
+        for (const kind of ['text', 'image', 'video', 'link', 'file'])
+          assert.equal(
+            await run(
+              `[...document.querySelectorAll('dialog button')].some(b => b.textContent === 'Add ${kind}')`
+            ),
+            true
+          )
+        await fill('dialog textarea', 'Attached web knowledge')
+        await dialogButton('Add link')
+        await fill('dialog input[type="url"]', 'https://example.com/web')
+        await dialogButton('Save Information')
+        await wait(`!document.querySelector('dialog textarea')`)
+        assert.equal(snapshot.records[0].value.nodes[0].information.format, 'information')
+        assert.equal(
+          await run(
+            `document.querySelector('dialog').textContent.includes('Attached web knowledge')`
+          ),
+          true
+        )
+        assert.equal(
+          await run(`document.querySelector('dialog a').href`),
+          'https://example.com/web'
+        )
+        assert.equal(
+          await run(`document.querySelector('.knowledge-web canvas') === window.informationCanvas`),
+          true,
+          'Saving information preserves the renderer'
+        )
+        await key('ArrowRight')
+        assert.equal(
+          await selectedId(),
+          undefined,
+          'Modal keyboard input does not expose graph tools'
+        )
+        await dialogButton('Edit content')
+        await fill('dialog textarea', 'Canceled draft')
+        await dialogButton('Cancel')
+        assert.equal(
+          await run(`document.querySelector('dialog').textContent.includes('Canceled draft')`),
+          false
+        )
+        await dialogButton('Delete information')
+        await dialogButton('Delete information')
+        await wait(`document.querySelector('dialog').textContent.includes('No content yet.')`)
+        assert.equal(
+          snapshot.records[0].value.nodes.length,
+          1,
+          'Deleting information keeps its node'
+        )
+        assert.equal(snapshot.records[0].value.nodes[0].information, undefined)
+        await dialogButton('Add content')
+        await fill('dialog textarea', 'Retained node information')
+        await dialogButton('Save Information')
+        await wait(`!document.querySelector('dialog textarea')`)
+        await dialogButton('Close')
+        await openInformation()
+        assert.equal(
+          await run(
+            `document.querySelector('dialog').textContent.includes('Retained node information')`
+          ),
+          true
+        )
+        await dialogButton('Close')
+        await homeNode()
         for (let i = 0; i < 4; i++) {
           await run(`document.querySelector('[title="Add connected node"]').click()`)
           await ready()
@@ -292,6 +408,20 @@ if (!process.versions.electron) {
           await pause(30)
         }
         await pause(600)
+        // Zooming can legitimately dismiss the hover menu. Hover the tiny node
+        // again before checking that focused controls do not steal its hitbox.
+        win.webContents.sendInputEvent({
+          type: 'mouseMove',
+          x: Math.round(rect.x) + 1,
+          y: Math.round(rect.y)
+        })
+        win.webContents.sendInputEvent({
+          type: 'mouseMove',
+          x: Math.round(rect.x),
+          y: Math.round(rect.y)
+        })
+        await wait(`!!document.querySelector('.knowledge-web__node-tools')?.dataset.nodeX`)
+        await run(`document.querySelector('[title="Edit node name and color"]').focus()`)
         const popup = await menuPosition()
         click(Math.round(popup.x), Math.round(popup.y))
         await pause(150)
@@ -326,6 +456,8 @@ if (!process.versions.electron) {
         }
         // Editing a graph preserves the current panned camera.
         await homeNode()
+        // Retain the projected anchor even if empty-space panning dismisses tools.
+        await run(`window.panAnchor = document.querySelector('.knowledge-web__node-tools')`)
         win.webContents.sendInputEvent({ type: 'mouseMove', x: 1000, y: 650 })
         win.webContents.sendInputEvent({ type: 'mouseDown', x: 1000, y: 650, button: 'right' })
         for (let x = 1000; x > 950; x -= 5)
@@ -333,13 +465,17 @@ if (!process.versions.electron) {
         win.webContents.sendInputEvent({ type: 'mouseUp', x: 955, y: 650, button: 'right' })
         await pause(700)
         // Re-expose controls by hovering the node without invoking focus again.
-        const center = await menuPosition()
+        const center = await run(`(() => {
+          const r = document.querySelector('canvas').getBoundingClientRect();
+          return { x: r.x + Number(window.panAnchor.dataset.nodeX), y: r.y + Number(window.panAnchor.dataset.nodeY) };
+        })()`)
         win.webContents.sendInputEvent({
           type: 'mouseMove',
           x: Math.round(center.x),
           y: Math.round(center.y)
         })
         await pause(200)
+        await wait(`!!document.querySelector('.knowledge-web__node-tools')?.dataset.nodeX`)
         const beforeAdd = await menuPosition()
         await run(`document.querySelector('[title="Add connected node"]').click()`)
         await ready()
@@ -375,9 +511,32 @@ if (!process.versions.electron) {
         await navigate('The Web')
         await ready()
         assert.equal(await run(`document.querySelectorAll('.knowledge-web canvas').length`), 1)
+        assert.ok(snapshot.cursor >= 3)
+        const record = snapshot.records[0]
+        assert.ok(record.value.nodes.every((n) => n.position?.length === 3))
+        assert.ok(
+          record.value.links.every(
+            (l) =>
+              record.value.nodes.some((n) => n.id === l.target) &&
+              record.value.nodes.some((n) => n.id === l.source)
+          )
+        )
+        snapshot = {
+          ...snapshot,
+          cursor: snapshot.cursor + 1,
+          records: [
+            {
+              ...record,
+              revision: record.revision + 1,
+              value: { id: 'graph', nodes: [], links: [] }
+            }
+          ]
+        }
+        win.webContents.send('office:changed')
+        await wait("!!document.querySelector('.knowledge-web__empty')")
         assert.deepEqual(errors, [])
         console.log(
-          'The Web: colors/editing, selection, circular keys/buttons, focused reset, non-obscuring menus, flicker-free node dragging, pointer controls, camera preservation, resize, delete and cleanup passed.'
+          'The Web: node information creation/reading/editing/cancel/deletion, colors, selection, circular navigation, modal keyboard isolation, flicker-free editing/dragging, camera preservation, resize and cleanup passed.'
         )
       } finally {
         clearTimeout(timer)

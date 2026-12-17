@@ -1,18 +1,10 @@
-import {
-  app,
-  BrowserWindow,
-  dialog,
-  ipcMain,
-  protocol,
-  shell,
-  type IpcMainInvokeEvent
-} from 'electron'
+import { BrowserWindow, dialog, ipcMain, protocol, shell, type IpcMainInvokeEvent } from 'electron'
 import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { Readable } from 'node:stream'
-import { officeSettings } from './officeBridge'
+import { getMediaRoot } from './mediaStorage'
 import { imageExtensions } from '../shared/imageFiles'
 import type { MediaEntry, MediaLocation } from '../shared/mediaRepository'
 import {
@@ -20,7 +12,6 @@ import {
   createRepositoryFolder,
   listRepository,
   repositoryPath,
-  resolveRepositoryRoot,
   repositoryCollections,
   repositoryEntryPath,
   renameRepositoryEntry,
@@ -40,12 +31,7 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 export function registerMediaRepository(): void {
-  const root = (): string =>
-    resolveRepositoryRoot(
-      officeSettings().mediaFolder,
-      app.getPath('home'),
-      process.env.OneDriveCommercial
-    )
+  const root = getMediaRoot
   const check = (event: IpcMainInvokeEvent): BrowserWindow => {
     const window = BrowserWindow.fromWebContents(event.sender)
     if (!window || event.senderFrame !== window.webContents.mainFrame)
@@ -59,6 +45,14 @@ export function registerMediaRepository(): void {
   ipcMain.handle('repository:collections', async (event) => {
     check(event)
     return repositoryCollections(root())
+  })
+  ipcMain.handle('repository:open', async (event, location: MediaLocation, name: string) => {
+    check(event)
+    if (location?.kind !== 'files') throw Error('Only the Files collection opens externally.')
+    const target = await repositoryPath(root(), location, name)
+    if (!(await stat(target)).isFile()) throw Error('Choose a file to open.')
+    const error = await shell.openPath(target)
+    if (error) throw Error(error)
   })
   ipcMain.handle(
     'repository:rename',
@@ -118,9 +112,14 @@ export function registerMediaRepository(): void {
       properties: ['openFile', 'multiSelections'],
       filters: [
         {
-          name: location.kind === 'images' ? 'Images' : 'Videos',
+          name:
+            location.kind === 'images' ? 'Images' : location.kind === 'files' ? 'Files' : 'Videos',
           extensions:
-            location.kind === 'images' ? imageExtensions : ['mp4', 'webm', 'mov', 'm4v', 'ogv']
+            location.kind === 'files'
+              ? ['*']
+              : location.kind === 'images'
+                ? imageExtensions
+                : ['mp4', 'webm', 'mov', 'm4v', 'ogv']
         }
       ]
     })
@@ -143,6 +142,7 @@ export function registerMediaRepository(): void {
       const url = new URL(request.url)
       if (url.host !== 'local') return new Response(null, { status: 400 })
       const [kind, ...parts] = url.pathname.slice(1).split('/').map(decodeURIComponent)
+      if (kind !== 'images' && kind !== 'videos') return new Response(null, { status: 400 })
       const name = parts.pop()
       if (!name) return new Response(null, { status: 400 })
       const path = await repositoryPath(root(), { kind, folders: parts } as MediaLocation, name)

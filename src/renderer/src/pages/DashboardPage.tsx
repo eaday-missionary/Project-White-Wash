@@ -78,7 +78,7 @@ const features: {
   {
     id: 'media-repository',
     title: 'Media Repository',
-    description: 'Browse images, videos, and your shared media folders.',
+    description: 'Browse images, videos, files, and your shared folders.',
     icon: (
       <svg
         viewBox="0 0 24 24"

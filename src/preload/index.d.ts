@@ -6,11 +6,16 @@ declare global {
     electron: ElectronAPI
 
     api: {
+      updates: import('../shared/updates').UpdateApi
       workbook: {
         exportCsv: (csv: string) => Promise<boolean>
         importCsv: () => Promise<string | null>
       }
       repository: {
+        open: (
+          location: import('../shared/mediaRepository').MediaLocation,
+          name: string
+        ) => Promise<void>
         collections: () => Promise<
           Record<import('../shared/mediaRepository').MediaKind, string | null>
         >
@@ -72,6 +77,8 @@ declare global {
       content: {
         mediaCheck: (kind: string, filename: string) => Promise<'ready' | 'missing' | 'pending'>
         migrateMedia: (data: unknown) => Promise<unknown>
+        importFile: () => Promise<import('../shared/office').FileAttachment | null>
+        downloadFile: (file: import('../shared/office').FileAttachment) => Promise<void>
         importVideo: () => Promise<string | null>
         importImage: () => Promise<string | null>
         load: () => Promise<AppContent | null>

@@ -1,0 +1,51 @@
+/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/explicit-function-return-type -- Node tests */
+require('./registerTypescript.cjs')
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { mkdtemp, rm, readFile, writeFile, readdir, mkdir } = require('node:fs/promises')
+const { join } = require('node:path')
+const { tmpdir } = require('node:os')
+const { prepareProfile, backupDirectory, backupProfile } = require('../src/main/profile.ts')
+async function fixture(t) {
+  const path = await mkdtemp(join(tmpdir(), 'whitewash-test-'))
+  t.after(() => rm(path, { recursive: true, force: true }))
+  return path
+}
+test('backs up a legacy profile before migration and keeps independent version snapshots', async (t) => {
+  const root = await fixture(t)
+  const raw = '{"mode":"office","token":"encrypted","extra":12}'
+  const settings = 'office-settings.json'
+  await writeFile(join(root, settings), raw)
+  await mkdir(join(root, 'Local Storage'))
+  await writeFile(join(root, 'Local Storage', 'example'), 'workbook')
+  await prepareProfile(root, '1.0.3')
+  await prepareProfile(root, '1.0.3')
+  const dirs = await readdir(backupDirectory(root))
+  assert.equal(dirs.length, 1)
+  const first = join(backupDirectory(root), dirs[0])
+  assert.equal(await readFile(join(first, settings), 'utf8'), raw)
+  assert.equal(await readFile(join(first, 'Local Storage', 'example'), 'utf8'), 'workbook')
+  const saved = JSON.parse(await readFile(join(root, settings), 'utf8'))
+  assert.ok(saved.mediaFolder)
+  assert.deepEqual(saved, { ...JSON.parse(raw), mediaFolder: saved.mediaFolder })
+  await prepareProfile(root, '1.0.4')
+  assert.equal((await readdir(backupDirectory(root))).length, 2)
+  const data = { 'transfer-planner:v1': '[]', 'tree-of-wisdom:nodes': '[]' }
+  const backup = await backupProfile(root, '1.0.4', data)
+  assert.deepEqual(JSON.parse(await readFile(join(backup, 'local-storage.json'), 'utf8')), data)
+  assert.ok(!(await readdir(backup)).includes('update-backups'))
+})
+test('rejects newer schemas, damaged data and blocked backups without overwriting originals', async (t) => {
+  const root = await fixture(t)
+  const file = join(root, 'office-settings.json')
+  await writeFile(file, 'invalid')
+  await assert.rejects(prepareProfile(root, '1.0.3'))
+  assert.equal(await readFile(file, 'utf8'), 'invalid')
+  await assert.rejects(readFile(join(root, 'profile-version.json')))
+  await writeFile(join(root, 'profile-version.json'), '{"schema":2,"version":"2.0.0"}')
+  await assert.rejects(prepareProfile(root, '1.0.3'), /Unsupported/)
+  const blocked = await fixture(t)
+  await writeFile(backupDirectory(blocked), 'blocked')
+  await assert.rejects(prepareProfile(blocked, '1.0.3'))
+  await assert.rejects(readFile(join(blocked, 'profile-version.json')))
+})

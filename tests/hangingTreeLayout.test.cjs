@@ -5,27 +5,57 @@ const {
   hangingTreeLayout
 } = require('../src/renderer/src/components/SkillTreeMenu/hangingTreeLayout.ts')
 
-test('starting nodes hang independently from the canopy at every viewport size', () => {
+test('starting nodes share the canopy with room for hover, shrinking only when full', () => {
   for (const [width, height] of [
-    [1000, 600],
+    [240, 300],
     [400, 600],
-    [1200, 300]
+    [1000, 600],
+    [1800, 900]
   ]) {
-    for (const count of [0, 1, 2, 5, 20]) {
-      const ids = Array.from({ length: count }, (_, i) => `root-${i}`)
-      const { tree, positions, attachments } = hangingTreeLayout(ids, undefined, width, height)
-      assert.equal(positions.size, count)
-      assert.equal(attachments.size, count)
-      assert.equal(tree.x + tree.width / 2, 0)
-      for (const id of ids) {
-        const node = positions.get(id)
-        const leaf = attachments.get(id)
-        assert.ok(node.y - leaf.y >= 110)
-        assert.ok(Math.abs(leaf.x) < tree.width / 2)
-        assert.ok(leaf.y > tree.y && leaf.y < tree.y + tree.height * 0.6)
+    const ids = []
+    let previous
+    for (let i = 0; i < 100; i++) {
+      ids.push('root-' + i)
+      const next = hangingTreeLayout(ids, undefined, width, height, i)
+      const { tree, positions, scale } = next
+      assert.equal(positions.size, ids.length)
+      assert.ok(scale > 0 && scale <= 1)
+      if (previous?.scale === scale) {
+        for (const [id, position] of previous.positions)
+          assert.deepEqual(positions.get(id), position)
       }
+      const points = [...positions.values()]
+      for (const [j, p] of points.entries()) {
+        assert.ok(p.y > tree.y && p.y < tree.y + tree.height * 0.6)
+        assert.ok(Math.abs(p.x) < tree.width / 2)
+        for (const q of points.slice(j + 1)) {
+          assert.ok(
+            Math.abs(p.x - q.x) > 100 * 1.08 * scale || Math.abs(p.y - q.y) > 72 * 1.08 * scale
+          )
+        }
+      }
+      previous = next
     }
+    assert.ok(previous.scale < 1)
   }
+})
+
+test('legacy timeline content is projected in order without mutating the original', () => {
+  const {
+    asInformation
+  } = require('../src/renderer/src/components/SkillTreeMenu/skillTreeGraph.ts')
+  const steps = [
+    'First',
+    { body: 'Second', links: ['https://example.com'], videoFiles: ['a.mov'], imageFiles: ['a.png'] }
+  ]
+  const before = structuredClone(steps)
+  const info = asInformation(steps)
+  assert.equal(info.title, '')
+  assert.deepEqual(
+    info.blocks.map((b) => b.value),
+    ['First', 'Second', 'https://example.com', 'a.mov', 'a.png']
+  )
+  assert.deepEqual(steps, before)
 })
 
 test('every child stays below its parent while swaying and across wrapped rows', () => {
@@ -37,56 +67,14 @@ test('every child stays below its parent while swaying and across wrapped rows',
     for (const count of [0, 1, 2, 5, 20]) {
       const ids = ['parent', ...Array.from({ length: count }, (_, i) => `child-${i}`)]
       for (const time of [0, 1, 5, 100]) {
-        const { positions, attachments } = hangingTreeLayout(ids, 'parent', width, height, time)
+        const { positions, scale } = hangingTreeLayout(ids, 'parent', width, height, time)
         assert.equal(positions.size, count + 1)
-        assert.equal(attachments.size, 0)
+        assert.equal(scale, 1)
         const parent = positions.get('parent')
         for (const id of ids.slice(1)) {
           const child = positions.get(id)
           assert.ok(Number.isFinite(child.x) && Number.isFinite(child.y))
           assert.ok(child.y > parent.y + 100)
-        }
-      }
-    }
-  }
-})
-
-test('starting node borders stay clear of the trunk, including odd counts and hover growth', () => {
-  for (const [width, height] of [
-    [1000, 600],
-    [400, 600],
-    [1200, 300]
-  ]) {
-    for (const count of [1, 2, 3, 5, 7, 20]) {
-      const ids = Array.from({ length: count }, (_, i) => `root-${i}`)
-      for (const time of [0, 1, 5, 100]) {
-        const { tree, positions } = hangingTreeLayout(ids, undefined, width, height, time)
-        const hoveredRadius = 36 * 1.08
-        const trunkRadius = tree.width * 0.075
-        assert.ok(Math.abs(positions.get(ids[0]).x) - hoveredRadius < trunkRadius + 20)
-        for (const node of positions.values()) {
-          assert.ok(Math.abs(node.x) - hoveredRadius > trunkRadius + 8)
-        }
-      }
-    }
-  }
-})
-
-test('roots never overlap or hang over one another, including large trees and animated hover', () => {
-  for (const [width, height] of [
-    [240, 300],
-    [400, 600],
-    [1000, 600],
-    [1800, 900]
-  ]) {
-    for (const count of [3, 7, 20, 100]) {
-      const ids = Array.from({ length: count }, (_, i) => `root-${i}`)
-      for (const time of [0, 1, 5, 100]) {
-        const { positions } = hangingTreeLayout(ids, undefined, width, height, time)
-        const nodes = [...positions.values()].sort((a, b) => a.x - b.x)
-        for (let i = 1; i < nodes.length; i++) {
-          assert.equal(nodes[i].y, nodes[0].y)
-          assert.ok(nodes[i].x - nodes[i - 1].x > 72 * 1.08 + 20)
         }
       }
     }

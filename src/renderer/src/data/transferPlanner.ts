@@ -1,8 +1,10 @@
+import { withDepartureWarnings } from '../../../shared/ticketPlanner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RecordData, Value } from '../../../shared/office'
 import { officeClient } from './officeClient'
 import type { AreaRoute, RouteConnection, RouteStation } from '../../../shared/routes'
 import { initialAreas, initialStations } from './routePlanner'
+import starterRoutes from './starterRoutes.json'
 import { parseRouteCache, type RouteCache } from '../../../shared/routeFile'
 import {
   defaultGeneralSettings,
@@ -43,6 +45,23 @@ export const standardColumns: PlannerColumn[] = [
 const storageKey = 'transfer-planner:v1'
 const routeCacheKey = 'transfer-planner:route-cache:v1'
 const isRoute = (record: { kind: string }): boolean => record.kind.startsWith('route-')
+function routeRecords(
+  kind: RecordData['kind'],
+  items: (RouteStation | AreaRoute | RouteConnection)[]
+): RecordData[] {
+  return items.map((value) => ({ id: kind + ':' + value.id, kind, value, revision: 0 }))
+}
+const legacyRoutes = [
+  ...routeRecords('route-station', initialStations),
+  ...routeRecords('route-area', initialAreas)
+]
+const starter = [
+  ...routeRecords('route-station', starterRoutes.stations as RouteStation[]),
+  ...routeRecords('route-connection', starterRoutes.connections as RouteConnection[]),
+  ...routeRecords('route-area', starterRoutes.areas as AreaRoute[])
+]
+// Retire old suggestions absent from this network when saving it for the first time.
+const retired = legacyRoutes.filter((old) => !starter.some((r) => r.id === old.id))
 const isTestScenario = (column: PlannerColumn): boolean =>
   column.id === 'testScenario' || column.label.replace(/\s+/g, '').toLowerCase() === 'testscenario'
 
@@ -105,6 +124,9 @@ export function useTransferPlanner(): {
       if (!loaded || !client || blocked) return
       try {
         if (!restored) {
+          // An unbound standalone library must never seed a new office on page load.
+          // Leave it intact locally. Explicit imports are available in Route Planner.
+          if (!routeCache.current.officeId && routeCache.current.pending.length) return
           // Set the guard before restoring: persist() notifies these listeners synchronously.
           restored = true
           if (!client.restoreRouteChanges(routeCache.current)) {
@@ -113,10 +135,19 @@ export function useTransferPlanner(): {
           }
           if (client.pending.some(isRoute)) void client.save().catch(() => {})
         }
+        const records = client.records.filter(isRoute)
+        const pending = client.pending.filter(isRoute)
+        const previous = routeCache.current
+        if (
+          previous.officeId === client.snapshot.officeId &&
+          JSON.stringify(previous.records) === JSON.stringify(records) &&
+          JSON.stringify(previous.pending) === JSON.stringify(pending)
+        )
+          return
         persistRoutes({
           version: 1,
-          records: client.records.filter(isRoute),
-          pending: client.pending.filter(isRoute),
+          records,
+          pending,
           officeId: client.snapshot.officeId,
           savedAt: Date.now()
         })
@@ -184,22 +215,17 @@ export function useTransferPlanner(): {
   }, [persistRoutes])
 
   const records = officeClient
-    ? [...(!officeClient.snapshot.officeId ? local.filter(isRoute) : []), ...officeClient.records]
+    ? [
+        ...officeClient.records.filter((r) => r.kind !== 'planner-settings'),
+        ...local.filter((r) => r.kind === 'planner-settings')
+      ]
     : local
-  const defaults: RecordData[] = [
-    ...initialStations.map((value) => ({
-      id: `route-station:${value.id}`,
-      kind: 'route-station' as const,
-      value,
-      revision: 0
-    })),
-    ...initialAreas.map((value) => ({
-      id: `route-area:${value.id}`,
-      kind: 'route-area' as const,
-      value,
-      revision: 0
-    }))
-  ]
+  // Older workbooks stored only overrides for their original built-in area list.
+  const fresh = !records.some(isRoute)
+  const legacy = records.some(
+    (r) => r.id.startsWith('route-area:initial-') || r.id.startsWith('route-station:initial-')
+  )
+  const defaults = fresh ? starter : legacy ? legacyRoutes : []
   const effective = new Map([...defaults, ...records].map((record) => [record.id, record]))
   function values<T>(kind: RecordData['kind']): T[] {
     return [...effective.values()]
@@ -217,16 +243,27 @@ export function useTransferPlanner(): {
             throw Error('Choose current and new areas from Route Planner’s Area routes list.')
         }
       }
-      const changed = edits.map(({ kind, id, value }) => ({
+      let changed: RecordData[] = edits.map(({ kind, id, value }) => ({
         id: `${kind}:${id}`,
         kind,
         value,
         revision: 0
       }))
-      if (officeClient) {
+      // Save the entire network with the first route edit. Opening an empty office
+      // leaves initialization available and creates no pending changes.
+      const firstEdit = fresh && changed.some(isRoute)
+      if (firstEdit) {
+        const network = new Map(starter.map((r) => [r.id, r]))
+        for (const r of retired) network.set(r.id, { ...r, value: null })
+        for (const r of changed) network.set(r.id, r)
+        changed = [...network.values()]
+      }
+      if (officeClient && changed.some((r) => r.kind !== 'planner-settings')) {
         // Include implicit defaults so their deletion creates a durable tombstone.
-        const before = changed.flatMap((r) => (effective.has(r.id) ? [effective.get(r.id)!] : []))
-        officeClient.stage(before, changed)
+        const before = firstEdit
+          ? [...retired, ...starter].filter((r) => changed.some((c) => c.id === r.id && !c.value))
+          : changed.flatMap((r) => (effective.has(r.id) ? [effective.get(r.id)!] : []))
+        officeClient.withBase(records, () => officeClient!.stage(before, changed))
       } else {
         const old = localRef.current
         const next = [
@@ -288,6 +325,10 @@ export function useTransferPlanner(): {
     // Retire old sample metadata through the normal local/office persistence path.
     if (edits.length) writeMany(edits)
   }, [ready, values, writeMany])
+  const generalSettings =
+    values<GeneralSettings>('planner-settings').find((s) => s.id === 'general') ??
+    defaultGeneralSettings
+  const batch = values<TicketBatch>('planner-tickets').find((b) => b.id === 'current')
   return {
     columns: [
       ...standardColumns,
@@ -301,9 +342,7 @@ export function useTransferPlanner(): {
       .map((record) => record.id.slice('route-station:'.length)),
     connections: values<RouteConnection>('route-connection'),
     areas: values<AreaRoute>('route-area'),
-    generalSettings:
-      values<GeneralSettings>('planner-settings').find((s) => s.id === 'general') ??
-      defaultGeneralSettings,
+    generalSettings,
     trainerSettings: values<TrainerSettings>('planner-settings').find(
       (s) => s.id === 'trainers'
     ) ?? {
@@ -312,7 +351,7 @@ export function useTransferPlanner(): {
         values<RouteStation>('route-station').find((s) => s.name.includes('성남종합버스터미널'))
           ?.id ?? ''
     },
-    ticketBatch: values<TicketBatch>('planner-tickets').find((batch) => batch.id === 'current'),
+    ticketBatch: batch && withDepartureWarnings(batch, generalSettings.departureWarnings),
     ready,
     shared: !!officeClient,
     error,
